@@ -89,7 +89,7 @@ const metrics = `(() => {
     documentWidth: document.documentElement.scrollWidth, bodyClass: document.body.className,
     frame: box('.phone-frame'), content: box('.app-content'), main: box('#mainApp'),
     nook: box('#nookScreen'), nav: box('#mainNav'),
-    collection: box('.phase4b1-nook-room-card'), circles: box('.nook-circles-section'),
+    collection: box('.living-nook-text-link'), circles: box('.nook-circles-section'),
     hit: [300, 650].map(y => {
       let node = document.elementFromPoint(innerWidth / 2, y);
       const ancestors = [];
@@ -191,14 +191,16 @@ test("full application Nook touch/wheel scroll and navigation at iPhone sizes, l
         assert.ok(top.hit.every(hit => !hit.ancestors.some(node => node.id === "profileScreen")),
           "Inactive Reader screen intercepts Nook input");
         for (const book of top.books) {
-          assert.ok(Number.parseFloat(book.font) >= 9, "Miniature title is too small");
+          // The approved Living Nook ten-spine preview uses 8px embossed titles
+          // (library-nook-rainy prototype); full titles stay in book details.
+          assert.ok(Number.parseFloat(book.font) >= 8, "Miniature title is too small");
           assert.ok(book.text.top >= book.surface.top - 1 &&
             book.text.bottom <= book.surface.bottom + 1, `Miniature title clipped: ${book.title}`);
         }
         // Click the actual View My Collection button after scrolling it into the viewport.
-        await browser.evaluate("document.querySelector('.phase4b1-nook-room-card').scrollIntoView({block:'center'})");
+        await browser.evaluate("document.querySelector('.living-nook-text-link').scrollIntoView({block:'center'})");
         await pause(100);
-        const button = await browser.evaluate(`(() => { const r = document.querySelector('.phase4b1-nook-room-card').getBoundingClientRect(); return {x:r.x+r.width/2,y:r.y+r.height/2}; })()`);
+        const button = await browser.evaluate(`(() => { const r = document.querySelector('.living-nook-text-link').getBoundingClientRect(); return {x:r.x+r.width/2,y:r.y+r.height/2}; })()`);
         await browser.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [button] });
         await browser.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
         await pause(400);

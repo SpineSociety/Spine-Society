@@ -1,0 +1,188 @@
+import assert from "node:assert/strict";
+import { mkdir, writeFile } from "node:fs/promises";
+import { resolve } from "node:path";
+import test from "node:test";
+import { startBrowser, startLocalApp, pause, root } from "./helpers/local-browser.mjs";
+
+const output = resolve(root, "generated-artifacts/living-nook-release");
+const rect = selector => `(() => {
+  const n = document.querySelector(${JSON.stringify(selector)});
+  const r = n.getBoundingClientRect();
+  return {x:r.x,y:r.y,width:r.width,height:r.height,bottom:r.bottom,right:r.right};
+})()`;
+
+async function tap(browser, selector) {
+  // Wait out momentum/smooth scrolling before measuring the live touch target.
+  await pause(450);
+  const r = await browser.evaluate(rect(selector));
+  await browser.send("Input.dispatchTouchEvent", { type: "touchStart",
+    touchPoints: [{ x: r.x + r.width / 2, y: r.y + r.height / 2 }] });
+  await browser.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await pause(140);
+}
+async function swipe(browser, width, direction = -1) {
+  const startY = direction < 0 ? 520 : 180;
+  await browser.send("Input.dispatchTouchEvent", { type: "touchStart",
+    touchPoints: [{ x: width - 18, y: startY }] });
+  for (let step = 1; step <= 12; step++) {
+    await browser.send("Input.dispatchTouchEvent", { type: "touchMove",
+      touchPoints: [{ x: width - 18, y: startY + direction * step * 30 }] });
+    await pause(16);
+  }
+  await browser.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await pause(200);
+}
+async function waitReady(browser, count) {
+  for (let i = 0; i < 100; i++) {
+    if (await browser.evaluate(`Boolean(window.__mobileLayoutTest?.authReady &&
+      document.querySelector('#nookCurrentlyReading') &&
+      document.querySelectorAll('#nookCollectionShelf .personal-shelf-book').length === ${Math.min(count, 10)})`)) return;
+    await pause(100);
+  }
+  throw new Error(`Full app did not settle: ${JSON.stringify(browser.exceptions)}`);
+}
+async function capture(browser, name) {
+  const image = await browser.send("Page.captureScreenshot", { format: "png" });
+  await writeFile(resolve(output, `${name}.png`), Buffer.from(image.data, "base64"));
+}
+
+test("Living Nook full-app mobile flows, fictional local records only", async t => {
+  await mkdir(output, { recursive: true });
+  const server = await startLocalApp();
+  t.after(() => new Promise(done => server.close(done)));
+  for (const [width, height] of [[375, 812], [390, 844]]) {
+    for (const count of [0, 1, 14]) {
+      if (process.env.NOOK_TEST_BOOKS && count !== Number(process.env.NOOK_TEST_BOOKS)) continue;
+      await t.test(`${width}px with ${count} real-shaped local records`, async () => {
+        const browser = await startBrowser(width, height);
+        try {
+          await browser.send("Page.navigate", { url: `http://127.0.0.1:${server.address().port}/?books=${count}` });
+          await waitReady(browser, count);
+          await tap(browser, "#societyEntranceButton");
+          await pause(1300);
+          const prefix = `${width}-${count}`;
+          await capture(browser, `${prefix}-nook-top`);
+          const orders = await browser.evaluate(`(() => {
+            const n=document.querySelector('#nookScreen');
+            return [...n.children].map(node=>node.id || node.className);
+          })()`);
+          assert.ok(orders.indexOf("nookCurrentlyReading") < orders.indexOf("phase4b1-nook-home"));
+          assert.equal(await browser.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), true);
+          assert.equal(await browser.evaluate(`getComputedStyle(document.querySelector('#profileScreen')).display === 'none'`), true);
+          const actualPreview = await browser.evaluate(`(() => {
+            const nodes=[...document.querySelectorAll('#nookCollectionShelf .personal-shelf-book')].filter(n=>!n.hidden);
+            const track=document.querySelector('#nookCollectionShelf .personal-shelf-track').getBoundingClientRect();
+            return {count:nodes.length,ids:nodes.map(n=>n.dataset.bookId),
+              fits:nodes.every(n=>n.getBoundingClientRect().right <= track.right+1),
+              text:document.querySelector('#nookShelfCount').textContent};
+          })()`);
+          assert.ok(actualPreview.count <= Math.min(count, 10));
+          if (count) assert.ok(actualPreview.count > 0);
+          assert.equal(new Set(actualPreview.ids).size, actualPreview.count);
+          assert.equal(actualPreview.fits, true);
+          if (count > actualPreview.count) assert.match(actualPreview.text, new RegExp(`${count - actualPreview.count} more`));
+          if (!count) assert.equal(await browser.evaluate("document.querySelectorAll('#nookCurrentlyReading .nook-current-book').length"), 0);
+          if (count > 1) {
+            const original = await browser.evaluate("document.querySelector('.nook-current-reading-details h3').textContent");
+            await browser.evaluate("document.querySelector('[aria-label=\"Next currently reading book\"]').click()");
+            assert.notEqual(await browser.evaluate("document.querySelector('.nook-current-reading-details h3').textContent"), original);
+          }
+          const initial = await browser.evaluate("document.querySelector('#nookScreen').scrollTop");
+          for (let i = 0; i < 5; i++) await swipe(browser, width);
+          assert.ok(await browser.evaluate("document.querySelector('#nookScreen').scrollTop") > initial + 100);
+          await capture(browser, `${prefix}-nook-circles`);
+          await browser.evaluate("document.querySelector('.nook-circles-section').scrollIntoView({block:'end'})");
+          await pause(100);
+          const circles = await browser.evaluate(rect(".nook-circles-section"));
+          const nav = await browser.evaluate(rect("#mainNav"));
+          assert.ok(circles.bottom <= nav.y + 1, "Dock covers circles");
+          assert.equal(await browser.evaluate(`document.elementFromPoint(innerWidth/2,300)?.closest('#profileScreen') === null`), true);
+          await tap(browser, "#nookCircleToggle");
+          assert.equal(await browser.evaluate("document.querySelector('#nookCircleDialog').open"), true);
+          await tap(browser, ".nook-circle-dialog-choice");
+          assert.equal(await browser.evaluate("document.activeElement.id"), "newClubName");
+          await capture(browser, `${prefix}-circle-create`);
+          await tap(browser, ".nook-circle-dialog-back");
+          await browser.evaluate("document.querySelectorAll('.nook-circle-dialog-choice')[1].click()");
+          await pause(60);
+          assert.equal(await browser.evaluate("document.activeElement.id"), "joinClubId");
+          await capture(browser, `${prefix}-circle-join`);
+          await tap(browser, ".nook-circle-dialog-close");
+          assert.equal(await browser.evaluate("document.querySelector('#nookCircleDialog').open"), false);
+          await browser.evaluate("document.querySelector('.living-nook-text-link').scrollIntoView({block:'center'})");
+          await pause(100);
+          await tap(browser, ".living-nook-text-link");
+          assert.equal(await browser.evaluate("document.querySelector('#collectionScreen').classList.contains('active')"), true);
+          assert.equal(await browser.evaluate("getComputedStyle(document.querySelector('#profileScreen')).display === 'none'"), true);
+          await capture(browser, `${prefix}-collection-top`);
+          const beforeScroll = await browser.evaluate("document.querySelector('#collectionScreen').scrollTop");
+          await swipe(browser, width);
+          await swipe(browser, width);
+          const afterScroll = await browser.evaluate("document.querySelector('#collectionScreen').scrollTop");
+          assert.ok(afterScroll > beforeScroll, "Collection vertical touch scroll is trapped");
+          assert.equal(await browser.evaluate(`(() => {
+            const n=document.querySelector('#collectionScreen .personal-shelf-viewport');
+            return n.scrollTop === n.scrollHeight - n.clientHeight;
+          })()`), true, "Initial book shelf must be measurable after its hidden screen is revealed");
+          await capture(browser, `${prefix}-collection-shelves`);
+          // Browse horizontal navigation is still the original shelf control.
+          await browser.evaluate("document.querySelector('#collectionScreen [aria-label=\"Scroll bookshelf right\"]').click()");
+          assert.ok(await browser.evaluate("document.querySelector('#collectionScreen .personal-shelf-viewport').scrollLeft") > 0);
+          if (count === 1) {
+            await browser.evaluate(`document.querySelector('#collectionScreen .personal-shelf-viewport').scrollLeft=0;
+              [...document.querySelectorAll('#libraryGrid .personal-shelf-mode')].find(n=>n.textContent==='Arrange').click();
+              document.querySelector('#libraryGrid [data-book-id]').dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight',bubbles:true}));`);
+            await pause(150);
+            assert.equal(await browser.evaluate("window.__mobileLayoutTest.writes.filter(w=>w.path.endsWith('/shelfArrangementV1')).length"), 1);
+            await browser.evaluate("document.querySelector('#collectionScreen .personal-shelf-viewport').scrollIntoView({block:'end'})");
+            await pause(500);
+            const bookRect = await browser.evaluate(rect("#libraryGrid [data-book-id]"));
+            const navRect = await browser.evaluate(rect("#mainNav"));
+            assert.ok(bookRect.bottom <= navRect.y + 1, "Scroll must reveal the complete book above the dock");
+            // Genuine hold/drag through the production controller and saver.
+            const from = { x: bookRect.x + bookRect.width / 2, y: bookRect.y + bookRect.height / 2 };
+            await browser.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [from] });
+            await pause(460);
+            for (let dx = 8; dx <= 48; dx += 8) {
+              await browser.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: from.x + dx, y: from.y }] });
+              await pause(20);
+            }
+            await browser.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+            await pause(200);
+            assert.equal(await browser.evaluate("window.__mobileLayoutTest.writes.filter(w=>w.path.endsWith('/shelfArrangementV1')).length"), 2);
+            const savedLeft = await browser.evaluate("document.querySelector('#libraryGrid [data-book-id]').style.left");
+            await capture(browser, `${prefix}-arrange`);
+            await browser.send("Page.reload", { ignoreCache: true });
+            await waitReady(browser, count);
+            assert.equal(await browser.evaluate("JSON.parse(sessionStorage.getItem('living-nook-local-only-1')).revision"), 2);
+            await browser.evaluate("document.querySelector('#societyEntranceButton').click(); window.showScreen('collection')");
+            await pause(200);
+            assert.equal(await browser.evaluate("document.querySelector('#libraryGrid [data-book-id]').style.left"), savedLeft);
+          }
+          await browser.evaluate("window.showLibraryView('bookmarks')");
+          await pause(100);
+          assert.equal(await browser.evaluate("getComputedStyle(document.querySelector('#profileScreen')).display === 'none'"), true);
+          await capture(browser, `${prefix}-dog-eared`);
+          await swipe(browser, width);
+          await tap(browser, "#nookTab");
+          assert.equal(await browser.evaluate("document.querySelector('#nookScreen').classList.contains('active')"), true);
+          await tap(browser, "#profileTab");
+          assert.equal(await browser.evaluate(`document.body.classList.contains('golden-reader-active') &&
+            getComputedStyle(document.querySelector('#profileScreen')).display !== 'none' &&
+            Boolean(document.querySelector('#goldenReaderHost').shadowRoot.querySelector('.room-document'))`), true);
+          await capture(browser, `${prefix}-reader-unchanged`);
+          await tap(browser, "#nookTab");
+          assert.equal(await browser.evaluate("document.querySelectorAll('#mainNav > button').length"), 5);
+          assert.equal(await browser.evaluate("document.documentElement.scrollWidth <= innerWidth+1"), true);
+          assert.equal(browser.exceptions.length, 0, JSON.stringify(browser.exceptions));
+          // Existing logout must clear both the new private presentation and app.
+          await browser.evaluate("window.logoutUser()");
+          assert.equal(await browser.evaluate("document.querySelector('#mainApp').style.display"), "none");
+          assert.equal(await browser.evaluate("document.querySelector('#nookCurrentlyReading').children.length"), 0);
+          console.log(JSON.stringify({width,count,shown:actualPreview.count,collectionTouchScroll:afterScroll,
+            exceptions:browser.exceptions.length,arrangementSaveReload:count===1?"passed":"covered in single-book case"}));
+        } finally { await browser.close(); }
+      });
+    }
+  }
+});

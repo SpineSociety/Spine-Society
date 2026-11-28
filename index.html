@@ -24,7 +24,7 @@
 <link rel="icon" href="data:," />
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Courier+Prime:wght@400;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=DM+Sans:wght@400;500;600;700&family=Courier+Prime:wght@400;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 
 <title>Spine Society</title>
 
@@ -34,6 +34,7 @@
 <link rel="stylesheet" href="shelf-controls.css">
 <link rel="stylesheet" href="reader-host.css">
 <link rel="stylesheet" href="library-restoration.css">
+<link rel="stylesheet" href="living-nook.css">
 
 </head>
 
@@ -1102,74 +1103,58 @@
 </div>
 
 <div id="mainApp" style="display:none;">
-        <section id="nookScreen" class="screen active phase4b1-nook-view" aria-labelledby="phase4b1-nook-title">
-          <header class="phase4b1-brandbar">
-            <div class="phase4b1-wordmark" aria-label="Spine Society">
-              <span class="phase4b1-bookmark-mark" aria-hidden="true"><span></span><span></span><span></span></span>
-              <span>SPINE <i>SOCIETY</i></span>
+        <section id="nookScreen" class="screen active phase4b1-nook-view living-nook" aria-labelledby="phase4b1-nook-title">
+          <header class="phase4b1-brandbar living-nook-masthead">
+            <div class="living-nook-brand" aria-label="The Spine Society">
+              <img class="living-nook-brand-emblem" src="assets/spine-society-monogram-complete.png" alt="" aria-hidden="true" />
+              <div>
+                <div class="living-nook-brand-name">The Spine Society</div>
+                <div class="living-nook-brand-sub">A private reading refuge</div>
+              </div>
             </div>
-            <div class="phase4b1-private-status">
-              <span class="phase4b1-status-dot" aria-hidden="true"></span>
-              YOUR PRIVATE READING ROOM
-            </div>
-            <span class="phase4b1-info-icon" role="img" aria-label="Information">i</span>
           </header>
 
-          <header class="phase4b1-nook-intro">
-            <div class="phase4b1-nook-intro-copy">
-              <h1 id="phase4b1-nook-title">My Nook</h1>
-              <p class="phase4b1-nook-welcome">Your own little library.</p>
-              <p class="phase4b1-nook-description">A quiet corner for the stories you keep close, and the pages you return to.</p>
-              <p class="phase4b1-nook-greeting">Good evening, <span id="nookReaderName">Reader</span>.</p>
-            </div>
-            <div class="phase4b1-nook-stamp" aria-label="The reading room, established just now and arranged by you">
-              <span>THE READING ROOM</span>
-              <b>EST.<br>JUST NOW</b>
-              <span class="phase4b1-stamp-rule"></span>
-              <small>ARRANGED BY YOU</small>
+          <header class="phase4b1-nook-intro living-nook-welcome">
+            <div class="phase4b1-nook-intro-copy living-nook-room-welcome">
+              <p class="living-nook-kicker">A little room of your own</p>
+              <h1 id="phase4b1-nook-title">Welcome to<br /><em>your Nook.</em></h1>
+              <p class="living-nook-welcome-copy">Rain at the window. A story within reach. Stay awhile.</p>
+              <p class="living-nook-private-mark">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2"></rect><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 4v3"></path></svg>
+                <span>Your private reading corner</span>
+              </p>
+              <p class="phase4b1-nook-greeting living-nook-greeting">Good evening, <span id="nookReaderName">Reader</span>.</p>
             </div>
           </header>
 
           <section class="phase4b1-nook-home" aria-label="Your personal reading nook">
-            <section class="nook-collection-section phase4b1-nook-card" aria-labelledby="phase4b1-shelf-heading">
-              <div class="phase4b1-nook-shelf-heading">
-                <h2 id="phase4b1-shelf-heading">From Your Shelves</h2>
-                <span class="phase4b1-nook-lamp" aria-hidden="true">
-                  <span class="phase4b1-lamp-shade"></span>
-                  <span class="phase4b1-lamp-stem"></span>
-                  <span class="phase4b1-lamp-base"></span>
-                </span>
+            <section class="nook-collection-section phase4b1-nook-card living-nook-shelf" aria-labelledby="phase4b1-shelf-heading">
+              <div class="living-nook-section-heading">
+                <div>
+                  <p class="living-nook-kicker">On your shelves</p>
+                  <h2 id="phase4b1-shelf-heading">My Collection</h2>
+                  <p class="phase4b1-nook-copy">A glimpse of your books, arranged just as you left them.</p>
+                </div>
+                <button type="button" class="living-nook-text-link" onclick="showScreen('collection')" aria-label="See all of My Collection">See all <span aria-hidden="true">&rarr;</span></button>
               </div>
-              <p class="phase4b1-nook-copy">A miniature of the first six books on your shelves, always in their place.</p>
-              <div class="nook-bookshelf">
-                <div id="nookCollectionShelf" class="nook-book-spines" aria-label="Miniature view of your first six books">
+              <div class="nook-bookshelf living-nook-bookshelf">
+                <div id="nookCollectionShelf" class="nook-book-spines" aria-label="Preview of your collection">
                   <p class="status">Your shelf is waiting for its books.</p>
                 </div>
+                <div class="living-nook-shelf-plank" aria-hidden="true">
+                  <img class="living-nook-shelf-ledge-art" src="assets/walnut-shelf-ledge.jpg" alt="" draggable="false" />
+                  <img class="living-nook-shelf-plaque-mark" src="assets/spine-society-monogram-complete.png" alt="" draggable="false" />
+                </div>
               </div>
-              <div class="phase4b1-nook-foot"><span aria-hidden="true">✧</span> A familiar place to begin</div>
             </section>
-
-            <a class="phase4b1-nook-room-card"
-               href="#collectionScreen"
-               onclick="showScreen('collection'); return false;"
-               aria-label="Open My Collection">
-              <p class="phase4b1-section-kicker"><span>02</span> MAKE YOURSELF AT HOME</p>
-              <h2>A little room<br>for what stays.</h2>
-              <p>Start with the books closest to hand, or wander through the whole library.</p>
-              <span class="phase4b1-nook-actions">
-                <span class="phase4b1-primary-link">View My Collection <span aria-hidden="true">→</span></span>
-                <span class="phase4b1-quiet-link">Browse your personal bookshelves</span>
-              </span>
-              <span class="phase4b1-nook-ornament" aria-hidden="true">✧</span>
-            </a>
           </section>
 
-          <section class="nook-circles-section" aria-labelledby="nook-circles-title">
-            <div class="nook-section-heading">
+          <section class="nook-circles-section living-nook-circles" aria-labelledby="nook-circles-title">
+            <div class="nook-section-heading living-nook-section-heading">
               <div>
-                <p class="phase4b1-section-kicker">03 · STORIES SHARED TOGETHER</p>
+                <p class="living-nook-kicker">Read together</p>
                 <h2 id="nook-circles-title">Your Circles</h2>
-                <p class="nook-section-subtitle">Book clubs you belong to, gathered in one quiet corner.</p>
+                <p class="nook-section-subtitle">Small company for good stories.</p>
               </div>
               <button
                 type="button"
@@ -1177,7 +1162,7 @@
                 onclick="toggleNookCircleForm()"
                 aria-expanded="false"
                 id="nookCircleToggle"
-              >＋ Create / Join</button>
+              ><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg><span>Create or join</span></button>
             </div>
             <div id="nookCircleForm" class="nook-circle-form">
               <div class="nook-circle-form-section">
@@ -1198,11 +1183,6 @@
             <div class="nook-circle-count"><span id="clubCount" class="small"></span></div>
             <div id="clubList"><p class="status">Loading circles...</p></div>
           </section>
-
-          <footer class="phase4b1-page-footer">
-            <span>SPINE SOCIETY <i>·</i> A ROOM OF YOUR OWN</span>
-            <span>SHELVES, AND STILL ROOM TO GROW.</span>
-          </footer>
         </section>
 
 <section id="collectionScreen" class="screen phase3g-collection-screen" aria-labelledby="phase3g-collection-title">
@@ -2374,32 +2354,34 @@ overflow-y: auto;
     </button>
   </div>
 </div>
-    <nav class="top-nav" id="mainNav" style="display:none;">
+        <nav class="top-nav" id="mainNav" style="display:none;" aria-label="Primary navigation">
       <button id="nookTab" class="nav-btn active">
         <span class="nav-icon">
-          <svg viewBox="0 0 24 24"><path d="M3 11.5 12 4l9 7.5"></path><path d="M5 10.5V20h14v-9.5"></path></svg>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21V10a8 8 0 0 1 16 0v11M7 21V10a5 5 0 0 1 10 0v11M4 15h16M12 5v16"></path><path d="M3 21h18"></path></svg>
         </span>
         Nook
       </button>
-    
       <button id="randomizerTab" class="nav-btn">
         <span class="nav-icon">
-          <svg viewBox="0 0 24 24"><path d="M12 3 4 7v10l8 4 8-4V7l-8-4Z"></path><path d="M4 7l8 4 8-4"></path><path d="M12 11v10"></path></svg>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 3h4v4M3 7h3c5 0 7 10 12 10h3"></path><path d="m17 14 4 3-4 4M3 17h3c1.3 0 2.4-.8 3.3-2M14 9c1.2-1.3 2.4-2 4-2h3"></path></svg>
         </span>
         Random
       </button>
       <button id="stacksTab" class="nav-btn">
-  <span class="nav-icon">🌙</span>Stacks
-</button>
+        <span class="nav-icon">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 8 8-4 8 4-8 4zM4 12l8 4 8-4M4 16l8 4 8-4"></path></svg>
+        </span>
+        Stacks
+      </button>
       <button id="reflectionTab" class="nav-btn">
         <span class="nav-icon">
-          <svg viewBox="0 0 24 24"><path d="M5 19l4-1 10-10-3-3L6 15l-1 4Z"></path><path d="M14 6l3 3"></path></svg>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H17v17H6.5A2.5 2.5 0 0 0 4 22zM7 7h7M7 10h6"></path><path d="m14 16 5-7 2 1.5-5 7-3 1z"></path></svg>
         </span>
         Reflect
       </button>
       <button id="profileTab" class="nav-btn">
         <span class="nav-icon">
-          <svg viewBox="0 0 24 24"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z"></path><path d="M4 21a8 8 0 0 1 16 0"></path></svg>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.2a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4Z"></path><path d="M5 21v-2.1a7 7 0 0 1 14 0V21M3 21h18"></path><path d="M8 15.5c2.5-.7 5.5-.7 8 0v4H8z"></path></svg>
         </span>
         Reader
       </button>
