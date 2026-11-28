@@ -50,9 +50,11 @@
   transform: translateX(-50%);
   background:
     linear-gradient(180deg, rgba(18, 12, 9, .12), rgba(18, 12, 9, .3)),
-    url("assets/nook-living-room-continuous-v1.jpg") center 60px / var(--ln-room-w) auto no-repeat;
-  -webkit-mask-image: linear-gradient(180deg, transparent 0, black 58px, black calc(var(--ln-room-w) - 55px), transparent calc(var(--ln-room-w) + 60px));
-  mask-image: linear-gradient(180deg, transparent 0, black 58px, black calc(var(--ln-room-w) - 55px), transparent calc(var(--ln-room-w) + 60px));
+    url("assets/nook-living-room-continuous-v1.jpg") center top / var(--ln-room-w) auto no-repeat;
+  /* Continue the room behind the iOS status-bar safe area; the sticky
+     masthead tint keeps the brand readable while eliminating a blank strip. */
+  -webkit-mask-image: linear-gradient(180deg, black 0, black calc(var(--ln-room-w) - 120px), transparent var(--ln-room-w));
+  mask-image: linear-gradient(180deg, black 0, black calc(var(--ln-room-w) - 120px), transparent var(--ln-room-w));
   content: "";
   pointer-events: none;
 }
@@ -101,7 +103,15 @@
   justify-content: flex-start;
   padding: max(10px, env(safe-area-inset-top, 0px)) 2px 10px;
   border-bottom: 1px solid rgba(237, 219, 190, .2);
-  background: linear-gradient(90deg, rgba(24, 18, 15, .58), rgba(24, 18, 15, .34));
+  /* One continuous espresso band from the status-bar safe area through the
+     brand row, opaque enough that scrolled titles never read through it. */
+  background: linear-gradient(180deg, rgba(22, 15, 11, .68), rgba(26, 18, 13, .96)) !important;
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+}
+  /* Full-bleed across the screen's 16px side padding so no strip shows beside it. */
+@media (max-width: 760px) {
+  #nookScreen .living-nook-masthead { margin: 0 -16px; padding-right: 18px; padding-left: 18px; }
 }
 #nookScreen .living-nook-brand { display: flex; min-width: 0; align-items: center; gap: 10px; }
 #nookScreen .living-nook-brand-emblem { display: block; width: 40px; height: 40px; flex: 0 0 40px; object-fit: contain; }
@@ -668,9 +678,11 @@ body:not(.golden-reader-active) .phone-frame:has(#nookScreen.active, #collection
   z-index: -1;
   inset: 0;
   background:
-    linear-gradient(180deg, rgba(59, 40, 27, .38), rgba(20, 14, 10, .7)),
-    url("assets/walnut-shelf-ledge.jpg") center / 100% 100% no-repeat,
-    #271a12;
+    /* Smooth dark walnut finish. The thin ledge photo was stretched to the
+       full (safe-area-taller) dock, turning its bevel highlights into bright
+       horizontal bands on iPhone; gradients keep one even finish at any height. */
+    radial-gradient(120% 70% at 50% 0%, rgba(120, 82, 50, .22), transparent 62%),
+    linear-gradient(180deg, #3a2819 0%, #2b1d14 34%, #1d140f 100%);
   -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 520 100' preserveAspectRatio='none'%3E%3Cpath fill='white' d='M0 35Q0 20 18 20H160C187 20 190 0 215 0H305C330 0 333 20 360 20H502Q520 20 520 38V100H0Z'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 520 100' preserveAspectRatio='none'%3E%3Cpath fill='white' d='M0 35Q0 20 18 20H160C187 20 190 0 215 0H305C330 0 333 20 360 20H502Q520 20 520 38V100H0Z'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
   content: "";
