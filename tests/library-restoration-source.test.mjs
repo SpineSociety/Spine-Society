@@ -13,25 +13,24 @@ const [html, script, shelves, css, model, rules, screenshotFixture, screenshotRu
   readFile(new URL("./capture-library-screenshots.mjs", import.meta.url), "utf8"),
 ]);
 
-test("Nook restores the approved order without a separate Dog-Eared card", () => {
+test("Living Nook keeps the approved sections without demo controls or separate Dog-Eared card", () => {
   const nook = html.slice(html.indexOf('id="nookScreen"'), html.indexOf('id="collectionScreen"'));
   const order = [
     "phase4b1-brandbar",
     "phase4b1-nook-intro",
     "phase4b1-nook-home",
     "nook-circles-section",
-    "phase4b1-page-footer",
   ].map((marker) => nook.indexOf(marker));
   assert.ok(order.every((index) => index >= 0));
   assert.deepEqual(order, [...order].sort((left, right) => left - right));
-  assert.match(nook, /From Your Shelves/);
-  assert.match(nook, /A little room<br>for what stays\./);
+  assert.match(nook, /Welcome to<br \/><em>your Nook\.<\/em>/);
+  assert.match(nook, /My Collection/);
   assert.match(nook, /id="nookCollectionShelf"/);
-  assert.match(nook, /class="phase4b1-info-icon" role="img" aria-label="Information"/);
-  assert.match(css, /grid-template-columns: max-content minmax\(0, 1fr\) 32px/);
-  assert.match(css, /transform: scaleX\(1\.28\) !important/);
-  assert.match(css, /#nookCollectionShelf \.personal-shelf-track \{[^}]*gap: 13px/s);
-  assert.match(css, /\.nook-circles-section \{[^}]*overflow: visible;[^}]*min-height: 280px;/s);
+  assert.match(nook, /showScreen\('collection'\)/);
+  assert.match(script, /nook\.insertBefore\(section, home\)/);
+  assert.match(script, /slice\(0, 10\)/);
+  assert.match(script, /fitNookShelfPreview/);
+  assert.doesNotMatch(nook, /Demo records|Fictional|RecordControl/);
   assert.doesNotMatch(nook, /nookDogEaredShelf|Dog-Eared Pages/);
 });
 

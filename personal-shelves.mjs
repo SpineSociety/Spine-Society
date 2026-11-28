@@ -445,13 +445,20 @@ export function createPersonalShelves({
     track.setAttribute("aria-label", "Miniature shelf");
     const allBooks = getBooks();
     const positions = resolveNookPositions(allBooks, dimensions);
-    for (const book of visibleBooks) {
+    for (const book of visibleBooks.slice(0, 10)) {
       const position = positions[book.id];
       if (!position) continue;
       const node = document.createElement("div");
       node.className = "personal-shelf-book nook-sortable-book";
       node.dataset.bookId = book.id;
+      node.setAttribute("role", "button");
+      node.tabIndex = 0;
       node.setAttribute("aria-label", book.title || "Book");
+      node.addEventListener("keydown", event => {
+        if (event.key !== "Enter" && event.key !== " ") return;
+        event.preventDefault();
+        node.querySelector(".library-book-spine")?.click();
+      });
       node.style.width = `${Math.max(24, Math.min(34, position.width * .36))}px`;
       node.style.height = `${position.height * .56}px`;
       node.style.flex = "0 0 auto";
@@ -460,6 +467,12 @@ export function createPersonalShelves({
       else node.innerHTML = markup;
       track.append(node);
     }
+    if (!visibleBooks.length) {
+      const empty = document.createElement("p");
+      empty.className = "nook-shelf-empty";
+      empty.textContent = "Your shelf is waiting for its first book.";
+      track.append(empty);
+    }
     host.replaceChildren(track);
     host.classList.add("personal-shelf-host");
   }
@@ -467,7 +480,7 @@ export function createPersonalShelves({
   function resolveNookPositions(books, measure) {
     let x = 0;
     const output = {};
-    for (const book of books.slice(0, 6)) {
+    for (const book of books.slice(0, 10)) {
       const size = measure(book);
       output[book.id] = { x, width: size.width, height: size.height };
       x += Math.max(25, Math.min(34, size.width * .36)) + 5;

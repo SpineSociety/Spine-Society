@@ -67,12 +67,16 @@ const ref = (databaseInstance, path) => firebaseRef(
 let currentUser = null;
 let readerAccountGeneration = 0;
 const discussionProfilePhotoCache = new Map();
+let nookReadingState = { uid: null, book: null, books: [], status: "idle" };
+let nookReadingSelection = null;
+let libraryViewportInitialized = new WeakSet();
 const readerRoom = createReaderBridge({
   subscribe: (path, callback, onError) => onValue(ref(database, path), callback, onError),
   profilePath: uid => "users/" + uid,
   formatName: value => publicDisplayName(value),
   notify: message => showToast(message, "info"),
   isPermissionDenied: isFriendshipPermissionDenied,
+  onCurrentReading: renderNookCurrentlyReading,
 });
 let currentLibraryBooks = [];
 let currentBookmarkBooks = [];
@@ -475,12 +479,24 @@ const friendshipSession = createFriendshipSession({
 
 window.showScreen = showScreen;
 function showScreen(screenName) {
+  if (screenName !== "nook") nookCircleDialogController?.close();
   document.querySelectorAll(".screen").forEach(screen => screen.classList.remove("active"));
   document.querySelectorAll(".nav-btn").forEach(button => button.classList.remove("active"));
 
   const screen = document.getElementById(screenName + "Screen");
   if (screen) {
     screen.classList.add("active");
+    if (["nook", "collection", "bookmarks"].includes(screenName)) screen.scrollTop = 0;
+    if (screenName === "collection") requestAnimationFrame(() => {
+      const viewport = screen.querySelector(".personal-shelf-viewport");
+      // Inactive screens are display:none. Measure only after first reveal,
+      // rather than consuming the shelf's initial scroll while it has no size.
+      if (screen.classList.contains("active") && viewport?.clientHeight &&
+          !libraryViewportInitialized.has(viewport)) {
+        viewport.scrollTop = Math.max(0, viewport.scrollHeight - viewport.clientHeight);
+        libraryViewportInitialized.add(viewport);
+      }
+    });
   }
 
   const navigationTab = screenName === "collection" || screenName === "bookmarks"
@@ -516,19 +532,126 @@ window.showLibraryView = function (viewName) {
     });
   });
 };
-window.toggleNookCircleForm = function () {
+let nookCircleDialogController = null;
+function getNookCircleDialogController() {
+  if (nookCircleDialogController) return nookCircleDialogController;
   const form = document.getElementById("nookCircleForm");
   const button = document.getElementById("nookCircleToggle");
+  const sections = form?.querySelectorAll(".nook-circle-form-section");
+  if (!form || !button || !sections || sections.length !== 2) return null;
 
-  if (!form || !button) return;
+  const dialog = document.createElement("dialog");
+  dialog.id = "nookCircleDialog";
+  dialog.className = "nook-circle-dialog";
+  dialog.setAttribute("aria-labelledby", "nookCircleDialogTitle");
+  const header = document.createElement("header");
+  header.className = "nook-circle-dialog-header";
+  const title = document.createElement("h2");
+  title.id = "nookCircleDialogTitle";
+  title.textContent = "Your Circles";
+  const headerActions = document.createElement("div");
+  headerActions.className = "nook-circle-dialog-header-actions";
+  const back = document.createElement("button");
+  back.type = "button";
+  back.className = "nook-circle-dialog-back";
+  back.textContent = "Back";
+  back.hidden = true;
+  const close = document.createElement("button");
+  close.type = "button";
+  close.className = "nook-circle-dialog-close";
+  close.setAttribute("aria-label", "Close circle options");
+  close.textContent = "×";
+  headerActions.append(back, close);
+  header.append(title, headerActions);
 
-  const isOpen = form.classList.toggle("show");
+  const chooser = document.createElement("div");
+  chooser.className = "nook-circle-dialog-chooser";
+  const prompt = document.createElement("p");
+  prompt.textContent = "Choose how you would like to read together.";
+  const createChoice = document.createElement("button");
+  createChoice.type = "button";
+  createChoice.className = "nook-circle-dialog-choice";
+  createChoice.textContent = "Create a Circle";
+  const joinChoice = document.createElement("button");
+  joinChoice.type = "button";
+  joinChoice.className = "nook-circle-dialog-choice";
+  joinChoice.textContent = "Join a Circle";
+  chooser.append(prompt, createChoice, joinChoice);
 
-  button.setAttribute("aria-expanded", String(isOpen));
+  const divider = form.querySelector(".nook-circle-form-divider");
+  const createSection = sections[0];
+  const joinSection = sections[1];
+  dialog.append(header, chooser, form);
+  document.body.append(dialog);
+  button.setAttribute("aria-controls", dialog.id);
 
-  button.innerHTML = isOpen
-    ? "× Close"
-    : "＋ Create / Join";
+  function choose(state) {
+    const selection = state === "create" || state === "join" ? state : null;
+    chooser.hidden = Boolean(selection);
+    back.hidden = !selection;
+    title.textContent = selection === "create"
+      ? "Create a Circle"
+      : selection === "join" ? "Join a Circle" : "Your Circles";
+    createSection.hidden = selection !== "create";
+    joinSection.hidden = selection !== "join";
+    if (divider) divider.hidden = true;
+    if (!selection) {
+      requestAnimationFrame(() => createChoice.focus({ preventScroll: true }));
+      return;
+    }
+    const input = selection === "create"
+      ? document.getElementById("newClubName")
+      : document.getElementById("joinClubId");
+    requestAnimationFrame(() => input?.focus({ preventScroll: true }));
+  }
+
+  function closeDialog() {
+    if (typeof dialog.close === "function" && dialog.open) dialog.close();
+    else {
+      dialog.removeAttribute("open");
+      finishClose();
+    }
+  }
+
+  function finishClose() {
+    form.classList.remove("show");
+    button.setAttribute("aria-expanded", "false");
+  }
+
+  createChoice.addEventListener("click", () => choose("create"));
+  joinChoice.addEventListener("click", () => choose("join"));
+  back.addEventListener("click", () => choose(null));
+  close.addEventListener("click", closeDialog);
+  dialog.addEventListener("close", finishClose);
+  dialog.addEventListener("click", event => {
+    if (event.target === dialog) closeDialog();
+  });
+  nookCircleDialogController = {
+    isOpen: () => dialog.open || dialog.hasAttribute("open"),
+    open(state) {
+      choose(state);
+      form.classList.add("show");
+      button.setAttribute("aria-expanded", "true");
+      if (typeof dialog.showModal === "function") dialog.showModal();
+      else {
+        dialog.setAttribute("open", "");
+        dialog.setAttribute("role", "dialog");
+        dialog.setAttribute("aria-modal", "true");
+      }
+    },
+    close: closeDialog,
+  };
+  return nookCircleDialogController;
+}
+window.toggleNookCircleForm = function () {
+  const controller = getNookCircleDialogController();
+  if (!controller) return;
+  if (controller.isOpen()) {
+    controller.close();
+    return;
+  }
+  const inviteCode = document.getElementById("joinClubId")?.value.trim();
+  controller.open(inviteCode ? "join" : null);
 };
 window.showClubRoomTab = function (tabName) {
   document.querySelectorAll(".club-room-panel").forEach(panel => {
@@ -2046,13 +2169,200 @@ function renderClubCollection() {
 }
 function renderNookCollection() {
   const shelf = document.getElementById("nookCollectionShelf");
-  personalShelves.render(shelf, "nook", currentLibraryBooks.slice(0, 6));
+  const visibleBooks = currentLibraryBooks.slice(0, 10);
+  personalShelves.render(shelf, "nook", visibleBooks);
+  requestAnimationFrame(fitNookShelfPreview);
+  const heading = document.getElementById("phase4b1-shelf-heading");
+  if (heading) heading.textContent = "My Collection";
+  const copy = document.querySelector("#nookScreen .phase4b1-nook-copy");
+  if (copy) copy.textContent = "A glimpse of your books, arranged just as you left them.";
+
+  let count = document.getElementById("nookShelfCount");
+  if (!count && shelf) {
+    count = document.createElement("p");
+    count.id = "nookShelfCount";
+    count.className = "nook-shelf-count";
+    shelf.closest(".nook-bookshelf")?.after(count);
+  }
+}
+
+function fitNookShelfPreview() {
+  const shelf = document.getElementById("nookCollectionShelf");
+  const track = shelf?.querySelector(".personal-shelf-track");
+  if (!track || track.clientWidth === 0) return;
+  const style = getComputedStyle(track);
+  const available = track.clientWidth - (parseFloat(style.paddingLeft) || 0)
+    - (parseFloat(style.paddingRight) || 0);
+  const gap = parseFloat(style.columnGap) || 0;
+  let used = 0;
+  let shown = 0;
+  for (const node of track.querySelectorAll(".personal-shelf-book")) {
+    node.hidden = false;
+    const required = node.offsetWidth + (shown ? gap : 0);
+    if (used + required > available + 0.5) {
+      node.hidden = true;
+      continue;
+    }
+    used += required;
+    shown++;
+  }
+  const total = currentLibraryBooks.length;
+  shelf.setAttribute("aria-label", `Preview showing ${shown} of ${total} collection books`);
+  const count = document.getElementById("nookShelfCount");
+  if (count) count.textContent = total > shown
+    ? `Showing ${shown} of ${total} books · ${total - shown} more in My Collection`
+    : `${total} ${total === 1 ? "book" : "books"} in your collection`;
+}
+window.addEventListener("resize", fitNookShelfPreview);
+if (typeof ResizeObserver === "function") {
+  const nookShelfHost = document.getElementById("nookCollectionShelf");
+  if (nookShelfHost) new ResizeObserver(fitNookShelfPreview).observe(nookShelfHost);
+}
+
+function renderNookCurrentlyReading(state = {}) {
+  const nook = document.getElementById("nookScreen");
+  if (!nook) return;
+  let section = document.getElementById("nookCurrentlyReading");
+  if (!section) {
+    section = document.createElement("section");
+    section.id = "nookCurrentlyReading";
+    section.className = "nook-current-reading";
+    section.setAttribute("aria-labelledby", "nook-current-reading-title");
+    const home = nook.querySelector(".phase4b1-nook-home");
+    if (home) nook.insertBefore(section, home);
+    else nook.append(section);
+  }
+
+  const uid = state.uid;
+  const signedInOwner = uid &&
+    currentUser?.uid === uid &&
+    auth.currentUser?.uid === uid &&
+    auth.currentUser?.emailVerified === true;
+  if (!signedInOwner) {
+    nookReadingState = { uid: null, book: null, books: [], status: "idle" };
+    nookReadingSelection = null;
+    section.hidden = true;
+    section.replaceChildren();
+    return;
+  }
+
+  if (nookReadingState.uid !== uid) nookReadingSelection = null;
+  nookReadingState = state;
+  const readingBooks = (state.books || []).filter(book =>
+    book.status === "In Progress" || book.id === state.book?.id);
+  const selected = readingBooks.find(book => book.id === nookReadingSelection)
+    || readingBooks.find(book => book.id === state.book?.id)
+    || readingBooks[0] || null;
+  nookReadingSelection = selected?.id || null;
+  section.hidden = false;
+  section.replaceChildren();
+  const heading = document.createElement("div");
+  heading.className = "nook-current-reading-heading";
+  const headingCopy = document.createElement("div");
+  const kicker = document.createElement("p");
+  kicker.className = "nook-current-reading-kicker";
+  kicker.textContent = "A story in hand";
+  const title = document.createElement("h2");
+  title.id = "nook-current-reading-title";
+  title.textContent = "Currently Reading";
+  headingCopy.append(kicker, title);
+  heading.append(headingCopy);
+  section.append(heading);
+
+  if (!selected) {
+    const empty = document.createElement("p");
+    empty.className = "nook-current-reading-empty";
+    empty.textContent = state.status === "loading"
+      ? "Loading your selected book…"
+      : state.status === "error"
+        ? "Your selected book could not be verified right now."
+        : "Nothing open just now. Choose a book in Reader or mark one In Progress.";
+    section.append(empty);
+    return;
+  }
+
+  const book = selected;
+  const stage = document.createElement("div");
+  stage.className = "nook-current-reading-stage";
+  const cover = document.createElement("button");
+  cover.type = "button";
+  cover.className = "nook-current-book";
+  let swipedReading = false;
+  cover.setAttribute("aria-label", `Open ${book.title}, by ${book.author || "Unknown author"}`);
+  cover.addEventListener("click", () => {
+    if (swipedReading) { swipedReading = false; return; }
+    if (nookReadingState.uid === auth.currentUser?.uid) window.openBookModal(book.id, "library");
+  });
+  const coverTitle = document.createElement("span");
+  coverTitle.className = "nook-current-book-title";
+  coverTitle.textContent = book.title;
+  const coverAuthor = document.createElement("span");
+  coverAuthor.className = "nook-current-book-author";
+  coverAuthor.textContent = book.author || "Unknown author";
+  cover.append(coverTitle, coverAuthor);
+  const imageUrl = safeImageUrl(book.image, window.location.href);
+  if (imageUrl) {
+    const image = document.createElement("img");
+    image.className = "nook-current-book-image";
+    image.src = imageUrl;
+    image.alt = "";
+    image.setAttribute("aria-hidden", "true");
+    image.addEventListener("error", () => image.remove(), { once: true });
+    cover.append(image);
+  }
+  const details = document.createElement("div");
+  details.className = "nook-current-reading-details";
+  const storyTitle = document.createElement("h3");
+  storyTitle.textContent = book.title;
+  const author = document.createElement("p");
+  author.textContent = book.author || "Unknown author";
+  details.append(storyTitle, author);
+  stage.append(cover, details);
+  section.append(stage);
+  if (readingBooks.length > 1) {
+    const controls = document.createElement("div");
+    controls.className = "nook-reading-controls";
+    controls.setAttribute("role", "group");
+    controls.setAttribute("aria-label", "Choose a currently reading book");
+    const cycle = direction => {
+      const index = readingBooks.findIndex(item => item.id === nookReadingSelection);
+      nookReadingSelection = readingBooks[(index + direction + readingBooks.length) % readingBooks.length].id;
+      renderNookCurrentlyReading(nookReadingState);
+    };
+    const previous = document.createElement("button");
+    previous.type = "button";
+    previous.textContent = "‹";
+    previous.setAttribute("aria-label", "Previous currently reading book");
+    previous.addEventListener("click", () => cycle(-1));
+    const position = document.createElement("span");
+    position.setAttribute("role", "status");
+    position.textContent = `${readingBooks.findIndex(item => item.id === selected.id) + 1} of ${readingBooks.length}`;
+    const next = document.createElement("button");
+    next.type = "button";
+    next.textContent = "›";
+    next.setAttribute("aria-label", "Next currently reading book");
+    next.addEventListener("click", () => cycle(1));
+    controls.append(previous, position, next);
+    details.append(controls);
+    let start = null;
+    stage.addEventListener("pointerdown", event => { start = { x: event.clientX, y: event.clientY }; });
+    stage.addEventListener("pointerup", event => {
+      if (!start) return;
+      const dx = event.clientX - start.x, dy = event.clientY - start.y;
+      start = null;
+      if (Math.abs(dx) > 42 && Math.abs(dx) > Math.abs(dy)) {
+        swipedReading = true;
+        cycle(dx < 0 ? 1 : -1);
+      }
+    });
+    stage.addEventListener("pointercancel", () => { start = null; });
+  }
 }
 let personalLibrarySession = null;
 const personalShelves = createPersonalShelves({
   getBooks: () => currentLibraryBooks,
   getUid: () => currentUser?.uid,
-  getSession: () => personalLibrarySession?.current ?? null,
+  getSession: () => libraryArrangementSession?.current ?? null,
   getSavedArrangement: () => libraryArrangementSession?.saved ?? null,
   dimensions: getBookSpineDimensions,
   renderSpine: renderLibrarySpine,
@@ -5113,7 +5423,9 @@ document.addEventListener("keydown", event => {
 });
 onAuthStateChanged(auth, async (user) => {
   readerAccountGeneration++;
+  libraryViewportInitialized = new WeakSet();
   discussionProfilePhotoCache.clear();
+  nookCircleDialogController?.close();
   readerRoom.clear();
   window.closeFriendsModal({ restoreFocus: false });
   circleSession.begin(user);

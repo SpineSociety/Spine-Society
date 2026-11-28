@@ -22,6 +22,7 @@ export function createReaderBridge({
   formatName,
   notify,
   isPermissionDenied,
+  onCurrentReading = () => {},
 }) {
   const host = document.getElementById("goldenReaderHost");
   const editor = document.getElementById("readerEditPanel");
@@ -42,6 +43,7 @@ export function createReaderBridge({
     const readerProfile = profile.readerProfile || DEFAULT_READER_PROFILE;
     const bookId = readerProfile.currentlyReadingBookId;
     const book = libraryBooks.find(item => item.id === bookId) || null;
+    onCurrentReading({ uid, book, books: libraryBooks, status: libraryStatus });
     view.setIdentity({
       name,
       alias: displayAlias(profile.username),
@@ -192,6 +194,7 @@ export function createReaderBridge({
       profile = {};
       libraryBooks = [];
       libraryStatus = "idle";
+      onCurrentReading({ uid: null, book: null, status: "idle" });
       closeEditor();
       ready.then(view => {
         if (!identity) {
