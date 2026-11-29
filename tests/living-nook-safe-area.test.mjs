@@ -13,15 +13,22 @@ test("dock finish is not a stretched ledge photo", async () => {
     "Room art should use the approved preview's original 100vw scale");
   assert.match(css, /--ln-art-top: max\(60px, calc\(env\(safe-area-inset-top, 0px\) \+ 42px\)\)/,
     "Room art should preserve the preview's 60px position while respecting the safe area");
-  assert.match(css, /mask-image: linear-gradient\(180deg, transparent 0, black var\(--ln-art-top\), black calc\(var\(--ln-art-top\) \+ var\(--ln-art-size\) - 160px\), transparent calc\(var\(--ln-art-top\) \+ var\(--ln-art-size\)\)\)/,
-    "Room artwork should keep PR #10's gradual 160px fade");
+  assert.match(css, /--ln-art-extra: min\(27\.34375vw, 175px\)/,
+    "The added upper band should scale with the unchanged room width");
+  assert.match(css, /mask-image: linear-gradient\(180deg, black 0, black calc\(var\(--ln-art-top\) \+ var\(--ln-art-size\) - 160px\), transparent calc\(var\(--ln-art-top\) \+ var\(--ln-art-size\)\)\)/,
+    "Room artwork should remain visible behind the full masthead and keep the approved 160px fade");
+  const roomLayer = css.slice(css.indexOf("#nookScreen.living-nook::before {"), css.indexOf(".app-content:has(#mainApp[style*=\"block\"] #nookScreen.active) > #mainApp"));
   const masthead = css.slice(css.indexOf("#nookScreen .living-nook-masthead {"), css.indexOf("/* Full-bleed"));
-  assert.match(masthead, /url\("assets\/nook-living-room-continuous-v1\.jpg"\) center top \/ var\(--ln-art-size\) auto no-repeat !important/,
-    "Masthead should use a clipped crop of the existing room at its approved scale");
-  assert.match(masthead, /rgba\(28, 19, 14, \.46\)/,
-    "Masthead tint should stay translucent while darkening its lower edge");
-  assert.match(masthead, /backdrop-filter: none !important/,
-    "Masthead should not use the prior heavy backdrop blur");
+  assert.match(roomLayer, /background-attachment: scroll, scroll;/,
+    "The single room layer should scroll with the Nook content");
+  assert.equal((css.match(/url\("assets\/nook-living-room-masthead-extended\.png"\)/g) || []).length, 1,
+    "The approved room artwork should have exactly one CSS image layer");
+  assert.doesNotMatch(masthead, /nook-living-room-masthead-extended\.png/,
+    "Masthead must not carry a duplicate room image");
+  assert.match(masthead, /rgba\(28, 19, 14, \.64\)/,
+    "Masthead should retain a translucent espresso overlay for readability");
+  assert.match(masthead, /backdrop-filter: blur\(2px\)/,
+    "Masthead should use only a subtle blur");
   assert.match(css, /font: 500 clamp\(2\.25rem, 10vw, 2\.75rem\)\/\.94 "Cormorant Garamond", Georgia, serif !important/,
     "Welcome title should match the approved preview's Cormorant styling");
   assert.match(css, /font: italic 400 12px\/1\.38 "Cormorant Garamond", Georgia, serif/,
@@ -44,7 +51,7 @@ for (const [width, height] of [[375, 812], [390, 844]]) {
         const head = document.querySelector('.living-nook-masthead');
         const brand = document.querySelector('.living-nook-brand').getBoundingClientRect();
         const r = head.getBoundingClientRect();
-        const art = getComputedStyle(document.querySelector('.app-content'), '::after');
+        const art = getComputedStyle(document.querySelector('#nookScreen'), '::before');
         const headStyle = getComputedStyle(head);
         const bg = headStyle.backgroundImage;
         const welcome = document.querySelector('.living-nook-welcome').getBoundingClientRect();
@@ -62,8 +69,9 @@ for (const [width, height] of [[375, 812], [390, 844]]) {
         const kickerStyle = getComputedStyle(document.querySelector('.living-nook-welcome .living-nook-kicker'));
         const privateMarkStyle = getComputedStyle(document.querySelector('.living-nook-private-mark'));
         return { top: r.top, bottom: r.bottom, left: r.left, right: r.right, brandTop: brand.top,
-          room: art.backgroundPosition, artSize: art.backgroundSize, bg,
-          mastheadSize: headStyle.backgroundSize, blur: headStyle.backdropFilter,
+          room: art.backgroundPosition, artSize: art.backgroundSize, artBackground: art.backgroundImage, bg,
+          blur: headStyle.backdropFilter,
+          artPosition: art.position, artAttachment: art.backgroundAttachment,
           welcomeTop: welcome.top, welcomeBottom: welcome.bottom, welcomeHeight: welcome.height,
           greetingBottom: greeting.bottom, readingTop: reading.top, readingHeadingTop: readingHeading.top,
           readingBottom: reading.bottom,
@@ -86,13 +94,20 @@ for (const [width, height] of [[375, 812], [390, 844]]) {
       assert.ok(m.brandTop >= 59, "Brand must clear the iPhone status-bar safe area");
       assert.ok(m.top <= 0.5 && m.left <= 0.5 && m.right >= width - 0.5, "Masthead must fill the top edge");
       // The room artwork continues behind the status-area and masthead.
-      const artPosition = m.room.match(/50% ([\d.]+)px/);
+      const artPosition = m.room.match(/50% (-?[\d.]+)px/);
       assert.ok(artPosition, `Room image should have a measurable preview-aligned position: ${m.room}`);
-      assert.ok(Math.abs(Number(artPosition[1]) - (m.bottom - 9)) <= 2,
-        "Room image should begin at the preview offset below the safe-area masthead");
-      assert.match(m.bg, /nook-living-room-continuous-v1\.jpg/, "Room art should appear behind the masthead");
-      assert.ok(m.mastheadSize.includes(`${width}px auto`), `Masthead art should use the same scale as the room: ${m.mastheadSize}`);
-      assert.equal(m.blur, "none", "Masthead should avoid heavy backdrop blur");
+      const extra = 280 * width / 1024;
+      assert.ok(Number(artPosition[1]) <= 0, "The upper artwork band should extend behind the masthead from the top edge");
+      assert.ok(Math.abs(Number(artPosition[1]) + extra - (m.bottom - 9)) <= 2,
+        "Original room pixels should retain the approved position below the masthead");
+      assert.match(m.artBackground, /nook-living-room-masthead-extended\.png/,
+        "The one scrolling room layer should include the upper artwork extension");
+      assert.doesNotMatch(m.bg, /nook-living-room-masthead-extended\.png/,
+        "Masthead should reveal the existing room layer rather than painting another image");
+      assert.match(m.bg, /rgba\(28, 19, 14, 0\.64\)/, "Masthead should keep the translucent espresso tint");
+      assert.equal(m.blur, "blur(2px)", "Masthead should keep only a subtle blur");
+      assert.equal(m.artPosition, "absolute");
+      assert.equal(m.artAttachment, "scroll, scroll");
       assert.equal(Math.round(m.bottom), 110, "Masthead height should stay unchanged with the iPhone safe area");
       assert.ok(m.artSize.includes(`${width}px auto`), `Room art should use the preview's original width: ${m.artSize}`);
       assert.equal(Math.round(m.welcomeHeight), 355, "Welcome section should match the approved preview height");
@@ -130,9 +145,22 @@ for (const [width, height] of [[375, 812], [390, 844]]) {
       assert.equal(m.privateTracking, "0.405px");
       assert.equal(m.privateColor, "rgb(241, 227, 202)");
       assert.equal(m.subtitleLines, 1, `Welcome subtitle should fit on one line at ${width}px`);
-      await browser.evaluate("document.querySelector('#nookScreen').scrollTop = 520");
-      await pause(300);
-      assert.equal(await browser.evaluate("Math.round(document.querySelector('.living-nook-masthead').getBoundingClientRect().top)"), 0);
+      const positions = await browser.evaluate(`(() => {
+        const n = document.querySelector('#nookScreen'), max = n.scrollHeight - n.clientHeight;
+        return [0, Math.min(50, max), Math.floor(max / 2), Math.max(0, max - 2)];
+      })()`);
+      for (const position of positions) {
+        await browser.evaluate(`document.querySelector('#nookScreen').scrollTop = ${position}`);
+        await pause(250);
+        const state = await browser.evaluate(`(() => ({
+          scrollTop: document.querySelector('#nookScreen').scrollTop,
+          headerTop: document.querySelector('.living-nook-masthead').getBoundingClientRect().top,
+          roomPosition: getComputedStyle(document.querySelector('#nookScreen'), '::before').position
+        }))()`);
+        assert.ok(Math.abs(state.scrollTop - position) <= 1, `Nook should reach scroll position ${position}`);
+        assert.ok(Math.abs(state.headerTop) <= .5, `Masthead should remain sticky at scroll position ${position}`);
+        assert.equal(state.roomPosition, "absolute", "The single room layer should move with the scrolling Nook");
+      }
     } finally { await browser.close(); server.close(); }
   });
 }
