@@ -680,7 +680,7 @@ body:not(.golden-reader-active) .phone-frame:has(#nookScreen.active, #collection
   box-shadow: none !important;
   -webkit-backdrop-filter: none !important;
   backdrop-filter: none !important;
-  filter: drop-shadow(0 -5px 12px rgba(0, 0, 0, .42));
+  filter: none;
 }
 body:not(.golden-reader-active) .phone-frame:has(#nookScreen.active, #collectionScreen.active, #bookmarksScreen.active) #mainNav::before {
   position: absolute;
