@@ -130,7 +130,7 @@
 }
 #nookScreen .living-nook-welcome {
   display: block !important;
-  min-height: 230px !important;
+  min-height: 355px !important;
   margin: 0 !important;
   padding: 24px 4px 0 !important;
   background: transparent;
@@ -221,7 +221,7 @@
 /* ---------------------------------------------------- currently reading */
 #nookScreen #nookCurrentlyReading {
   margin: 0 0 4px;
-  padding: 4px 0 0;
+  padding: 12px 0 0;
   border: 0;
   background: transparent;
 }
