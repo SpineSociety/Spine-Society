@@ -15,6 +15,13 @@ test("dock finish is not a stretched ledge photo", async () => {
     "Room art should preserve the preview's 60px position while respecting the safe area");
   assert.match(css, /mask-image: linear-gradient\(180deg, transparent 0, black var\(--ln-art-top\), black calc\(var\(--ln-art-top\) \+ var\(--ln-art-size\) - 160px\), transparent calc\(var\(--ln-art-top\) \+ var\(--ln-art-size\)\)\)/,
     "Room artwork should keep PR #10's gradual 160px fade");
+  const masthead = css.slice(css.indexOf("#nookScreen .living-nook-masthead {"), css.indexOf("/* Full-bleed"));
+  assert.match(masthead, /url\("assets\/nook-living-room-continuous-v1\.jpg"\) center top \/ var\(--ln-art-size\) auto no-repeat !important/,
+    "Masthead should use a clipped crop of the existing room at its approved scale");
+  assert.match(masthead, /rgba\(28, 19, 14, \.46\)/,
+    "Masthead tint should stay translucent while darkening its lower edge");
+  assert.match(masthead, /backdrop-filter: none !important/,
+    "Masthead should not use the prior heavy backdrop blur");
   assert.match(css, /font: 500 clamp\(2\.25rem, 10vw, 2\.75rem\)\/\.94 "Cormorant Garamond", Georgia, serif !important/,
     "Welcome title should match the approved preview's Cormorant styling");
   assert.match(css, /font: italic 400 12px\/1\.38 "Cormorant Garamond", Georgia, serif/,
@@ -38,7 +45,8 @@ for (const [width, height] of [[375, 812], [390, 844]]) {
         const brand = document.querySelector('.living-nook-brand').getBoundingClientRect();
         const r = head.getBoundingClientRect();
         const art = getComputedStyle(document.querySelector('.app-content'), '::after');
-        const bg = getComputedStyle(head).backgroundImage;
+        const headStyle = getComputedStyle(head);
+        const bg = headStyle.backgroundImage;
         const welcome = document.querySelector('.living-nook-welcome').getBoundingClientRect();
         const greeting = document.querySelector('.living-nook-greeting').getBoundingClientRect();
         const reading = document.querySelector('#nookCurrentlyReading').getBoundingClientRect();
@@ -54,7 +62,8 @@ for (const [width, height] of [[375, 812], [390, 844]]) {
         const kickerStyle = getComputedStyle(document.querySelector('.living-nook-welcome .living-nook-kicker'));
         const privateMarkStyle = getComputedStyle(document.querySelector('.living-nook-private-mark'));
         return { top: r.top, bottom: r.bottom, left: r.left, right: r.right, brandTop: brand.top,
-          room: art.backgroundPosition, artSize: art.backgroundSize, bg, blur: getComputedStyle(head).backdropFilter,
+          room: art.backgroundPosition, artSize: art.backgroundSize, bg,
+          mastheadSize: headStyle.backgroundSize, blur: headStyle.backdropFilter,
           welcomeTop: welcome.top, welcomeBottom: welcome.bottom, welcomeHeight: welcome.height,
           greetingBottom: greeting.bottom, readingTop: reading.top, readingHeadingTop: readingHeading.top,
           readingBottom: reading.bottom,
@@ -81,8 +90,10 @@ for (const [width, height] of [[375, 812], [390, 844]]) {
       assert.ok(artPosition, `Room image should have a measurable preview-aligned position: ${m.room}`);
       assert.ok(Math.abs(Number(artPosition[1]) - (m.bottom - 9)) <= 2,
         "Room image should begin at the preview offset below the safe-area masthead");
-      assert.match(m.bg, /0\.94\)/, "Masthead should stay strongly tinted over scrolled content");
-      assert.equal(m.blur, "blur(12px)", "Warm tint should blur content behind the sticky header");
+      assert.match(m.bg, /nook-living-room-continuous-v1\.jpg/, "Room art should appear behind the masthead");
+      assert.ok(m.mastheadSize.includes(`${width}px auto`), `Masthead art should use the same scale as the room: ${m.mastheadSize}`);
+      assert.equal(m.blur, "none", "Masthead should avoid heavy backdrop blur");
+      assert.equal(Math.round(m.bottom), 110, "Masthead height should stay unchanged with the iPhone safe area");
       assert.ok(m.artSize.includes(`${width}px auto`), `Room art should use the preview's original width: ${m.artSize}`);
       assert.equal(Math.round(m.welcomeHeight), 355, "Welcome section should match the approved preview height");
       assert.ok(m.greetingBottom <= m.welcomeBottom, "Welcome and personalized greeting must remain inside the intro");

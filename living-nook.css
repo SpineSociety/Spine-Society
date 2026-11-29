@@ -105,11 +105,15 @@
   justify-content: flex-start;
   padding: max(10px, env(safe-area-inset-top, 0px)) 2px 10px;
   border-bottom: 1px solid rgba(237, 219, 190, .2);
-  /* Warm translucent espresso lets the fixed room show through; the strong
-     tint and blur keep scrolling content from reading through the brand row. */
-  background: linear-gradient(180deg, rgba(28, 19, 14, .78) 0%, rgba(28, 19, 14, .9) 55%, rgba(28, 19, 14, .94) 100%) !important;
-  -webkit-backdrop-filter: blur(12px);
-  backdrop-filter: blur(12px);
+  /* Keep the room visible behind the masthead without moving the approved
+     artwork layer below it. This clipped header crop uses the same source
+     and scale; its opaque pixels also keep scrolling content from bleeding
+     through without a heavy backdrop blur. */
+  background:
+    linear-gradient(180deg, rgba(28, 19, 14, .24) 0%, rgba(28, 19, 14, .34) 55%, rgba(28, 19, 14, .46) 100%),
+    url("assets/nook-living-room-continuous-v1.jpg") center top / var(--ln-art-size) auto no-repeat !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
 }
 /* Full-bleed across the screen's 16px side padding so no strip shows beside it. */
 @media (max-width: 760px) {
