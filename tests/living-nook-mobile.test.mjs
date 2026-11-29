@@ -46,6 +46,90 @@ async function capture(browser, name) {
   await writeFile(resolve(output, `${name}.png`), Buffer.from(image.data, "base64"));
 }
 
+const mainTabs = [
+  { button: "#nookTab", screen: "nookScreen" },
+  { button: "#randomizerTab", screen: "randomizerScreen" },
+  { button: "#stacksTab", screen: "stacksScreen" },
+  { button: "#reflectionTab", screen: "reflectionScreen" },
+  { button: "#profileTab", screen: "profileScreen" },
+];
+
+async function assertUniversalNavigation(browser, width) {
+  const originalMarkup = await browser.evaluate(
+    "Array.from(document.querySelectorAll('#mainNav .nav-btn'), button => button.innerHTML)"
+  );
+  let reference = null;
+  for (const tab of mainTabs) {
+    await tap(browser, tab.button);
+    const state = await browser.evaluate(`(() => {
+      const nav = document.querySelector('#mainNav');
+      const screen = document.querySelector('#${tab.screen}');
+      const probe = document.createElement('div');
+      probe.setAttribute('aria-hidden', 'true');
+      probe.style.cssText = 'height:2000px;min-height:2000px;visibility:hidden;pointer-events:none;';
+      screen.appendChild(probe);
+      let scroller = screen;
+      while (scroller && !(/auto|scroll/.test(getComputedStyle(scroller).overflowY)
+        && scroller.scrollHeight > scroller.clientHeight)) scroller = scroller.parentElement;
+      scroller ??= document.scrollingElement;
+      const originalScroll = scroller.scrollTop;
+      scroller.scrollTo({ top: 0, behavior: 'instant' });
+      const topBefore = nav.getBoundingClientRect().top;
+      scroller.scrollTo({ top: 100, behavior: 'instant' });
+      const scrollTop = scroller.scrollTop;
+      const topAfter = nav.getBoundingClientRect().top;
+      const navStyle = getComputedStyle(nav);
+      const buttons = [...nav.querySelectorAll('.nav-btn')];
+      const selected = buttons.filter(button => button.classList.contains('active')).map(button => button.id);
+      const current = buttons.find(button => button.getAttribute('aria-current') === 'page')?.id ?? null;
+      const result = {
+        activeScreen: document.querySelector('.screen.active')?.id,
+        selected,
+        current,
+        position: navStyle.position,
+        background: navStyle.backgroundColor,
+        shadow: navStyle.boxShadow,
+        width: nav.getBoundingClientRect().width,
+        height: nav.getBoundingClientRect().height,
+        top: nav.getBoundingClientRect().top,
+        topBefore,
+        topAfter,
+        scrollTop,
+        texture: getComputedStyle(nav, '::before').backgroundImage,
+        crest: getComputedStyle(nav, '::after').backgroundImage,
+        markup: buttons.map(button => button.innerHTML),
+        labels: buttons.map(button => button.innerText.trim())
+      };
+      probe.remove();
+      scroller.scrollTo({ top: originalScroll, behavior: 'instant' });
+      return result;
+    })()`);
+    assert.equal(state.activeScreen, tab.screen, `${tab.screen} should be the only active main screen`);
+    assert.deepEqual(state.selected, [tab.button.slice(1)], `${tab.button} should be the only highlighted tab`);
+    assert.ok(["fixed", "relative"].includes(state.position), "Keep the existing fixed dock or stationary reserved navigation row");
+    assert.equal(state.background, "rgba(0, 0, 0, 0)", "The approved curved dock should retain its transparent surround");
+    assert.equal(state.shadow, "none", "The deferred exterior navigation background issue must remain untouched");
+    assert.ok(state.scrollTop > 0, `${tab.screen} should have a working scroll container`);
+    assert.ok(Math.abs(state.topBefore - state.topAfter) < 1, "The dock should not move while the active screen scrolls");
+    assert.ok(state.texture.includes("alcove-cinematic-leather-v1.jpg"), "The approved leather texture should remain on every tab");
+    assert.ok(state.crest.includes("spine-society-monogram-complete.png"), "The raised SS crest should remain on every tab");
+    assert.deepEqual(state.markup, originalMarkup, "The shared navigation icons and labels must not be replaced");
+    assert.deepEqual(state.labels, ["Nook", "Random", "Stacks", "Reflect", "Reader"]);
+    if (tab.screen === "profileScreen") {
+      assert.equal(state.current, "profileTab", "Reader should keep its accessible current-tab marker");
+    }
+    const dimensions = { width: state.width, height: state.height, top: state.top };
+    if (!reference) reference = dimensions;
+    else {
+      assert.ok(Math.abs(dimensions.width - reference.width) < 1, "Dock width should stay consistent across tabs");
+      assert.ok(Math.abs(dimensions.height - reference.height) < 1, "Dock height should stay consistent across tabs");
+      assert.ok(Math.abs(dimensions.top - reference.top) < 1, "Dock position should stay consistent across tabs");
+    }
+    await capture(browser, `universal-nav-${width}-${tab.screen}`);
+  }
+  await tap(browser, "#nookTab");
+}
+
 test("Living Nook full-app mobile flows, fictional local records only", async t => {
   await mkdir(output, { recursive: true });
   const server = await startLocalApp();
@@ -80,6 +164,7 @@ test("Living Nook full-app mobile flows, fictional local records only", async t 
            assert.equal(scrollbar.webkitDisplay, "none", "The Nook should hide the WebKit scrollbar during scrolling");
            assert.notEqual(scrollbar.overflowY, "hidden", "Scrollbar hiding must not disable vertical scrolling");
            assert.ok(scrollbar.scrollHeight > scrollbar.clientHeight, "The Nook should remain vertically scrollable");
+          if (count === 14) await assertUniversalNavigation(browser, width);
           const actualPreview = await browser.evaluate(`(() => {
             const nodes=[...document.querySelectorAll('#nookCollectionShelf .personal-shelf-book')].filter(n=>!n.hidden);
             const track=document.querySelector('#nookCollectionShelf .personal-shelf-track').getBoundingClientRect();

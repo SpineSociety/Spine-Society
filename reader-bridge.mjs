@@ -88,26 +88,14 @@ export function createReaderBridge({
       return paint();
     },
   });
-  const nav = document.getElementById("mainNav");
-  const originalNav = [...nav.children].map(node => node.innerHTML);
-  const labels = ["Nook", "Random", "Stacks", "Reflect", "Reader"];
-  const icons = [
-    '<path d="m3 11 9-7 9 7"/><path d="M5 10v10h14V10M9 20v-6h6v6"/>',
-    '<path d="m12 3 8 4v10l-8 4-8-4V7z"/><path d="m4 7 8 4 8-4M12 11v10"/>',
-    '<path d="M4 7h16M4 12h16M4 17h12"/><path d="M7 4h10"/>',
-    '<path d="m5 19 4-.8L19 8l-3-3L6 15zM14 7l3 3"/>',
-    '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
-  ];
+  const navButtons = [...document.getElementById("mainNav").children];
   let wasActive = false;
   const observer = new MutationObserver(() => {
     const active = document.getElementById("profileScreen").classList.contains("active");
     document.body.classList.toggle("golden-reader-active", active);
     if (active !== wasActive) {
-      [...nav.children].forEach((node, i) => {
-        node.innerHTML = active
-          ? `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">${icons[i]}</svg><span>${labels[i]}</span>`
-          : originalNav[i];
-        if (active) node.setAttribute("aria-current", i === 4 ? "page" : "false");
+      navButtons.forEach(node => {
+        if (active && node.id === "profileTab") node.setAttribute("aria-current", "page");
         else node.removeAttribute("aria-current");
       });
       if (!active) {
