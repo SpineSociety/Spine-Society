@@ -91,6 +91,13 @@
   /* Natural block flow prevents bounded auto-grid rows shrinking Circles to
      zero while its children paint outside the measured scroll/focus target. */
   display: block;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+#nookScreen.living-nook.active::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
 }
 #nookScreen.living-nook > * { position: relative; z-index: 1; }
 

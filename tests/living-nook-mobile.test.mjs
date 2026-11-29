@@ -69,6 +69,17 @@ test("Living Nook full-app mobile flows, fictional local records only", async t 
           assert.ok(orders.indexOf("nookCurrentlyReading") < orders.indexOf("phase4b1-nook-home"));
           assert.equal(await browser.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), true);
           assert.equal(await browser.evaluate(`getComputedStyle(document.querySelector('#profileScreen')).display === 'none'`), true);
+           const scrollbar = await browser.evaluate(`(() => {
+             const nook = document.querySelector('#nookScreen');
+             const style = getComputedStyle(nook);
+             return { width: style.scrollbarWidth, overflowY: style.overflowY,
+               webkitDisplay: getComputedStyle(nook, '::-webkit-scrollbar').display,
+               scrollHeight: nook.scrollHeight, clientHeight: nook.clientHeight };
+           })()`);
+           assert.equal(scrollbar.width, "none", "The Nook should hide the standard vertical scrollbar");
+           assert.equal(scrollbar.webkitDisplay, "none", "The Nook should hide the WebKit scrollbar during scrolling");
+           assert.notEqual(scrollbar.overflowY, "hidden", "Scrollbar hiding must not disable vertical scrolling");
+           assert.ok(scrollbar.scrollHeight > scrollbar.clientHeight, "The Nook should remain vertically scrollable");
           const actualPreview = await browser.evaluate(`(() => {
             const nodes=[...document.querySelectorAll('#nookCollectionShelf .personal-shelf-book')].filter(n=>!n.hidden);
             const track=document.querySelector('#nookCollectionShelf .personal-shelf-track').getBoundingClientRect();
@@ -129,7 +140,12 @@ test("Living Nook full-app mobile flows, fictional local records only", async t 
           }
           const initial = await browser.evaluate("document.querySelector('#nookScreen').scrollTop");
           for (let i = 0; i < 5; i++) await swipe(browser, width);
-          assert.ok(await browser.evaluate("document.querySelector('#nookScreen').scrollTop") > initial + 100);
+           const activeScroll = await browser.evaluate(`(() => {
+             const nook = document.querySelector('#nookScreen');
+             return { top: nook.scrollTop, webkitDisplay: getComputedStyle(nook, '::-webkit-scrollbar').display };
+           })()`);
+           assert.ok(activeScroll.top > initial + 100, "Touch scrolling must continue to work with the scrollbar hidden");
+           assert.equal(activeScroll.webkitDisplay, "none", "The WebKit scrollbar should remain hidden while scrolling");
           await capture(browser, `${prefix}-nook-circles`);
           await browser.evaluate("document.querySelector('.nook-circles-section').scrollIntoView({block:'end'})");
           await pause(100);
