@@ -9,6 +9,16 @@ test("dock finish is not a stretched ledge photo", async () => {
   const css = await readFile(new URL("../living-nook.css", import.meta.url), "utf8");
   const dock = css.slice(css.indexOf("#mainNav::before {"), css.indexOf("/* gilt outline"));
   assert.equal(dock.includes("walnut-shelf-ledge.jpg"), false);
+  assert.match(dock, /background-color:\s*#2B1C14/i,
+    "The leather should retain the approved deep espresso-brown base");
+  assert.match(dock, /url\("assets\/alcove-cinematic-leather-v1\.jpg"\)/,
+    "The dock should use the approved natural leather grain");
+  assert.match(dock, /background-blend-mode:\s*normal,\s*soft-light,\s*soft-light;/,
+    "Texture and highlights should remain soft rather than glossy or streaked");
+  assert.match(dock, /background-size:\s*auto,\s*100% 100%,\s*170% auto;/,
+    "The texture should keep the approved grain scale without stretching the shelf image");
+  assert.match(dock, /-webkit-mask:\s*url\("data:image\/svg\+xml/,
+    "The leather fill should remain clipped to the existing curved silhouette");
   assert.match(css, /--ln-art-size: min\(100vw, 640px\)/,
     "Room art should use the approved preview's original 100vw scale");
   assert.match(css, /--ln-art-top: max\(60px, calc\(env\(safe-area-inset-top, 0px\) \+ 42px\)\)/,
@@ -60,6 +70,9 @@ for (const [width, height] of [[375, 812], [390, 844]]) {
         const shell = document.querySelector('.app-content');
         const art = getComputedStyle(shell, '::after');
         const headStyle = getComputedStyle(head);
+        const nav = document.querySelector('#mainNav');
+        const navStyle = getComputedStyle(nav);
+        const navFillStyle = getComputedStyle(nav, '::before');
         const bg = headStyle.backgroundImage;
         const welcome = document.querySelector('.living-nook-welcome').getBoundingClientRect();
         const greeting = document.querySelector('.living-nook-greeting').getBoundingClientRect();
@@ -78,6 +91,12 @@ for (const [width, height] of [[375, 812], [390, 844]]) {
         return { top: r.top, bottom: r.bottom, left: r.left, right: r.right, brandTop: brand.top,
           room: art.backgroundPosition, artSize: art.backgroundSize, artBackground: art.backgroundImage, bg,
           blur: headStyle.backdropFilter,
+          navBackgroundColor: navStyle.backgroundColor,
+          navPaddingBottom: navStyle.paddingBottom,
+          navFillColor: navFillStyle.backgroundColor,
+          navFillImage: navFillStyle.backgroundImage,
+          navFillBlend: navFillStyle.backgroundBlendMode,
+          navFillMask: navFillStyle.maskImage,
           artPosition: art.position, artAttachment: art.backgroundAttachment,
           shellTop: shell.getBoundingClientRect().top,
           artOffset: art.backgroundPosition,
@@ -117,6 +136,17 @@ for (const [width, height] of [[375, 812], [390, 844]]) {
         "Masthead should reveal the existing room layer rather than painting another image");
       assert.match(m.bg, /rgba\(28, 19, 14, 0\.64\)/, "Masthead should keep the translucent espresso tint");
       assert.equal(m.blur, "blur(2px)", "Masthead should keep only a subtle blur");
+      assert.equal(m.navBackgroundColor, "rgba(0, 0, 0, 0)",
+        "The navigation container should be transparent outside its curved fill");
+      assert.equal(m.navPaddingBottom, "34px",
+        "The navigation should retain the iPhone bottom safe-area inset");
+      assert.equal(m.navFillColor, "rgb(43, 28, 20)",
+        "The curved leather fill should use the approved espresso base");
+      assert.match(m.navFillImage, /alcove-cinematic-leather-v1\.jpg/,
+        "The curved fill should use the leather texture");
+      assert.equal(m.navFillBlend, "normal, soft-light, soft-light");
+      assert.notEqual(m.navFillMask, "none",
+        "The leather texture should remain clipped to the curved silhouette");
       assert.equal(m.artPosition, "absolute");
       assert.equal(m.artAttachment, "scroll, scroll");
       assert.match(m.shellBackground, /linear-gradient\(rgb\(48, 36, 28\) 0%, rgb\(23, 17, 14\) 100%\)/,
