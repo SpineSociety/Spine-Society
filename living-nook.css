@@ -25,8 +25,8 @@
 }
 
 /* ---------------------------------------------------------------- room
-   The single room layer belongs to the Nook scroll owner so it moves with
-   page content behind the sticky masthead. */
+   Fade the stationary room image into the original espresso-brown base;
+   content scrolls beneath the unchanged translucent masthead. */
 #mainApp:has(#nookScreen.active) { background: transparent !important; }
 .phone-frame:has(#mainApp[style*="block"] #nookScreen.active),
 .app-content:has(#mainApp[style*="block"] #nookScreen.active) {
@@ -43,7 +43,7 @@
   position: relative;
   isolation: isolate;
 }
-#nookScreen.living-nook::before {
+.app-content:has(#mainApp[style*="block"] #nookScreen.active)::after {
   content: "";
   position: absolute;
   z-index: 0;
@@ -74,7 +74,7 @@
     padding-right: 16px !important;
     padding-left: 16px !important;
   }
-  /* Use the phone-width room crop while keeping it inside the Nook scroller. */
+  /* Preserve the full-width mobile room image on the stationary shell. */
   .app-content:has(#mainApp[style*="block"] #nookScreen.active) { --ln-room-w: 100vw; }
 }
 
@@ -105,7 +105,7 @@
   justify-content: flex-start;
   padding: max(10px, env(safe-area-inset-top, 0px)) 2px 10px;
   border-bottom: 1px solid rgba(237, 219, 190, .2);
-  /* The one scrolling room layer remains visible underneath this translucent
+  /* The one room layer remains visible underneath this translucent
      espresso treatment; a light blur softens moving text, not the room scene. */
   background: linear-gradient(180deg, rgba(28, 19, 14, .48) 0%, rgba(28, 19, 14, .56) 55%, rgba(28, 19, 14, .64) 100%) !important;
   -webkit-backdrop-filter: blur(2px);
