@@ -17,12 +17,18 @@ test("dock finish is not a stretched ledge photo", async () => {
     "The added upper band should scale with the unchanged room width");
   assert.match(css, /mask-image: linear-gradient\(180deg, black 0, black calc\(var\(--ln-art-top\) \+ var\(--ln-art-size\) - 160px\), transparent calc\(var\(--ln-art-top\) \+ var\(--ln-art-size\)\)\)/,
     "Room artwork should remain visible behind the full masthead and keep the approved 160px fade");
-  const roomLayer = css.slice(css.indexOf("#nookScreen.living-nook::before {"), css.indexOf(".app-content:has(#mainApp[style*=\"block\"] #nookScreen.active) > #mainApp"));
+  const roomLayer = css.slice(css.indexOf(".app-content:has(#mainApp[style*=\"block\"] #nookScreen.active)::after {"), css.indexOf(".app-content:has(#mainApp[style*=\"block\"] #nookScreen.active) > #mainApp"));
   const masthead = css.slice(css.indexOf("#nookScreen .living-nook-masthead {"), css.indexOf("/* Full-bleed"));
+  assert.match(roomLayer, /position: absolute;/,
+    "The single room layer should belong to the stationary app shell");
   assert.match(roomLayer, /background-attachment: scroll, scroll;/,
-    "The single room layer should scroll with the Nook content");
+    "The room image should remain anchored to the stationary shell");
   assert.equal((css.match(/url\("assets\/nook-living-room-masthead-extended\.png"\)/g) || []).length, 1,
-    "The approved room artwork should have exactly one CSS image layer");
+    "The full room composition should appear only once");
+  assert.doesNotMatch(css, /nook-living-room-walnut-wall\.jpg/,
+    "The enlarged walnut crop should not remain behind the lower Nook");
+  assert.match(css, /background-image: linear-gradient\(180deg, #30241c 0%, #17110e 100%\) !important;/,
+    "The room should fade into the previous smooth espresso-brown gradient");
   assert.doesNotMatch(masthead, /nook-living-room-masthead-extended\.png/,
     "Masthead must not carry a duplicate room image");
   assert.match(masthead, /rgba\(28, 19, 14, \.64\)/,
@@ -51,7 +57,8 @@ for (const [width, height] of [[375, 812], [390, 844]]) {
         const head = document.querySelector('.living-nook-masthead');
         const brand = document.querySelector('.living-nook-brand').getBoundingClientRect();
         const r = head.getBoundingClientRect();
-        const art = getComputedStyle(document.querySelector('#nookScreen'), '::before');
+        const shell = document.querySelector('.app-content');
+        const art = getComputedStyle(shell, '::after');
         const headStyle = getComputedStyle(head);
         const bg = headStyle.backgroundImage;
         const welcome = document.querySelector('.living-nook-welcome').getBoundingClientRect();
@@ -72,6 +79,10 @@ for (const [width, height] of [[375, 812], [390, 844]]) {
           room: art.backgroundPosition, artSize: art.backgroundSize, artBackground: art.backgroundImage, bg,
           blur: headStyle.backdropFilter,
           artPosition: art.position, artAttachment: art.backgroundAttachment,
+          shellTop: shell.getBoundingClientRect().top,
+          artOffset: art.backgroundPosition,
+          shellBackground: getComputedStyle(shell).backgroundImage,
+          shellBackgroundSize: getComputedStyle(shell).backgroundSize,
           welcomeTop: welcome.top, welcomeBottom: welcome.bottom, welcomeHeight: welcome.height,
           greetingBottom: greeting.bottom, readingTop: reading.top, readingHeadingTop: readingHeading.top,
           readingBottom: reading.bottom,
@@ -108,6 +119,10 @@ for (const [width, height] of [[375, 812], [390, 844]]) {
       assert.equal(m.blur, "blur(2px)", "Masthead should keep only a subtle blur");
       assert.equal(m.artPosition, "absolute");
       assert.equal(m.artAttachment, "scroll, scroll");
+      assert.match(m.shellBackground, /linear-gradient\(rgb\(48, 36, 28\) 0%, rgb\(23, 17, 14\) 100%\)/,
+        "The room should fade into the smooth espresso-brown shell");
+      assert.doesNotMatch(m.shellBackground, /url\(/,
+        "No enlarged wall image should remain behind the lower Nook");
       assert.equal(Math.round(m.bottom), 110, "Masthead height should stay unchanged with the iPhone safe area");
       assert.ok(m.artSize.includes(`${width}px auto`), `Room art should use the preview's original width: ${m.artSize}`);
       assert.equal(Math.round(m.welcomeHeight), 355, "Welcome section should match the approved preview height");
@@ -155,11 +170,20 @@ for (const [width, height] of [[375, 812], [390, 844]]) {
         const state = await browser.evaluate(`(() => ({
           scrollTop: document.querySelector('#nookScreen').scrollTop,
           headerTop: document.querySelector('.living-nook-masthead').getBoundingClientRect().top,
-          roomPosition: getComputedStyle(document.querySelector('#nookScreen'), '::before').position
+          shellTop: document.querySelector('.app-content').getBoundingClientRect().top,
+          roomPosition: getComputedStyle(document.querySelector('.app-content'), '::after').position,
+          roomOffset: getComputedStyle(document.querySelector('.app-content'), '::after').backgroundPosition,
+          shellBackground: getComputedStyle(document.querySelector('.app-content')).backgroundImage,
+          welcomeTop: document.querySelector('.living-nook-welcome').getBoundingClientRect().top
         }))()`);
         assert.ok(Math.abs(state.scrollTop - position) <= 1, `Nook should reach scroll position ${position}`);
         assert.ok(Math.abs(state.headerTop) <= .5, `Masthead should remain sticky at scroll position ${position}`);
-        assert.equal(state.roomPosition, "absolute", "The single room layer should move with the scrolling Nook");
+        assert.equal(state.roomPosition, "absolute", "The single room layer should stay anchored to the app shell");
+        assert.equal(state.shellTop, m.shellTop, "The artwork's shell should remain stationary as Nook content scrolls");
+        assert.equal(state.roomOffset, m.artOffset, "The room artwork position should not follow the scrolling content");
+        assert.equal(state.shellBackground, m.shellBackground, "The espresso gradient should persist through the lower sections");
+        assert.ok(Math.abs(state.welcomeTop - (m.welcomeTop - position)) <= 1,
+          "Nook content should move naturally beneath the stationary masthead");
       }
     } finally { await browser.close(); server.close(); }
   });
