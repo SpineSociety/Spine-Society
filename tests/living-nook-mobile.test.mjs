@@ -82,6 +82,46 @@ test("Living Nook full-app mobile flows, fictional local records only", async t 
           assert.equal(actualPreview.fits, true);
           if (count > actualPreview.count) assert.match(actualPreview.text, new RegExp(`${count - actualPreview.count} more`));
           if (!count) assert.equal(await browser.evaluate("document.querySelectorAll('#nookCurrentlyReading .nook-current-book').length"), 0);
+           if (count > 0) {
+             const panel = await browser.evaluate(`(() => {
+               const details = document.querySelector('.nook-current-reading-details');
+               const panelStyle = getComputedStyle(details, '::before');
+               const detailsRect = details.getBoundingClientRect();
+               const panel = { left: detailsRect.left - 9, top: detailsRect.top - 9,
+                 right: detailsRect.right + 9, bottom: detailsRect.bottom + 9 };
+               const cover = document.querySelector('.nook-current-book').getBoundingClientRect();
+               const title = details.querySelector('h3').getBoundingClientRect();
+               const author = details.querySelector('p').getBoundingClientRect();
+               const controls = details.querySelector('.nook-reading-controls');
+               const controlsRect = controls?.getBoundingClientRect();
+               const arrowStyle = controls?.querySelector('button') && getComputedStyle(controls.querySelector('button'));
+               const inside = r => r.left >= panel.left && r.right <= panel.right && r.top >= panel.top && r.bottom <= panel.bottom;
+               return { display: panelStyle.display, borderWidth: panelStyle.borderTopWidth,
+                 borderStyle: panelStyle.borderTopStyle, radius: panelStyle.borderTopLeftRadius,
+                 background: panelStyle.backgroundImage, boxShadow: panelStyle.boxShadow,
+                 coverOutside: cover.right < panel.left, titleInside: inside(title), authorInside: inside(author),
+                 hasControls: Boolean(controls), controlsInside: controlsRect ? inside(controlsRect) : null,
+                 arrowBorder: arrowStyle?.borderTopWidth + ' ' + arrowStyle?.borderTopStyle + ' ' + arrowStyle?.borderTopColor,
+                 arrowRadius: arrowStyle?.borderRadius };
+             })()`);
+             assert.equal(panel.display, "block", "Book details should retain a panel with one or multiple books");
+             assert.equal(panel.borderWidth, "0px", "The translucent panel should have no outer border");
+             assert.equal(panel.borderStyle, "none");
+             assert.equal(panel.radius, "12px", "The panel should keep softly rounded corners");
+             assert.ok(panel.background.includes("rgba(30, 21, 16, 0.58)"),
+               "The panel should use the approved translucent espresso fill");
+             assert.equal(panel.boxShadow, "none", "The panel should not cast an exterior shadow");
+             assert.equal(panel.coverOutside, true, "The cover should remain outside the information panel");
+             assert.equal(panel.titleInside, true);
+             assert.equal(panel.authorInside, true);
+             assert.equal(panel.hasControls, count > 1, "Single-book state omits controls; multi-book state keeps them");
+             if (count > 1) {
+               assert.equal(panel.controlsInside, true, "Carousel controls should remain inside the panel");
+               assert.equal(panel.arrowBorder, "1px solid rgba(220, 194, 147, 0.38)",
+                 "Individual arrow buttons should keep their antique-gold outline");
+               assert.equal(panel.arrowRadius, "50%");
+             }
+           }
           if (count > 1) {
             const original = await browser.evaluate("document.querySelector('.nook-current-reading-details h3').textContent");
             await browser.evaluate("document.querySelector('[aria-label=\"Next currently reading book\"]').click()");
