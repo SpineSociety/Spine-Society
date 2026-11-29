@@ -9,10 +9,12 @@ test("dock finish is not a stretched ledge photo", async () => {
   const css = await readFile(new URL("../living-nook.css", import.meta.url), "utf8");
   const dock = css.slice(css.indexOf("#mainNav::before {"), css.indexOf("/* gilt outline"));
   assert.equal(dock.includes("walnut-shelf-ledge.jpg"), false);
-  assert.match(css, /--ln-art-size: min\(120vw, 640px\)/,
-    "Room art should scale proportionally to extend below the phone-width crop");
-  assert.match(css, /mask-image: linear-gradient\(180deg, black 0, black calc\(var\(--ln-art-size\) - 160px\), transparent var\(--ln-art-size\)\)/,
-    "Room artwork should feather naturally into the Nook background");
+  assert.match(css, /--ln-art-size: min\(100vw, 640px\)/,
+    "Room art should use the approved preview's original 100vw scale");
+  assert.match(css, /--ln-art-top: max\(60px, calc\(env\(safe-area-inset-top, 0px\) \+ 42px\)\)/,
+    "Room art should preserve the preview's 60px position while respecting the safe area");
+  assert.match(css, /mask-image: linear-gradient\(180deg, transparent 0, black var\(--ln-art-top\), black calc\(var\(--ln-art-top\) \+ var\(--ln-art-size\) - 160px\), transparent calc\(var\(--ln-art-top\) \+ var\(--ln-art-size\)\)\)/,
+    "Room artwork should keep PR #10's gradual 160px fade");
 });
 
 for (const [width, height] of [[375, 812], [390, 844]]) {
@@ -46,10 +48,13 @@ for (const [width, height] of [[375, 812], [390, 844]]) {
       assert.ok(m.brandTop >= 59, "Brand must clear the iPhone status-bar safe area");
       assert.ok(m.top <= 0.5 && m.left <= 0.5 && m.right >= width - 0.5, "Masthead must fill the top edge");
       // The room artwork continues behind the status-area and masthead.
-      assert.match(m.room, /0% 0%/, `room should start at the top edge: ${m.room}`);
+      const artPosition = m.room.match(/50% ([\d.]+)px/);
+      assert.ok(artPosition, `Room image should have a measurable preview-aligned position: ${m.room}`);
+      assert.ok(Math.abs(Number(artPosition[1]) - (m.bottom - 9)) <= 2,
+        "Room image should begin at the preview offset below the safe-area masthead");
       assert.match(m.bg, /0\.94\)/, "Masthead should stay strongly tinted over scrolled content");
       assert.equal(m.blur, "blur(12px)", "Warm tint should blur content behind the sticky header");
-      assert.ok(m.artSize.includes(`${Math.round(width * 1.2)}px auto`), `Room art should scale uniformly: ${m.artSize}`);
+      assert.ok(m.artSize.includes(`${width}px auto`), `Room art should use the preview's original width: ${m.artSize}`);
       assert.equal(Math.round(m.welcomeHeight), 355, "Welcome section should match the approved preview height");
       assert.ok(m.greetingBottom <= m.welcomeBottom, "Welcome and personalized greeting must remain inside the intro");
       assert.ok(Math.abs(m.readingTop - m.welcomeBottom) <= 1, "Currently Reading section should stay after the welcome");
