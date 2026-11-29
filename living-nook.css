@@ -39,6 +39,7 @@
   --ln-room-w: min(100vw, 640px);
   --ln-art-size: min(100vw, 640px);
   --ln-art-top: max(60px, calc(env(safe-area-inset-top, 0px) + 42px));
+  --ln-art-extra: min(27.34375vw, 175px);
   position: relative;
   isolation: isolate;
 }
@@ -53,11 +54,11 @@
   transform: translateX(-50%);
   background:
     linear-gradient(180deg, rgba(18, 12, 9, .08), rgba(18, 12, 9, .38)),
-    url("assets/nook-living-room-continuous-v1.jpg") center var(--ln-art-top) / var(--ln-art-size) auto no-repeat;
-  /* Match the approved 100vw / 60px preview framing. Account for the iOS
-     inset so the room still begins just below this app's taller masthead. */
-  -webkit-mask-image: linear-gradient(180deg, transparent 0, black var(--ln-art-top), black calc(var(--ln-art-top) + var(--ln-art-size) - 160px), transparent calc(var(--ln-art-top) + var(--ln-art-size)));
-  mask-image: linear-gradient(180deg, transparent 0, black var(--ln-art-top), black calc(var(--ln-art-top) + var(--ln-art-size) - 160px), transparent calc(var(--ln-art-top) + var(--ln-art-size)));
+    url("assets/nook-living-room-masthead-extended.png") center calc(var(--ln-art-top) - var(--ln-art-extra)) / var(--ln-art-size) auto no-repeat;
+  /* The added upper band fills the masthead; the original image pixels still
+     begin at the approved safe-area offset and retain their existing framing. */
+  -webkit-mask-image: linear-gradient(180deg, black 0, black calc(var(--ln-art-top) + var(--ln-art-size) - 160px), transparent calc(var(--ln-art-top) + var(--ln-art-size)));
+  mask-image: linear-gradient(180deg, black 0, black calc(var(--ln-art-top) + var(--ln-art-size) - 160px), transparent calc(var(--ln-art-top) + var(--ln-art-size)));
   background-attachment: scroll, scroll;
   pointer-events: none;
 }
