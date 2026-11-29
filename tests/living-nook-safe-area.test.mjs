@@ -15,6 +15,12 @@ test("dock finish is not a stretched ledge photo", async () => {
     "Room art should preserve the preview's 60px position while respecting the safe area");
   assert.match(css, /mask-image: linear-gradient\(180deg, transparent 0, black var\(--ln-art-top\), black calc\(var\(--ln-art-top\) \+ var\(--ln-art-size\) - 160px\), transparent calc\(var\(--ln-art-top\) \+ var\(--ln-art-size\)\)\)/,
     "Room artwork should keep PR #10's gradual 160px fade");
+  assert.match(css, /font: 500 clamp\(2\.25rem, 10vw, 2\.75rem\)\/\.94 "Cormorant Garamond", Georgia, serif !important/,
+    "Welcome title should match the approved preview's Cormorant styling");
+  assert.match(css, /font: italic 400 12px\/1\.38 "Cormorant Garamond", Georgia, serif/,
+    "Welcome subtitle should use the approved italic serif sizing");
+  assert.match(css, /letter-spacing: \.045em;/,
+    "Private-corner label should use the approved tracking");
 });
 
 for (const [width, height] of [[375, 812], [390, 844]]) {
@@ -38,12 +44,35 @@ for (const [width, height] of [[375, 812], [390, 844]]) {
         const reading = document.querySelector('#nookCurrentlyReading').getBoundingClientRect();
         const readingHeading = document.querySelector('.nook-current-reading-heading').getBoundingClientRect();
         const collection = document.querySelector('.living-nook-shelf .living-nook-section-heading').getBoundingClientRect();
+        const title = document.querySelector('#phase4b1-nook-title');
+        const titleStyle = getComputedStyle(title);
+        const emStyle = getComputedStyle(title.querySelector('em'));
+        const subtitle = document.querySelector('.living-nook-welcome-copy');
+        const subtitleStyle = getComputedStyle(subtitle);
+        const subtitleRange = document.createRange();
+        subtitleRange.selectNodeContents(subtitle);
+        const kickerStyle = getComputedStyle(document.querySelector('.living-nook-welcome .living-nook-kicker'));
+        const privateMarkStyle = getComputedStyle(document.querySelector('.living-nook-private-mark'));
         return { top: r.top, bottom: r.bottom, left: r.left, right: r.right, brandTop: brand.top,
           room: art.backgroundPosition, artSize: art.backgroundSize, bg, blur: getComputedStyle(head).backdropFilter,
           welcomeTop: welcome.top, welcomeBottom: welcome.bottom, welcomeHeight: welcome.height,
           greetingBottom: greeting.bottom, readingTop: reading.top, readingHeadingTop: readingHeading.top,
           readingBottom: reading.bottom,
-          collectionTop: collection.top, docWidth: document.documentElement.scrollWidth };
+          collectionTop: collection.top, docWidth: document.documentElement.scrollWidth,
+          titleFont: titleStyle.fontFamily, titleWeight: titleStyle.fontWeight, titleSize: titleStyle.fontSize,
+          titleColor: titleStyle.color,
+          titleLineHeight: titleStyle.lineHeight, titleTracking: titleStyle.letterSpacing,
+          emStyle: emStyle.fontStyle, emWeight: emStyle.fontWeight, emColor: emStyle.color,
+          subtitleFont: subtitleStyle.fontFamily, subtitleSize: subtitleStyle.fontSize,
+          subtitleLineHeight: subtitleStyle.lineHeight, subtitleStyle: subtitleStyle.fontStyle,
+          subtitleWeight: subtitleStyle.fontWeight, subtitleColor: subtitleStyle.color,
+          subtitleLines: subtitleRange.getClientRects().length,
+          kickerFont: kickerStyle.fontFamily, kickerSize: kickerStyle.fontSize,
+          kickerLineHeight: kickerStyle.lineHeight, kickerWeight: kickerStyle.fontWeight,
+          kickerTracking: kickerStyle.letterSpacing, kickerColor: kickerStyle.color,
+          privateFont: privateMarkStyle.fontFamily, privateSize: privateMarkStyle.fontSize,
+          privateLineHeight: privateMarkStyle.lineHeight, privateWeight: privateMarkStyle.fontWeight,
+          privateTracking: privateMarkStyle.letterSpacing, privateColor: privateMarkStyle.color };
       })()`);
       assert.ok(m.brandTop >= 59, "Brand must clear the iPhone status-bar safe area");
       assert.ok(m.top <= 0.5 && m.left <= 0.5 && m.right >= width - 0.5, "Masthead must fill the top edge");
@@ -62,6 +91,34 @@ for (const [width, height] of [[375, 812], [390, 844]]) {
         "Currently Reading heading should keep the approved breathing space after the welcome");
       assert.ok(m.collectionTop > m.readingBottom && m.collectionTop - m.readingBottom <= 18, "My Collection should stay in order with a tighter section gap");
       assert.ok(m.docWidth <= width + 1, "Full-bleed masthead caused horizontal overflow");
+      assert.match(m.titleFont, /Cormorant Garamond/);
+      assert.equal(m.titleWeight, "500");
+      assert.equal(m.titleSize, `${width / 10}px`);
+      assert.ok(Math.abs(parseFloat(m.titleLineHeight) / parseFloat(m.titleSize) - .94) < .01);
+      assert.ok(Math.abs(parseFloat(m.titleTracking) / parseFloat(m.titleSize) + .025) < .001);
+      assert.equal(m.titleColor, "rgb(251, 241, 226)");
+      assert.equal(m.emStyle, "italic");
+      assert.equal(m.emWeight, "500");
+      assert.equal(m.emColor, "rgb(239, 209, 154)");
+      assert.match(m.subtitleFont, /Cormorant Garamond/);
+      assert.equal(m.subtitleSize, "12px");
+      assert.ok(Math.abs(parseFloat(m.subtitleLineHeight) / 12 - 1.38) < .01);
+      assert.equal(m.subtitleStyle, "italic");
+      assert.equal(m.subtitleWeight, "400");
+      assert.equal(m.subtitleColor, "rgb(245, 234, 216)");
+      assert.match(m.kickerFont, /DM Sans/);
+      assert.equal(m.kickerSize, "9px");
+      assert.equal(m.kickerLineHeight, "13.5px");
+      assert.equal(m.kickerWeight, "700");
+      assert.equal(m.kickerTracking, "1.8px");
+      assert.equal(m.kickerColor, "rgb(240, 211, 155)");
+      assert.match(m.privateFont, /DM Sans/);
+      assert.equal(m.privateSize, "9px");
+      assert.equal(m.privateLineHeight, "13.5px");
+      assert.equal(m.privateWeight, "400");
+      assert.equal(m.privateTracking, "0.405px");
+      assert.equal(m.privateColor, "rgb(241, 227, 202)");
+      assert.equal(m.subtitleLines, 1, `Welcome subtitle should fit on one line at ${width}px`);
       await browser.evaluate("document.querySelector('#nookScreen').scrollTop = 520");
       await pause(300);
       assert.equal(await browser.evaluate("Math.round(document.querySelector('.living-nook-masthead').getBoundingClientRect().top)"), 0);
