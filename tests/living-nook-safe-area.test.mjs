@@ -89,9 +89,13 @@ for (const [width, height] of [[375, 812], [390, 844]]) {
         const kickerStyle = getComputedStyle(document.querySelector('.living-nook-welcome .living-nook-kicker'));
         const privateMarkStyle = getComputedStyle(document.querySelector('.living-nook-private-mark'));
         return { top: r.top, bottom: r.bottom, left: r.left, right: r.right, brandTop: brand.top,
+          navTop: nav.getBoundingClientRect().top,
           room: art.backgroundPosition, artSize: art.backgroundSize, artBackground: art.backgroundImage, bg,
           blur: headStyle.backdropFilter,
           navBackgroundColor: navStyle.backgroundColor,
+          navBackgroundImage: navStyle.backgroundImage,
+          navBoxShadow: navStyle.boxShadow,
+          navFilter: navStyle.filter,
           navPaddingBottom: navStyle.paddingBottom,
           navFillColor: navFillStyle.backgroundColor,
           navFillImage: navFillStyle.backgroundImage,
@@ -138,6 +142,12 @@ for (const [width, height] of [[375, 812], [390, 844]]) {
       assert.equal(m.blur, "blur(2px)", "Masthead should keep only a subtle blur");
       assert.equal(m.navBackgroundColor, "rgba(0, 0, 0, 0)",
         "The navigation container should be transparent outside its curved fill");
+      assert.equal(m.navBackgroundImage, "none",
+        "The navigation container should not paint a background outside the curved fill");
+      assert.equal(m.navBoxShadow, "none",
+        "The navigation container should not cast an exterior box shadow");
+      assert.equal(m.navFilter, "none",
+        "The navigation wrapper should not cast a drop shadow beyond the gold outline");
       assert.equal(m.navPaddingBottom, "34px",
         "The navigation should retain the iPhone bottom safe-area inset");
       assert.equal(m.navFillColor, "rgb(43, 28, 20)",
@@ -204,6 +214,7 @@ for (const [width, height] of [[375, 812], [390, 844]]) {
           roomPosition: getComputedStyle(document.querySelector('.app-content'), '::after').position,
           roomOffset: getComputedStyle(document.querySelector('.app-content'), '::after').backgroundPosition,
           shellBackground: getComputedStyle(document.querySelector('.app-content')).backgroundImage,
+          navTop: document.querySelector('#mainNav').getBoundingClientRect().top,
           welcomeTop: document.querySelector('.living-nook-welcome').getBoundingClientRect().top
         }))()`);
         assert.ok(Math.abs(state.scrollTop - position) <= 1, `Nook should reach scroll position ${position}`);
@@ -212,6 +223,7 @@ for (const [width, height] of [[375, 812], [390, 844]]) {
         assert.equal(state.shellTop, m.shellTop, "The artwork's shell should remain stationary as Nook content scrolls");
         assert.equal(state.roomOffset, m.artOffset, "The room artwork position should not follow the scrolling content");
         assert.equal(state.shellBackground, m.shellBackground, "The espresso gradient should persist through the lower sections");
+        assert.equal(state.navTop, m.navTop, "The transparent navigation should stay fixed while page content scrolls");
         assert.ok(Math.abs(state.welcomeTop - (m.welcomeTop - position)) <= 1,
           "Nook content should move naturally beneath the stationary masthead");
       }
