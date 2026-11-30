@@ -1,0 +1,841 @@
+/* My Library integration only. The approved Living Nook and shared navigation
+   remain under their existing stylesheets. */
+#mainApp:has(#collectionScreen.active) {
+  background:
+    linear-gradient(180deg, rgba(18, 15, 8, .12), rgba(18, 15, 8, .22)),
+    url("assets/grand-collectors-room-wall-v2.jpg") center 48% / cover no-repeat,
+    #292318 !important;
+  background-size: auto, cover, auto !important;
+}
+
+#collectionScreen {
+  --library-ink: #efe2c7;
+  --library-muted: #b6a381;
+  --library-brass: #c2a16b;
+  --library-brass-light: #ddc28b;
+  --library-walnut: #342518;
+  --library-deep: #120e0a;
+  position: relative;
+  min-height: 100vh;
+  color: var(--library-ink);
+  background: transparent !important;
+}
+
+#collectionScreen .phase3g-view-back {
+  padding-top: 11px;
+}
+
+#collectionScreen .phase3g-back-link {
+  min-height: 40px;
+  color: #d0b783;
+}
+
+#collectionScreen .phase3g-library-heading {
+  margin: 4px 0 13px;
+}
+
+#collectionScreen .phase3g-library-title-row {
+  gap: 10px;
+}
+
+#collectionScreen .phase3g-library-title-row h1 {
+  color: #f1e7d2;
+  font: 500 clamp(36px, 8vw, 58px)/.98 "Cormorant Garamond", "Iowan Old Style", Georgia, serif;
+  letter-spacing: -.035em;
+}
+
+#collectionScreen .phase3g-library-heading > p {
+  margin-top: 6px;
+  color: #c4b18d;
+  font: italic 16px/1.35 "Cormorant Garamond", Georgia, serif;
+  letter-spacing: .01em;
+}
+
+#collectionScreen .phase3g-count-pill {
+  border-color: rgba(205, 174, 114, .46);
+  color: #d4bd8b;
+  background: rgba(14, 12, 8, .42);
+}
+
+#collectionScreen .phase3g-add-book {
+  display: inline-flex;
+  width: auto !important;
+  min-width: 92px;
+  min-height: 42px !important;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 0 11px !important;
+  border-color: rgba(210, 180, 120, .48) !important;
+  border-radius: 3px;
+  color: #e1c98f !important;
+  background: linear-gradient(180deg, rgba(80, 60, 35, .82), rgba(31, 23, 15, .91)) !important;
+  font: 600 10px/1 ui-monospace, SFMono-Regular, Consolas, monospace;
+  letter-spacing: .04em;
+  white-space: nowrap;
+}
+
+#collectionScreen .phase3g-add-book span:first-child {
+  font: 20px/1 "Cormorant Garamond", Georgia, serif;
+}
+
+#collectionScreen .phase3g-collection-tabs {
+  margin-bottom: 0;
+  border-color: rgba(204, 174, 117, .32);
+  background: rgba(20, 18, 12, .68);
+}
+
+#collectionScreen .phase3g-collection-tabs button {
+  min-height: 42px;
+  color: #cabc9b;
+  font: 600 10px/1.2 ui-monospace, SFMono-Regular, Consolas, monospace;
+  letter-spacing: .055em;
+}
+
+#collectionScreen .phase3g-collection-tabs button.is-active {
+  color: #24190e;
+  background: linear-gradient(180deg, #dec58e, #b9985f);
+}
+
+#collectionScreen .my-library-antique-light {
+  position: relative;
+  z-index: 1;
+  width: min(100%, 230px);
+  height: 66px;
+  margin: -7px auto 1px;
+  overflow: hidden;
+  isolation: isolate;
+  pointer-events: none;
+}
+
+#collectionScreen .my-library-antique-light::before {
+  position: absolute;
+  z-index: -1;
+  right: 4%;
+  bottom: -140px;
+  left: 4%;
+  height: 190px;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at 50% 0%, rgba(238, 204, 132, .22), rgba(215, 177, 109, .13) 30%, rgba(193, 154, 87, .055) 54%, transparent 78%);
+  filter: blur(2px);
+  content: "";
+}
+
+#collectionScreen .my-library-antique-light img {
+  position: absolute;
+  top: -46px;
+  left: 50%;
+  display: block;
+  width: 160px;
+  max-width: none;
+  height: 160px;
+  object-fit: contain;
+  filter: drop-shadow(0 3px 4px rgba(0, 0, 0, .44));
+  transform: translateX(-50%);
+  transform: translateX(-50%);
+}
+
+#collectionScreen .phase3g-library-stage {
+  gap: 9px;
+}
+
+#collectionScreen .personal-shelf-tools {
+  grid-row: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 9px;
+  min-width: 0;
+  padding: 0 1px 2px;
+}
+
+#collectionScreen .personal-shelf-mode-group {
+  width: min(100%, 248px);
+  grid-template-columns: repeat(2, minmax(76px, 1fr));
+  border-color: rgba(206, 176, 119, .3);
+  background: rgba(20, 19, 13, .72);
+}
+
+#collectionScreen .personal-shelf-mode-group .personal-shelf-mode {
+  min-height: 40px;
+  color: #d0c09e;
+  font-size: 9px;
+  letter-spacing: .08em;
+}
+
+#collectionScreen .personal-shelf-mode-group .personal-shelf-mode.is-active {
+  color: #21170c;
+  background: linear-gradient(180deg, #ddc58f, #b89962);
+}
+
+#collectionScreen .personal-shelf-navigation {
+  gap: 5px;
+}
+
+#collectionScreen .personal-shelf-scroll {
+  width: 42px;
+  height: 40px;
+  border: 1px solid rgba(202, 171, 112, .34);
+  border-radius: 3px;
+  color: #dfc58d;
+  background: rgba(31, 28, 19, .74);
+  font: 18px/1 Georgia, serif;
+}
+
+#collectionScreen .personal-shelf-arrangement-actions {
+  grid-row: 6;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  padding: 1px 0;
+}
+
+#collectionScreen .personal-shelf-action {
+  min-height: 40px;
+  padding: 7px 5px;
+  border-color: rgba(208, 177, 119, .34);
+  border-radius: 3px;
+  color: #e1d0ad;
+  background: linear-gradient(180deg, rgba(53, 43, 29, .89), rgba(24, 20, 14, .94));
+  font: 600 8px/1.2 ui-monospace, SFMono-Regular, Consolas, monospace;
+  letter-spacing: .01em;
+}
+
+#collectionScreen .personal-shelf-action:focus-visible,
+#collectionScreen .personal-shelf-scroll:focus-visible,
+#collectionScreen .personal-shelf-viewport:focus-visible,
+#collectionScreen .personal-shelf-new-shelf:focus-visible,
+#collectionScreen .personal-shelf-menu summary:focus-visible {
+  outline: 2px solid #e0c587;
+  outline-offset: 2px;
+}
+
+#collectionScreen .phase3g-search-wrap {
+  border-bottom-color: rgba(204, 174, 117, .35);
+}
+
+#collectionScreen .phase3g-search-wrap input {
+  color: #f0e7d1 !important;
+}
+
+#collectionScreen .phase3g-reading-filters {
+  border-bottom-color: rgba(205, 176, 120, .24);
+}
+
+#collectionScreen .phase3g-reading-filters button {
+  min-height: 40px;
+  color: #c6b58f !important;
+}
+
+#collectionScreen .phase3g-reading-filters button.active {
+  color: #f2e4c7 !important;
+}
+
+#collectionScreen .personal-shelf-status,
+#collectionScreen .phase3g-result-count {
+  color: #d1bc91;
+}
+
+#collectionScreen .personal-shelf-viewport {
+  grid-row: 7;
+  position: relative;
+  min-height: 360px;
+  max-height: min(72vh, 680px);
+  border: 1px solid rgba(196, 163, 99, .34);
+  border-bottom: 12px solid #403020;
+  border-radius: 12px 12px 4px 4px;
+  background:
+    radial-gradient(ellipse at 50% 0, rgba(204, 170, 101, .12), transparent 57%),
+    linear-gradient(180deg, rgba(39, 36, 24, .62), rgba(16, 15, 11, .84));
+  box-shadow: inset 0 0 42px rgba(4, 4, 3, .44), 0 14px 36px rgba(0, 0, 0, .34);
+  scrollbar-color: #705437 #17140e;
+}
+
+#collectionScreen .personal-shelf-track::before,
+#collectionScreen .personal-shelf-track::after {
+  position: absolute;
+  z-index: 5;
+  top: 0;
+  display: block;
+  width: 17px;
+  top: 0;
+  bottom: 0;
+  border: 1px solid rgba(202, 169, 108, .26);
+  background:
+    linear-gradient(90deg, rgba(12, 8, 5, .76), rgba(80, 56, 35, .84) 18%, rgba(135, 101, 62, .62) 34%, rgba(57, 39, 24, .82) 55%, rgba(117, 83, 49, .55) 73%, rgba(20, 13, 8, .86)),
+    linear-gradient(90deg, #21180f, #5d4024 33%, #382619 68%, #1a130d);
+  box-shadow: inset 1px 0 rgba(243, 213, 159, .12), 2px 0 8px rgba(0, 0, 0, .42);
+  content: "";
+  pointer-events: none;
+}
+
+#collectionScreen .personal-shelf-track::before { left: 0; }
+#collectionScreen .personal-shelf-track::after { right: 0; }
+
+#collectionScreen .personal-shelf-track {
+  min-height: 780px;
+  padding: 0 24px !important;
+  background:
+    radial-gradient(ellipse at 50% 2%, rgba(226, 208, 171, .085), transparent 51%),
+    linear-gradient(180deg, rgba(18, 13, 8, .78), rgba(15, 11, 8, .84)),
+    url("assets/alcove-wall-panel-v2.jpg") center 51% / 380% auto no-repeat;
+}
+
+#collectionScreen .personal-shelf-rail {
+  height: 17px;
+  border-top: 1px solid rgba(226, 197, 143, .5);
+  border-bottom: 10px solid #3c2a1a;
+  background:
+    repeating-linear-gradient(0deg, transparent 0 4px, rgba(224, 190, 129, .05) 4px 5px),
+    linear-gradient(180deg, #80603c, #48311d 44%, #24180f);
+  box-shadow: 0 9px 13px rgba(0, 0, 0, .55), inset 0 1px rgba(245, 219, 163, .17);
+  pointer-events: none;
+}
+
+#collectionScreen .personal-shelf-rail.is-top::before {
+  position: absolute;
+  top: -13px;
+  left: 0;
+  width: 100%;
+  height: 10px;
+  border: 1px solid rgba(223, 190, 129, .54);
+  border-radius: 5px 5px 1px 1px;
+  background: linear-gradient(180deg, #765638, #352416);
+  box-shadow: 0 3px 6px rgba(0, 0, 0, .42);
+  content: "";
+}
+
+#collectionScreen .personal-shelf-rail.is-bottom {
+  border-bottom-width: 15px;
+  background: linear-gradient(180deg, #80613d, #54391f 36%, #2b1c11);
+  box-shadow: 0 12px 18px rgba(0, 0, 0, .58);
+}
+
+#collectionScreen .personal-shelf-nameplate {
+  position: absolute;
+  z-index: 3;
+  top: -28px;
+  right: 24px;
+  display: flex;
+  min-width: 108px;
+  min-height: 25px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  padding: 2px 5px 2px 9px;
+  border: 1px solid rgba(239, 207, 139, .64);
+  border-radius: 2px;
+  color: #352614;
+  background: linear-gradient(180deg, #d3b675, #92703b);
+  box-shadow: 0 2px 5px rgba(0, 0, 0, .48), inset 0 1px rgba(255, 240, 195, .53);
+  font: 600 8px/1.1 ui-monospace, SFMono-Regular, Consolas, monospace;
+  letter-spacing: .035em;
+  pointer-events: auto;
+}
+
+#collectionScreen .personal-shelf-nameplate > span {
+  position: static;
+  min-width: 0;
+  overflow: hidden;
+  color: inherit;
+  font: inherit;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#collectionScreen .personal-shelf-menu {
+  position: relative;
+  flex: 0 0 auto;
+}
+
+#collectionScreen .personal-shelf-menu summary {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  place-items: center;
+  border-radius: 50%;
+  color: #332313;
+  cursor: pointer;
+  font: 700 18px/1 Georgia, serif;
+  list-style: none;
+  touch-action: manipulation;
+}
+
+#collectionScreen .personal-shelf-menu summary::-webkit-details-marker { display: none; }
+
+#collectionScreen .personal-shelf-menu > button {
+  position: absolute;
+  z-index: 15;
+  top: 34px;
+  right: -5px;
+  width: max-content;
+  min-height: 40px;
+  padding: 8px 12px;
+  border: 1px solid rgba(210, 178, 119, .5);
+  border-radius: 3px;
+  color: #f1e3c9;
+  background: #21190f;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, .55);
+  font: 10px/1.2 ui-monospace, SFMono-Regular, Consolas, monospace;
+}
+
+#collectionScreen .personal-shelf-book {
+  z-index: 2;
+  margin: 0 !important;
+}
+
+#collectionScreen .personal-shelf-book .library-book-spine {
+  border-color: rgba(237, 216, 172, .42) !important;
+  background:
+    linear-gradient(90deg, rgba(255, 244, 210, .18), transparent 13%, rgba(0, 0, 0, .12) 82%, rgba(0, 0, 0, .28)),
+    repeating-linear-gradient(174deg, rgba(250, 229, 188, .035) 0 1px, transparent 1px 5px),
+    linear-gradient(180deg, var(--spine-light, #405849), var(--spine-dark, #142019)) !important;
+  box-shadow:
+    inset 2px 0 rgba(255, 244, 219, .17),
+    inset -3px 0 rgba(0, 0, 0, .34),
+    3px 2px 7px rgba(0, 0, 0, .34) !important;
+}
+
+#collectionScreen .personal-shelf-book.is-lean-left,
+#collectionScreen .personal-shelf-book.is-lean-right {
+  filter: drop-shadow(2px 2px 3px rgba(0, 0, 0, .46));
+}
+
+#collectionScreen .personal-shelf-new-shelf {
+  grid-row: 8;
+  justify-self: center;
+  min-width: 150px;
+  min-height: 43px;
+  margin: 6px auto 0;
+  padding: 8px 17px;
+  border: 1px solid rgba(212, 181, 122, .47);
+  border-radius: 3px;
+  color: #e4d2aa;
+  background: linear-gradient(180deg, rgba(67, 51, 32, .84), rgba(26, 21, 14, .95));
+  font: 600 9px/1.2 ui-monospace, SFMono-Regular, Consolas, monospace;
+  letter-spacing: .06em;
+}
+
+#collectionScreen .personal-shelf-create-form,
+#collectionScreen .personal-shelf-rename-form {
+  display: flex;
+  grid-row: 9;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 9px 10px;
+  border: 1px solid rgba(201, 169, 110, .25);
+  background: rgba(19, 17, 12, .88);
+}
+
+#collectionScreen .personal-shelf-create-form[hidden],
+#collectionScreen .personal-shelf-rename-form[hidden] {
+  display: none !important;
+}
+
+#collectionScreen .personal-shelf-create-form label,
+#collectionScreen .personal-shelf-rename-form label {
+  color: #c8b78e;
+  font: 9px/1.3 ui-monospace, SFMono-Regular, Consolas, monospace;
+}
+
+#collectionScreen .personal-shelf-create-form input,
+#collectionScreen .personal-shelf-rename-form input {
+  min-width: 135px;
+  min-height: 40px;
+  padding: 7px 9px;
+  border: 1px solid rgba(206, 175, 115, .34);
+  border-radius: 3px;
+  color: #f3e5c9;
+  background: rgba(9, 8, 6, .8);
+  font: 12px/1.3 Georgia, serif;
+}
+
+#collectionScreen .personal-shelf-create-form button,
+#collectionScreen .personal-shelf-rename-form button {
+  min-height: 40px;
+  padding: 7px 11px;
+  border: 1px solid rgba(207, 177, 116, .4);
+  border-radius: 3px;
+  color: #e7d5ad;
+  background: #302314;
+  font: 9px/1.2 ui-monospace, SFMono-Regular, Consolas, monospace;
+}
+
+#collectionScreen .phase3g-shelf-caption {
+  color: #af9870;
+  letter-spacing: .16em;
+}
+
+#nookScreen #nookCollectionShelf .personal-shelf-track.personal-shelf-track--arranged {
+  position: relative !important;
+  display: block !important;
+  width: 100% !important;
+  height: 100% !important;
+  min-height: 0 !important;
+  gap: 0 !important;
+  overflow: hidden !important;
+  padding: 0 !important;
+}
+
+#nookScreen #nookCollectionShelf .personal-shelf-track.personal-shelf-track--arranged .personal-shelf-book {
+  position: absolute !important;
+  left: var(--arrangement-left) !important;
+  bottom: var(--arrangement-bottom) !important;
+  display: flex !important;
+  min-width: 0 !important;
+  max-width: none !important;
+  flex: none !important;
+  overflow: visible !important;
+  transform: none !important;
+  pointer-events: auto;
+}
+
+#nookScreen #nookCollectionShelf .personal-shelf-track.personal-shelf-track--arranged .personal-shelf-book.is-lean-left {
+  transform: rotate(-3deg) !important;
+  transform-origin: 50% 100%;
+}
+
+#nookScreen #nookCollectionShelf .personal-shelf-track.personal-shelf-track--arranged .personal-shelf-book.is-lean-right {
+  transform: rotate(3deg) !important;
+  transform-origin: 50% 100%;
+}
+
+#nookScreen #nookCollectionShelf .personal-shelf-track.personal-shelf-track--arranged .personal-shelf-book.is-horizontal .library-book-spine {
+  position: absolute !important;
+  top: 50% !important;
+  left: 50% !important;
+  width: var(--spine-thickness) !important;
+  height: var(--spine-length) !important;
+  flex: 0 0 auto !important;
+  transform: translate(-50%, -50%) rotate(90deg) !important;
+  transform-origin: center !important;
+}
+
+#nookScreen #nookCollectionShelf .personal-shelf-track.personal-shelf-track--arranged .library-book-spine {
+  max-width: none !important;
+}
+
+@media (max-width: 430px) {
+  #collectionScreen .phase3g-library-heading > p { font-size: 15px; }
+  #collectionScreen .phase3g-library-title-row { gap: 6px; }
+  #collectionScreen .phase3g-add-book { min-width: 82px; padding-inline: 8px !important; }
+  #collectionScreen .personal-shelf-mode-group { width: min(100%, 218px); }
+  #collectionScreen .personal-shelf-navigation { gap: 4px; }
+  #collectionScreen .personal-shelf-scroll { width: 38px; }
+  #collectionScreen .personal-shelf-action { min-height: 42px; font-size: 7px; }
+  #collectionScreen .personal-shelf-viewport { min-height: 340px; }
+  #collectionScreen .personal-shelf-nameplate { right: 20px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #collectionScreen *,
+  #collectionScreen *::before,
+  #collectionScreen *::after {
+    scroll-behavior: auto !important;
+    transition-duration: .01ms !important;
+  }
+}
+
+/* ===== Approved V4 bookcase: individual continuous compartments (verbatim V4 values) ===== */
+#collectionScreen .personal-shelf-viewport { border: 0; border-radius: 0; background: none; box-shadow: none; max-height: none; min-height: 0; overflow: visible; }
+#collectionScreen .personal-shelf-track {
+  position: relative; isolation: isolate; min-height: 0; margin: 7px -3px 0; padding: 0 24px !important;
+  border: 1px solid rgba(183,151,99,.48);
+  background: linear-gradient(90deg,#241a12 0,#39291c 4%,#2b2117 50%,#39291c 96%,#241a12 100%);
+  box-shadow: 0 16px 27px rgba(0,0,0,.46), inset 0 0 0 2px rgba(12,8,5,.5);
+}
+#collectionScreen .personal-shelf-track::before,
+#collectionScreen .personal-shelf-track::after {
+  z-index: 4; top: 0; bottom: 0; width: 24px; border: 0;
+  background:
+    linear-gradient(90deg,rgba(12,8,5,.76),rgba(80,56,35,.84) 18%,rgba(135,101,62,.62) 34%,rgba(57,39,24,.82) 55%,rgba(117,83,49,.55) 73%,rgba(20,13,8,.86)),
+    linear-gradient(180deg,#302116,#4d3521 22%,#24190f 100%);
+  box-shadow: inset 1px 0 rgba(238,207,151,.22), inset -2px 0 rgba(0,0,0,.58), 0 0 10px rgba(0,0,0,.36);
+}
+#collectionScreen .personal-shelf-track::after { transform: scaleX(-1); }
+#collectionScreen .personal-shelf-compartment { position: relative; margin: 0; }
+#collectionScreen .personal-shelf-compartment:first-child::before {
+  position: absolute; z-index: 6; top: 0; right: -24px; left: -24px; height: 15px; content: ""; pointer-events: none;
+  border-top: 1px solid rgba(233,207,158,.62); border-bottom: 1px solid rgba(10,7,5,.8);
+  background:
+    linear-gradient(180deg,rgba(255,232,184,.12),transparent 26%,rgba(14,9,6,.62) 88%),
+    linear-gradient(180deg,#735636 0%,#4d3621 24%,#674a2c 40%,#332315 69%,#1b120b 100%);
+  box-shadow: 0 5px 12px rgba(0,0,0,.62), inset 0 1px rgba(255,240,205,.18), inset 0 -1px rgba(0,0,0,.62);
+}
+#collectionScreen .personal-shelf-row-scroll {
+  position: relative; overflow-x: auto; overflow-y: hidden; padding: 5px 0 0; touch-action: pan-x pan-y;
+  scrollbar-width: none;
+  background:
+    radial-gradient(ellipse at 50% 2%, rgba(226,208,171,.085), transparent 51%),
+    linear-gradient(90deg,rgba(11,8,5,.4),rgba(19,13,8,.12) 18%,rgba(17,12,8,.14) 82%,rgba(11,8,5,.42)),
+    linear-gradient(180deg,rgba(39,29,18,.52),rgba(27,19,12,.66));
+  box-shadow: inset 0 9px 17px rgba(0,0,0,.43), inset 0 -8px 15px rgba(0,0,0,.42), inset 8px 0 14px rgba(0,0,0,.27), inset -8px 0 14px rgba(0,0,0,.29);
+}
+#collectionScreen .personal-shelf-row-scroll::-webkit-scrollbar { display: none; width: 0; height: 0; }
+#collectionScreen .personal-shelf-row-scroll::after {
+  position: absolute; z-index: 0; inset: 0; content: ""; pointer-events: none;
+  background: url("assets/alcove-wall-panel-v2.jpg") center 51% / 380% auto no-repeat;
+  filter: grayscale(.62) brightness(.62) contrast(1.05); opacity: .2; mix-blend-mode: screen;
+}
+#collectionScreen .personal-shelf-compartment + .personal-shelf-compartment .personal-shelf-row-scroll { border-top: 1px solid rgba(234,201,146,.42); }
+#collectionScreen .personal-shelf-row-track { position: relative; z-index: 1; min-width: 100%; height: 158px; min-height: 158px; }
+#collectionScreen .personal-shelf-row-track .personal-shelf-book { position: absolute; bottom: 0; width: var(--spine-thickness); height: var(--spine-length); display: flex; align-items: flex-end; }
+
+#collectionScreen .personal-shelf-compartment .personal-shelf-nameplate {
+  position: relative; z-index: 5; top: auto; right: auto; display: flex; min-width: 100%; height: 40px; min-height: 0;
+  align-items: center; justify-content: center; padding: 0 52px 0 8px; gap: 0;
+  border: 0; border-top: 1px solid rgba(230,193,132,.58); border-radius: 0; color: #e5c68a;
+  background: linear-gradient(180deg,rgba(13,8,5,.08),rgba(10,6,4,.28)), url("assets/walnut-shelf-ledge.jpg") center/cover no-repeat, #51351f;
+  box-shadow: 0 4px 7px rgba(0,0,0,.42), inset 0 1px rgba(255,231,190,.16);
+  font: 700 7px/1.5 "DM Sans", sans-serif; letter-spacing: .12em;
+}
+#collectionScreen .personal-shelf-compartment .personal-shelf-nameplate > span {
+  max-width: 100%; padding: 3px 11px; border: 1px solid rgba(225,190,128,.48); border-radius: 2px; color: #ecd29a;
+  background: linear-gradient(145deg,rgba(63,42,25,.94),rgba(23,16,11,.96));
+  box-shadow: inset 0 1px rgba(255,237,198,.12), 0 1px 2px rgba(0,0,0,.35); text-transform: uppercase;
+}
+#collectionScreen .personal-shelf-compartment .personal-shelf-menu { position: absolute; z-index: 6; top: 50%; right: 4px; transform: translateY(-50%); }
+#collectionScreen .personal-shelf-compartment .personal-shelf-menu summary { width: 40px; height: 40px; color: #e0c17f; background: transparent; font-size: 18px; letter-spacing: 2px; }
+#collectionScreen .personal-shelf-compartment .personal-shelf-menu[open] summary,
+#collectionScreen .personal-shelf-compartment .personal-shelf-menu summary:hover { color: #f0d49a; background: rgba(35,23,14,.24); }
+#collectionScreen .personal-shelf-compartment .personal-shelf-menu > button { top: auto; bottom: calc(100% + 5px); right: 0; border-color: rgba(198,163,101,.3); border-radius: 4px; color: #ead8b4; background: #211710; font-size: 10px; }
+#collectionScreen .personal-shelf-rail { display: none; }
+
+/* V4 spine (overrides the earlier generic tint for .library-book-spine). */
+#collectionScreen .personal-shelf-book .vgl-spine {
+  --spine: #485a43; position: relative; isolation: isolate; display: block; width: 100%; height: 100%; padding: 9px 3px; overflow: hidden;
+  border: 1px solid rgba(239,216,174,.42) !important; border-bottom: 0 !important; border-radius: 3px 3px 1px 1px; color: #fff0d0; cursor: pointer;
+  background:
+    linear-gradient(90deg,rgba(255,244,217,.16),transparent 13%,rgba(0,0,0,.18) 31%,transparent 46%,rgba(0,0,0,.24)),
+    linear-gradient(180deg,color-mix(in srgb,var(--spine),#fff 5%),color-mix(in srgb,var(--spine),#100a07 47%)) !important;
+  box-shadow: inset 2px 0 rgba(255,255,255,.15), inset -4px 0 rgba(0,0,0,.38), inset 0 1px rgba(255,239,208,.08), 2px 4px 8px rgba(0,0,0,.58), 0 1px 5px rgba(237,207,153,.12) !important;
+}
+#collectionScreen .personal-shelf-book .vgl-spine-grain { position: absolute; z-index: 0; inset: 0; pointer-events: none; mix-blend-mode: soft-light; opacity: .15;
+  background: linear-gradient(90deg,rgba(236,229,212,.18),rgba(20,17,13,.11) 48%,rgba(10,8,6,.18)), url("assets/alcove-binding-material.jpg") center/cover; }
+#collectionScreen .personal-shelf-book .vgl-spine--cloth .vgl-spine-grain { opacity: .21;
+  background-image: linear-gradient(90deg,rgba(236,229,212,.16),rgba(20,17,13,.1) 48%,rgba(10,8,6,.16)), url("assets/alcove-cloth-binding-v2.jpg"); }
+#collectionScreen .personal-shelf-book .vgl-spine--grained .vgl-spine-grain { opacity: .19;
+  background-image: linear-gradient(90deg,rgba(236,229,212,.16),rgba(20,17,13,.1) 48%,rgba(10,8,6,.16)), url("assets/alcove-cinematic-leather-v1.jpg"); }
+#collectionScreen .personal-shelf-book .vgl-spine::before,
+#collectionScreen .personal-shelf-book .vgl-spine::after { position: absolute; z-index: 1; right: 3px; left: 3px; height: 3px; content: ""; border-top: 1px solid rgba(236,205,145,.68); border-bottom: 1px solid rgba(12,9,7,.58); box-shadow: 0 0 3px rgba(218,183,112,.18); }
+#collectionScreen .personal-shelf-book .vgl-spine::before { top: 6px; }
+#collectionScreen .personal-shelf-book .vgl-spine::after { bottom: 6px; }
+#collectionScreen .personal-shelf-book .vgl-spine-band--double::before,
+#collectionScreen .personal-shelf-book .vgl-spine-band--double::after { height: 6px; border-top: 1px solid rgba(238,210,155,.76); border-bottom: 1px solid rgba(238,210,155,.76); background: linear-gradient(180deg,transparent 36%,rgba(238,210,155,.25) 45% 55%,transparent 64%); }
+#collectionScreen .personal-shelf-book .vgl-spine-band--raised::before,
+#collectionScreen .personal-shelf-book .vgl-spine-band--raised::after { height: 5px; border-top: 1px solid rgba(255,230,175,.8); border-bottom: 1px solid rgba(8,5,4,.72); box-shadow: inset 0 1px 1px rgba(255,255,255,.17), 0 1px 2px rgba(0,0,0,.45); }
+#collectionScreen .personal-shelf-book .vgl-spine-band--triple::before,
+#collectionScreen .personal-shelf-book .vgl-spine-band--triple::after { height: 8px; border-top: 1px solid rgba(255,230,175,.8); border-bottom: 1px solid rgba(8,5,4,.72); background: linear-gradient(180deg,transparent 17%,rgba(238,210,155,.72) 20% 28%,transparent 31% 43%,rgba(238,210,155,.3) 46% 54%,transparent 57% 69%,rgba(238,210,155,.72) 72% 80%,transparent 83%); }
+#collectionScreen .personal-shelf-book .vgl-spine-band--fine::before,
+#collectionScreen .personal-shelf-book .vgl-spine-band--fine::after { height: 2px; opacity: .76; }
+#collectionScreen .personal-shelf-book .vgl-spine-ornament { position: absolute; z-index: 2; top: 5px; left: 50%; color: #e0c487; font: 10px/1 "Cormorant Garamond",Georgia,serif; text-shadow: 0 1px 2px rgba(0,0,0,.8); transform: translateX(-50%); pointer-events: none; }
+#collectionScreen .personal-shelf-book .vgl-spine-ornament--diamond { font-size: 11px; }
+#collectionScreen .personal-shelf-book .vgl-spine-ornament--crest { font-size: 9px; }
+#collectionScreen .personal-shelf-book .vgl-spine-ornament--rosette { font-size: 11px; color: #e8cc8f; }
+#collectionScreen .personal-shelf-book .vgl-spine-ornament--none { display: none; }
+#collectionScreen .personal-shelf-book .vgl-spine-title { position: absolute; z-index: 3; top: 50%; left: 50%; display: -webkit-box; width: calc(var(--book-height,136px) - 34px); max-width: calc(var(--book-height,136px) - 34px); max-height: 20px; overflow: hidden; color: #f4dfb3; font: 600 8.7px/1.08 "Cormorant Garamond",Georgia,serif; letter-spacing: .025em; text-align: center; text-shadow: 0 1px 2px #1d130b; text-transform: uppercase; text-wrap: balance; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2; transform: translate(-50%,-50%) rotate(-90deg); transform-origin: center; }
+#collectionScreen .personal-shelf-book .vgl-spine-title--medium { font-size: 8px; letter-spacing: 0; }
+#collectionScreen .personal-shelf-book .vgl-spine-title--long { font-size: 7.2px; line-height: 1.04; letter-spacing: 0; }
+#collectionScreen .personal-shelf-book.is-selected .vgl-spine,
+#collectionScreen .personal-shelf-book [aria-pressed="true"].vgl-spine { outline: 2px solid #efd59e; outline-offset: 1px; }
+#collectionScreen .personal-shelf-track + .personal-shelf-new-shelf,
+#collectionScreen .personal-shelf-new-shelf { margin-top: 11px; }
+/* V4 horizontal (stacked) binding: same materials turned on their side. */
+#collectionScreen .personal-shelf-book.is-horizontal { overflow: visible; }
+#collectionScreen .personal-shelf-book.is-horizontal .vgl-spine--horizontal {
+  position: absolute; top: 0; left: 0; width: var(--volume-width); height: var(--book-height);
+  transform-origin: 0 0; transform: translateX(var(--book-height)) rotate(90deg);
+}
+#collectionScreen .personal-shelf-book .vgl-stack-title {
+  position: absolute; z-index: 3; top: 50%; left: 50%; display: -webkit-box; width: calc(var(--book-height) - 34px); max-height: 20px; overflow: hidden;
+  font: 600 8px/1.05 "Cormorant Garamond", Georgia, serif; color: #f4dfb3; text-align: center; text-transform: uppercase; text-shadow: 0 1px 2px #1d130b;
+  -webkit-box-orient: vertical; -webkit-line-clamp: 2; transform: translate(-50%, -50%) rotate(-90deg);
+}
+
+/* V4 pointer states: open shelf space still scrolls; held objects are cloned
+   into a geometry-faithful fixed proxy, never removed from the saved layout. */
+#collectionScreen .personal-shelf-book,
+#collectionScreen .personal-shelf-stack { touch-action: pan-x pan-y; }
+#collectionScreen .is-arranging .personal-shelf-book,
+#collectionScreen .is-arranging .personal-shelf-stack { touch-action: none; cursor: grab; }
+#collectionScreen .personal-shelf-stack { z-index: 2; }
+#collectionScreen .personal-shelf-book.is-held,
+#collectionScreen .personal-shelf-stack.is-held { opacity: .28; }
+#collectionScreen .personal-shelf-drag-proxy { opacity: .94; box-sizing: border-box; }
+#collectionScreen .personal-shelf-book.is-drop-target,
+#collectionScreen .personal-shelf-stack.is-drop-target { outline: 1px solid #c9a768; outline-offset: 3px; }
+#collectionScreen .personal-shelf-book.is-drop-invalid,
+#collectionScreen .personal-shelf-stack.is-drop-invalid { outline: 1px solid #a96751; outline-offset: 3px; }
+#collectionScreen .personal-shelf-recovery { margin: 15px 0; padding: 15px; color: #e5d5b7; background: rgba(25,18,12,.88); border: 1px solid #836a43; }
+#collectionScreen .personal-shelf-recovery label { display: block; margin: 15px 0; }
+#collectionScreen .personal-shelf-recovery button { min-height: 44px; margin: 5px; color: #e8d5ae; background: #302519; border: 1px solid #a18652; }
+#collectionScreen .personal-shelf-viewport.is-legacy-browse {
+  width: 100%; max-width: 100%; height: auto !important; max-height: none !important;
+  overflow-x: auto !important; overflow-y: hidden !important;
+  -webkit-overflow-scrolling: touch; touch-action: pan-x pan-y;
+}
+
+/* ===== V4 parity layer (values from GrandCollectorsLibraryV4 _group.css) ===== */
+#collectionScreen.gcv4-collection { width:min(100%,540px); margin:0 auto; padding:22px 17px 108px; font:400 14px/1.5 "DM Sans",sans-serif; color:#f0e5cf; }
+#collectionScreen .gcv4-topline { display:flex; align-items:center; justify-content:space-between; gap:10px; margin:0 0 17px; padding:0; }
+#collectionScreen .gcv4-back { display:flex; align-items:center; gap:7px; min-height:40px; padding:6px 10px; border:1px solid rgba(213,179,119,.25); border-radius:3px 10px 3px 10px; color:#e6d2ac; background:rgba(45,31,21,.75); font:400 11px/1.5 "DM Sans",sans-serif; cursor:pointer; }
+#collectionScreen .gcv4-back svg { width:16px; height:16px; }
+#collectionScreen .gcv4-volume-count { padding:0; border:0; border-radius:0; color:#d3b679; background:none; font:700 8px/1.5 "DM Sans",sans-serif; letter-spacing:.16em; }
+#collectionScreen .gcv4-heading { margin:0 0 18px; }
+#collectionScreen .gcv4-eyebrow { margin:0; color:#c9a86f; font:700 9px/1.5 "DM Sans",sans-serif; letter-spacing:.2em; text-transform:uppercase; }
+#collectionScreen .gcv4-heading h1 { margin:3px 0 2px; color:#f5ead5; font:500 clamp(39px,11vw,53px)/.9 "Cormorant Garamond",Georgia,serif; letter-spacing:-.025em; }
+#collectionScreen .gcv4-heading > p:last-child { margin:8px 0 0; color:#d0bc99 !important; font:italic 16px/1.3 "Cormorant Garamond",Georgia,serif !important; letter-spacing:0; }
+#collectionScreen .gcv4-section-tabs { display:grid; grid-template-columns:1fr 1fr; margin:0 0 15px; padding:0; border:0; border-bottom:1px solid rgba(198,163,101,.26); border-radius:0; background:transparent; }
+#collectionScreen .gcv4-section-tabs button { position:relative; display:flex; align-items:center; justify-content:center; gap:6px; min-width:0; min-height:48px; padding:6px 3px 10px; border:0; border-radius:0; color:#c2ac84; background:transparent; font:600 10px/1.5 "DM Sans",sans-serif !important; letter-spacing:0; cursor:pointer; }
+#collectionScreen .gcv4-section-tabs button.is-active { color:#f2dfbd; background:transparent; }
+#collectionScreen .gcv4-section-tabs button.is-active::after { position:absolute; right:10%; bottom:-1px; left:10%; height:2px; content:""; background:linear-gradient(90deg,transparent,#e4c48a,transparent); }
+#collectionScreen .gcv4-section-tabs svg { width:16px; height:16px; flex:0 0 auto; color:#d2b477; }
+#collectionScreen .gcv4-section-tabs button span { color:#d4b778; font-size:9px; }
+
+/* Stage grid: #libraryGrid children (tools, controls, status, viewport, newShelf, forms) join it via display:contents. */
+#collectionScreen .gcv4-stage { display:grid; grid-template-columns:minmax(0,2fr) minmax(0,1fr); column-gap:7px; row-gap:0; margin:0; }
+#collectionScreen .gcv4-stage #libraryGrid { display:contents; }
+#collectionScreen .gcv4-stage #libraryGrid > * { grid-column:1 / -1; }
+#collectionScreen .gcv4-stage #libraryGrid > .personal-shelf-tools { grid-row:1; grid-column:1; margin:0 0 9px; padding:0; }
+#collectionScreen .gcv4-stage > .gcv4-button { grid-row:1; grid-column:2; align-self:center; margin:0 0 9px; }
+#collectionScreen .gcv4-stage > .gcv4-search { grid-row:2; grid-column:1; }
+#collectionScreen .gcv4-stage > .gcv4-filter { grid-row:2; grid-column:2; }
+#collectionScreen .gcv4-stage > .gcv4-results { grid-row:3; grid-column:1 / -1; }
+#collectionScreen .gcv4-stage #libraryGrid > .personal-shelf-arrangement-actions { grid-row:4; margin:0 0 12px; }
+#collectionScreen .gcv4-stage #libraryGrid > .personal-shelf-status { grid-row:5; margin:0 0 9px; }
+#collectionScreen .gcv4-stage #libraryGrid > .personal-shelf-status:empty { display:none; }
+#collectionScreen .gcv4-stage > .my-library-antique-light { grid-row:6; grid-column:1 / -1; }
+#collectionScreen .gcv4-stage #libraryGrid > .personal-shelf-viewport,
+#collectionScreen .gcv4-stage #libraryGrid > .status { grid-row:7; }
+#collectionScreen .gcv4-stage #libraryGrid > .personal-shelf-new-shelf { grid-row:8; }
+#collectionScreen .gcv4-stage #libraryGrid > .personal-shelf-create-form { grid-row:9; margin-top:8px; }
+#collectionScreen .gcv4-stage #libraryGrid > .personal-shelf-rename-form { grid-row:10; margin-top:8px; }
+#collectionScreen .gcv4-stage .personal-shelf-tools { width:100%; }
+#collectionScreen .gcv4-stage .personal-shelf-navigation { display:none; }
+#collectionScreen .gcv4-stage .personal-shelf-mode-group { display:flex; width:100%; min-width:0; gap:2px; padding:3px; border:1px solid rgba(213,179,119,.25); border-radius:5px; background:rgba(18,13,9,.82); }
+#collectionScreen .gcv4-stage .personal-shelf-mode-group .personal-shelf-mode { flex:1; min-height:40px; padding:5px 7px; border:0; border-radius:3px; color:#cab68f; background:transparent; font:400 10px/1.5 "DM Sans",sans-serif; letter-spacing:0; text-transform:none; cursor:pointer; }
+#collectionScreen .gcv4-stage .personal-shelf-mode-group .personal-shelf-mode.is-active { color:#21170f; background:linear-gradient(140deg,#e1c58e,#b78f56); font-weight:700; }
+#collectionScreen .gcv4-stage .gcv4-button,
+#collectionScreen .gcv4-stage .personal-shelf-new-shelf { display:inline-flex; width:100% !important; min-width:0; min-height:42px !important; align-items:center; justify-content:center; gap:6px; padding:7px 6px !important; border:1px solid rgba(206,170,111,.54) !important; border-radius:3px 9px 3px 9px; color:#251a10 !important; background:linear-gradient(145deg,#e0c287,#b89156) !important; box-shadow:inset 0 1px rgba(255,255,255,.34),0 5px 13px rgba(0,0,0,.28); font:700 10px/1.5 "DM Sans",sans-serif; letter-spacing:0; white-space:nowrap; cursor:pointer; }
+#collectionScreen .gcv4-stage .gcv4-button svg { width:14px; height:14px; }
+#collectionScreen .gcv4-stage .gcv4-button span { font:inherit; }
+#collectionScreen .gcv4-stage .personal-shelf-new-shelf { justify-self:center; width:auto !important; min-width:120px; margin:11px auto 0; padding:7px 9px !important; color:#eadcc3 !important; background:rgba(57,39,26,.83) !important; box-shadow:none; }
+#collectionScreen .gcv4-search { position:relative; display:flex; align-items:center; min-width:0; margin:0 0 7px; padding:0; border:0; }
+#collectionScreen .gcv4-search svg { position:absolute; left:10px; width:15px; height:15px; color:#c5a66e; pointer-events:none; }
+#collectionScreen .gcv4-search input,
+#collectionScreen .gcv4-filter select { width:100%; min-height:42px; padding:7px 9px !important; border:1px solid rgba(198,163,101,.35) !important; border-radius:4px !important; color:#f0e3cc !important; background:rgba(23,17,13,.92) !important; font:400 10px/1.5 "DM Sans",sans-serif !important; box-shadow:none !important; }
+#collectionScreen .gcv4-search input { padding-left:32px !important; }
+#collectionScreen .gcv4-search input::placeholder { color:#b09a77; }
+#collectionScreen .gcv4-filter { display:block; min-width:0; margin:0 0 7px; }
+#collectionScreen .gcv4-filter select { padding:6px 8px !important; color:#eadbc0 !important; text-transform:none; }
+#collectionScreen .gcv4-sr { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
+#collectionScreen .gcv4-results { display:flex; justify-content:space-between; gap:8px; margin:6px 1px 9px; color:#dfc794; font:400 9px/1.5 "DM Sans",sans-serif; }
+#collectionScreen .gcv4-results:empty { display:none; }
+#collectionScreen .phase3g-reading-filters[hidden] { display:none !important; }
+#collectionScreen .gcv4-stage > .my-library-antique-light { z-index:2; overflow:visible; margin:-7px auto 1px; }
+#collectionScreen .gcv4-stage > .my-library-antique-light::before { bottom:-140px; height:190px; }
+#collectionScreen .gcv4-footnote { display:flex; align-items:center; justify-content:center; gap:9px; margin:29px 5px 0; color:#b89a69; font:italic 14px "Cormorant Garamond",Georgia,serif; text-align:center; }
+#collectionScreen .gcv4-foot-rule { flex:1; max-width:52px; height:1px; background:linear-gradient(90deg,transparent,rgba(202,163,98,.6)); }
+#collectionScreen .gcv4-foot-rule:last-child { transform:rotate(180deg); }
+
+/* Geometry-faithful book width: beats styles.css `.collection-sortable-book { width:auto !important }`. */
+#collectionScreen .personal-shelf-book { width:var(--rendered-book-width,var(--spine-thickness)) !important; min-width:0 !important; max-width:none !important; flex:none !important; }
+#collectionScreen .personal-shelf-book .library-book-spine.vgl-spine:not(.vgl-spine--horizontal) { flex:0 0 100% !important; width:100% !important; max-width:none !important; height:100% !important; }
+#collectionScreen .personal-shelf-book.is-horizontal .library-book-spine.vgl-spine--horizontal { flex:none !important; flex-basis:auto !important; width:var(--volume-width) !important; max-width:none !important; height:var(--book-height) !important; }
+#collectionScreen .personal-shelf-book.is-horizontal .library-book-spine.vgl-spine--horizontal {
+  top:0 !important;
+  left:0 !important;
+  transform-origin:0 0 !important;
+  transform:translateX(var(--book-height)) rotate(90deg) !important;
+}
+#collectionScreen .gcv4-results span { color:#b8a27e; text-align:right; }
+/* Neutralise inherited phase3g heading/tab styles inside the V4 screen. */
+#collectionScreen.gcv4-collection .phase3g-library-title-row { display:none; }
+#collectionScreen.gcv4-collection .phase3g-shelf-caption { display:none; }
+
+/* Keep legacy host defaults from changing the approved V4 controls.
+   All overrides are restricted to the full-page personal library. */
+#libraryV4Masthead { display:none; }
+#mainApp:has(#collectionScreen.active) > #libraryV4Masthead {
+  display:flex; flex:0 0 auto; align-items:center; justify-content:space-between;
+  gap:12px; padding:max(13px,env(safe-area-inset-top)) 14px 12px;
+  border-bottom:1px solid rgba(230,194,133,.17);
+  background:linear-gradient(90deg,rgba(22,14,9,.87),rgba(30,19,12,.60));
+  color:#f0e5cf;
+}
+#libraryV4Masthead .gcv4-brand { display:flex; align-items:center; gap:9px; min-width:0; }
+#libraryV4Masthead img { width:35px; height:35px; object-fit:contain; }
+#libraryV4Masthead strong { display:block; font:600 17px/1 "Cormorant Garamond",Georgia,serif; letter-spacing:.035em; white-space:nowrap; }
+#libraryV4Masthead .gcv4-brand span { display:block; margin-top:4px; color:#c7a871; font:700 7px/1.3 "DM Sans",sans-serif; letter-spacing:.2em; text-transform:uppercase; }
+#mainApp[style*="block"] > #collectionScreen.gcv4-collection.active {
+  padding:22px 13px 108px !important;
+  scrollbar-width:none;
+}
+#collectionScreen::-webkit-scrollbar { display:none; width:0; height:0; }
+.phone-frame:has(#collectionScreen.active)::before,
+.phone-frame:has(#collectionScreen.active)::after { display:none; }
+#mainApp #collectionScreen .gcv4-topline { margin:0 0 17px; }
+#mainApp #collectionScreen .gcv4-back {
+  width:auto; flex:0 0 auto; margin:0; color:#e6d2ac !important;
+  font:400 14px/1.5 "DM Sans",sans-serif !important;
+}
+#mainApp #collectionScreen .gcv4-eyebrow {
+  margin:0; color:#c9a86f !important; font:700 9px/1.5 "DM Sans",sans-serif !important;
+  letter-spacing:.2em !important;
+}
+#mainApp #collectionScreen .gcv4-section-tabs { margin-bottom:15px; }
+#mainApp #collectionScreen .gcv4-section-tabs button { width:auto; margin:0; }
+#mainApp #collectionScreen .personal-shelf-tools {
+  border:0; border-radius:0; background:transparent; box-shadow:none;
+}
+#mainApp #collectionScreen .personal-shelf-mode-group { align-items:stretch; }
+#mainApp #collectionScreen .personal-shelf-mode-group .personal-shelf-mode {
+  width:auto; margin:0; color:#cab68f !important; background:transparent !important; box-shadow:none;
+}
+#mainApp #collectionScreen .personal-shelf-mode-group .personal-shelf-mode[aria-pressed="true"] {
+  color:#21170f !important; background:linear-gradient(140deg,#e1c58e,#b78f56) !important; font-weight:700;
+}
+#mainApp #collectionScreen .gcv4-heading > p:last-child { margin:8px 0 0; }
+#mainApp #collectionScreen .gcv4-button { margin:0 0 9px; }
+#mainApp #collectionScreen .gcv4-button,
+#mainApp #collectionScreen .personal-shelf-new-shelf { font:400 14px/1.5 "DM Sans",sans-serif; }
+#mainApp #collectionScreen .gcv4-search { margin:0 0 7px !important; }
+#mainApp #collectionScreen .gcv4-search svg { z-index:1; }
+#mainApp #collectionScreen .gcv4-search input { height:42px; margin:0; }
+#mainApp #collectionScreen .gcv4-filter select { height:42px; margin:0; }
+#mainApp #collectionScreen .gcv4-results { margin-top:0; }
+#mainApp #collectionScreen .my-library-antique-light { margin-bottom:0; }
+#mainApp #collectionScreen .personal-shelf-viewport { padding:0; border:0; }
+#collectionScreen .personal-shelf-viewport > .personal-shelf-track { width:auto !important; }
+#collectionScreen .gcv4-stage #libraryGrid > .personal-shelf-base {
+  grid-column:1/-1; grid-row:8; height:15px; margin:0 -1px;
+  border-top:1px solid rgba(231,198,141,.56); border-bottom:1px solid rgba(7,5,3,.82);
+  background:linear-gradient(180deg,rgba(239,211,162,.12),transparent 32%,rgba(0,0,0,.34)),
+    linear-gradient(90deg,#2c1d12,#6b482a 8%,#3b2919 22%,#50371f 50%,#3b2919 78%,#6b482a 92%,#2c1d12);
+  box-shadow:0 8px 12px rgba(0,0,0,.44),inset 0 1px rgba(255,237,195,.16);
+}
+#collectionScreen .gcv4-stage #libraryGrid > .personal-shelf-new-shelf { grid-row:9; }
+#collectionScreen .gcv4-stage #libraryGrid > .personal-shelf-create-form { grid-row:10; }
+#collectionScreen .gcv4-stage #libraryGrid > .personal-shelf-rename-form { grid-row:11; }
+@media (max-width:390px) {
+  #collectionScreen .gcv4-stage { column-gap:5px; }
+  #collectionScreen .gcv4-stage > .gcv4-search { grid-column:1/-1; width:calc(100% - 118px); }
+  #collectionScreen .gcv4-stage > .gcv4-filter { grid-column:1/-1; width:112px; justify-self:end; }
+}
+/* Miniature content only: one uniform V4 scale, with no extra inner-book
+   shrinking or vertical offset. The approved Nook shelf/surround is unchanged. */
+#nookScreen #nookCollectionShelf .personal-shelf-track--arranged .personal-shelf-book .library-book-spine {
+  zoom:1 !important;
+}
+#nookScreen #nookCollectionShelf .personal-shelf-track--arranged .personal-shelf-book:not(.is-horizontal) .library-book-spine {
+  width:100% !important; height:100% !important; min-height:0 !important;
+  margin:0 !important; transform:none !important;
+}
+#nookScreen #nookCollectionShelf .personal-shelf-track--arranged .personal-shelf-book.is-horizontal .library-book-spine {
+  margin:0 !important;
+}
+@media (min-width:391px) {
+  #mainApp[style*="block"] > #collectionScreen.gcv4-collection.active { padding-inline:17px !important; }
+}

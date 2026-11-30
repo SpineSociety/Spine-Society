@@ -254,6 +254,9 @@ test("Living Nook full-app mobile flows, fictional local records only", async t 
           await pause(100);
           await tap(browser, ".living-nook-text-link");
           assert.equal(await browser.evaluate("document.querySelector('#collectionScreen').classList.contains('active')"), true);
+           assert.equal(await browser.evaluate("document.querySelector('#nookTab').classList.contains('active')"), true,
+             "My Library remains a full page reached from Nook, not a sixth tab or Stacks");
+           assert.equal(await browser.evaluate("document.querySelector('#stacksTab').classList.contains('active')"), false);
           assert.equal(await browser.evaluate("getComputedStyle(document.querySelector('#profileScreen')).display === 'none'"), true);
           await capture(browser, `${prefix}-collection-top`);
           const beforeScroll = await browser.evaluate("document.querySelector('#collectionScreen').scrollTop");
@@ -261,21 +264,37 @@ test("Living Nook full-app mobile flows, fictional local records only", async t 
           await swipe(browser, width);
           const afterScroll = await browser.evaluate("document.querySelector('#collectionScreen').scrollTop");
           assert.ok(afterScroll > beforeScroll, "Collection vertical touch scroll is trapped");
-          assert.equal(await browser.evaluate(`(() => {
-            const n=document.querySelector('#collectionScreen .personal-shelf-viewport');
-            return n.scrollTop === n.scrollHeight - n.clientHeight;
-          })()`), true, "Initial book shelf must be measurable after its hidden screen is revealed");
+          if (count === 14) {
+            assert.equal(await browser.evaluate(`Boolean(
+              document.querySelector('#collectionScreen .personal-shelf-status')?.textContent.includes('could not be loaded') &&
+              [...document.querySelectorAll('#collectionScreen button')].some(b=>b.textContent==='Review a safe recovery copy') &&
+              ![...document.querySelectorAll('#collectionScreen button')].some(b=>b.textContent==='Arrange'))`),
+            true, "Incompatible saved coordinates stay browseable and require explicit recovery review");
+          } else {
+            assert.equal(await browser.evaluate(`(() => {
+              const row=document.querySelector('#collectionScreen [data-arrangement-shelf]');
+              return Boolean(row && row.clientHeight >= 158 &&
+                row.getBoundingClientRect().height >= 158);
+            })()`), true, "The approved bookcase row must have its full V4 height after the screen is revealed");
+          }
           await capture(browser, `${prefix}-collection-shelves`);
-          // Browse horizontal navigation is still the original shelf control.
-          await browser.evaluate("document.querySelector('#collectionScreen [aria-label=\"Scroll bookshelf right\"]').click()");
-          assert.ok(await browser.evaluate("document.querySelector('#collectionScreen .personal-shelf-viewport').scrollLeft") > 0);
+          // Browse horizontal navigation targets the shelf row, not the page.
+          if (count >= 14) {
+            await browser.evaluate("document.querySelector('#collectionScreen .personal-shelf-viewport').scrollLeft=120");
+            assert.ok(await browser.evaluate(`document.querySelector('#collectionScreen .personal-shelf-viewport').scrollLeft`) > 0,
+              "The browse-only legacy view scrolls horizontally without editing source records");
+          } else {
+            await browser.evaluate("document.querySelector('#collectionScreen [aria-label=\"Scroll bookshelf right\"]').click()");
+            assert.equal(await browser.evaluate("document.querySelector('#collectionScreen [data-arrangement-shelf]').scrollLeft"), 0,
+              "A short row should not create unnecessary horizontal scrolling");
+          }
           if (count === 1) {
-            await browser.evaluate(`document.querySelector('#collectionScreen .personal-shelf-viewport').scrollLeft=0;
+            await browser.evaluate(`document.querySelector('#collectionScreen [data-arrangement-shelf]').scrollLeft=0;
               [...document.querySelectorAll('#libraryGrid .personal-shelf-mode')].find(n=>n.textContent==='Arrange').click();
               document.querySelector('#libraryGrid [data-book-id]').dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight',bubbles:true}));`);
             await pause(150);
-            assert.equal(await browser.evaluate("window.__mobileLayoutTest.writes.filter(w=>w.path.endsWith('/shelfArrangementV1')).length"), 1);
-            await browser.evaluate("document.querySelector('#collectionScreen .personal-shelf-viewport').scrollIntoView({block:'end'})");
+            assert.equal(await browser.evaluate("window.__mobileLayoutTest.writes.filter(w=>w.path.endsWith('/shelfArrangementV2')).length"), 1);
+            await browser.evaluate("document.querySelector('#collectionScreen [data-arrangement-shelf]').scrollIntoView({block:'end'})");
             await pause(500);
             const bookRect = await browser.evaluate(rect("#libraryGrid [data-book-id]"));
             const navRect = await browser.evaluate(rect("#mainNav"));
@@ -290,7 +309,7 @@ test("Living Nook full-app mobile flows, fictional local records only", async t 
             }
             await browser.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
             await pause(200);
-            assert.equal(await browser.evaluate("window.__mobileLayoutTest.writes.filter(w=>w.path.endsWith('/shelfArrangementV1')).length"), 2);
+            assert.equal(await browser.evaluate("window.__mobileLayoutTest.writes.filter(w=>w.path.endsWith('/shelfArrangementV2')).length"), 2);
             const savedLeft = await browser.evaluate("document.querySelector('#libraryGrid [data-book-id]').style.left");
             await capture(browser, `${prefix}-arrange`);
             await browser.send("Page.reload", { ignoreCache: true });
@@ -299,6 +318,46 @@ test("Living Nook full-app mobile flows, fictional local records only", async t 
             await browser.evaluate("document.querySelector('#societyEntranceButton').click(); window.showScreen('collection')");
             await pause(200);
             assert.equal(await browser.evaluate("document.querySelector('#libraryGrid [data-book-id]').style.left"), savedLeft);
+             assert.equal(await browser.evaluate("document.querySelector('#nookTab').classList.contains('active')"), true);
+             assert.equal(await browser.evaluate("Boolean(document.querySelector('#nookCollectionShelf [data-book-id]'))"), true);
+          } else if (count === 14) {
+            await browser.evaluate("document.querySelector('#collectionScreen .personal-shelf-host > .personal-shelf-action').scrollIntoView({block:'center'})");
+            await tap(browser, "#collectionScreen .personal-shelf-host > .personal-shelf-action");
+            assert.equal(await browser.evaluate(`Boolean(document.querySelector('#collectionScreen .personal-shelf-recovery') &&
+              document.querySelector('#collectionScreen .personal-shelf-recovery input[type=checkbox]') &&
+              [...document.querySelectorAll('#collectionScreen .personal-shelf-recovery li')].length > 0)`), true,
+            "Derived-layout recovery shows a separate per-book review before saving");
+            assert.equal(await browser.evaluate("document.querySelector('#collectionScreen .personal-shelf-recovery button').disabled"), true);
+            await browser.evaluate("document.querySelector('#collectionScreen .personal-shelf-recovery input[type=checkbox]').scrollIntoView({block:'center'})");
+            await tap(browser, "#collectionScreen .personal-shelf-recovery input[type=checkbox]");
+            await browser.evaluate("document.querySelector('#collectionScreen .personal-shelf-recovery button').scrollIntoView({block:'center'})");
+            await tap(browser, "#collectionScreen .personal-shelf-recovery button");
+            await pause(250);
+            const recovery = await browser.evaluate(`(() => {
+              const saved=JSON.parse(sessionStorage.getItem('living-nook-local-only-14'));
+              const row=document.querySelector('#collectionScreen [data-arrangement-shelf]');
+              const nook=[...document.querySelectorAll('#nookCollectionShelf [data-book-id]')];
+              const first=nook[0];
+              const slot=Object.entries(saved?.positions||{}).find(([,p])=>p.bookId===first?.dataset.bookId)?.[1];
+              return {saved,hasRow:Boolean(row),first:first?.dataset.bookId,
+                nookLeft:first?.style.left,expectedLeft:slot?.x*.5*.56,
+                recoveryPanel:Boolean(document.querySelector('#collectionScreen .personal-shelf-recovery')),
+                originalBooksUntouched:!window.__mobileLayoutTest.writes.some(w=>
+                  w.path.endsWith('/library')||w.path.endsWith('/shelfArrangementV1'))};
+            })()`);
+            assert.ok(recovery.saved?.schemaVersion === 2 && recovery.hasRow,
+              "An explicitly reviewed copy should become the V2 arrangement");
+            assert.equal(recovery.recoveryPanel, false,
+              "The recovery review should close after its confirmed copy is saved");
+            assert.equal(recovery.originalBooksUntouched, true);
+            assert.ok(Math.abs(parseFloat(recovery.nookLeft)-recovery.expectedLeft)<.1,
+              "Nook miniature follows the saved first-shelf position");
+            await capture(browser, `${prefix}-collection-recovered-v2`);
+            await tap(browser, "#nookTab");
+            assert.equal(await browser.evaluate("document.querySelector('#nookScreen').classList.contains('active')"), true);
+            await capture(browser, `${prefix}-nook-recovered-v2`);
+            await tap(browser, ".living-nook-text-link");
+            assert.equal(await browser.evaluate("document.querySelector('#collectionScreen').classList.contains('active')"), true);
           }
           await browser.evaluate("window.showLibraryView('bookmarks')");
           await pause(100);

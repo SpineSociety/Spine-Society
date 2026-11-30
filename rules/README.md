@@ -1,5 +1,15 @@
 # Reader Release 1.1.2 RTDB rules candidate
 
+## My Library V2 release candidate
+
+The current complete file also includes the separately reviewed My Library V2 addition at `users/$uid/shelfArrangementV2`. The historical Reader photo change summary below is not the current My Library diff.
+
+For this release, the supplied production export and current official main rules match every candidate rule except this one added V2 subtree. V1, library, bookmarks, profile, Friends, and Circles policies are preserved. The proposed full rules file SHA-256 is `a783222faeeb5f741d390d15e7248bf6d969ff1d4794f7adebf1a8a439da0ae1`.
+
+See `../MY-LIBRARY-RELEASE.md` for the security checks, fresh-live-export requirement, backup gate, rules-first deployment sequence, and copy-preserving rollback plan. This PR does not deploy rules, and merging the website must wait for final authorization and the rules deployment checks.
+
+## Historical Reader photo changes
+
 `reader-release-1-1-2-rtdb-rules.json` is a complete Realtime Database
 ruleset generated from `reader-release-1-1-baseline-rtdb-rules.json`, the
 previously verified Reader 1.1 candidate (SHA-256:

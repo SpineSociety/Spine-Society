@@ -4,7 +4,8 @@ import vm from "node:vm";
 import test from "node:test";
 import { createPersonalLibrarySession } from "../personal-library-session.mjs";
 import { createLibraryArrangementSession } from "../library-arrangement-session.mjs";
-import { createInitialArrangement, hydrateArrangement } from "../library-arrangement-model.mjs";
+import { createInitialArrangement } from "../library-arrangement-model.mjs";
+import { hydrateArrangementV2 } from "../library-arrangement-v2.mjs";
 
 const script = await readFile(new URL("../script.js", import.meta.url), "utf8");
 const start = script.indexOf("createPersonalShelves({", script.indexOf("let personalLibrarySession = null;"));
@@ -32,13 +33,13 @@ function setup() {
     currentUser: { uid },
     personalLibrarySession: library,
     libraryArrangementSession: arrangement,
-    getBookSpineDimensions: dimensions,
+    dimensionsV4: dimensions,
     renderLibrarySpine() {},
     database: {},
     ref: (_db, path) => path,
     runTransaction: async (path, updater) => {
       transactions++;
-      assert.equal(path, `users/${uid}/shelfArrangementV1`);
+      assert.equal(path, `users/${uid}/shelfArrangementV2`);
       const next = updater(stored);
       if (next === undefined) return { committed: false };
       stored = structuredClone(next);
@@ -56,9 +57,9 @@ test("real application shelf wiring uses the arrangement token and saves/reloads
   const token = state.config.getSession();
   const scene = createInitialArrangement(books, dimensions);
   const saved = await state.config.saveArrangement("fictional-owner", scene, token);
-  assert.equal(saved.revision, 1);
+  assert.equal(saved.v2.revision, 1);
   assert.equal(state.transactions(), 1);
-  assert.equal(hydrateArrangement(books, dimensions, state.stored()).positions["owned-book"].x, 0);
+  assert.equal(hydrateArrangementV2(books, dimensions, state.stored(), null).positions["owned-book"].x, 0);
 });
 
 test("application wiring rejects library tokens, signed-out and same-UID stale tokens before writing", async () => {

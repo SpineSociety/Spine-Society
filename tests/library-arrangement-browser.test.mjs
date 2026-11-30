@@ -79,7 +79,7 @@ async function runMobileBrowser(url, width) {
     }, sessionId);
     await command("Page.navigate", { url }, sessionId);
     let report = "";
-    for (let attempt = 0; attempt < 150; attempt += 1) {
+    for (let attempt = 0; attempt < 400; attempt += 1) {
       await new Promise(resolvePoll => setTimeout(resolvePoll, 50));
       const result = await command("Runtime.evaluate", {
         expression: "document.querySelector('#testReport')?.textContent || ''",

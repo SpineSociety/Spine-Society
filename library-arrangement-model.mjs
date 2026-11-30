@@ -1,587 +1,280 @@
+// Account-format adapter over the exact approved V4 geometry. The source module
+// under approved-v4 is copied unchanged; it never imports Firebase or storage.
+import * as approved from "./approved-v4/arrangement.mjs";
+import * as legacy from "./library-arrangement-legacy.mjs";
+import { availableShelfPosition } from "./approved-v4/_approvedShelfLayout.mjs";
+
 export const ARRANGEMENT_VERSION = 1;
-export const ORIENTATIONS = Object.freeze(["upright", "lean-left", "lean-right", "horizontal"]);
-export const LEAN_DEGREES = 3;
-export const LEAN_SUPPORT_GAP = 9;
-export const STACK_GAP = 4;
-export const MAX_STACK_BOOKS = 3;
+export const ORIENTATIONS = legacy.ORIENTATIONS;
+export const LEAN_DEGREES = approved.LEAN_DEGREES;
+export const LEAN_SUPPORT_GAP = approved.SUPPORT_GAP;
+export const STACK_GAP = approved.STACK_GAP;
+export const MAX_STACK_BOOKS = approved.MAX_STACK_BOOKS;
 export const INITIAL_BOOKS_PER_SHELF = 12;
 export const MAX_SHELVES = 300;
+export const isDirectBookDrop = approved.isDirectBookDrop;
 const clone = value => structuredClone(value);
-const cloneScene = scene => ({
-  ...scene,
-  shelves: [...scene.shelves],
-  positions: clone(scene.positions),
-  stacks: clone(scene.stacks),
-  books: [...scene.books],
-  dimensions: scene.dimensions,
+export const toApprovedBooks = scene => scene.books.map(book => ({
+  ...book, width: scene.dimensions(book).width * approved.DISPLAY_SCALE,
+  height: scene.dimensions(book).height * approved.DISPLAY_SCALE,
+  shelfId: scene.positions[book.id]?.shelfId || scene.shelves[0],
+}));
+export const toApprovedLayout = scene => ({
+  version: 3, placements: clone(scene.positions), stacks: clone(scene.stacks),
 });
 
-const isFiniteNonNegative = value => Number.isFinite(value) && value >= 0;
-const same = (left, right) => Math.abs(left - right) < 0.000001;
-const shelfIdFor = index => `shelf-${index}`;
-const shelfNumber = id => {
-  const match = /^shelf-([1-9]\d{0,2})$/.exec(String(id || ""));
-  return match ? Number(match[1]) : 0;
-};
-
-function getBook(scene, id) {
-  return scene.books.find(book => book.id === id) ?? null;
-}
-
-function getSize(scene, id) {
-  const book = getBook(scene, id);
-  return book ? scene.dimensions(book) : null;
-}
-
-function footprint(scene, id) {
-  const placement = scene.positions[id];
-  const size = getSize(scene, id);
-  if (!placement || !size) return null;
-  if (placement.orientation === "horizontal") {
-    const stack = placement.stackId ? scene.stacks[placement.stackId] : null;
-    if (!stack) return null;
-    return stackFootprint(scene, stack);
+function fromApproved(scene, layout) {
+  const stacks = clone(layout.stacks);
+  const positions = clone(layout.placements);
+  const names = new Map();
+  const used = new Set(Object.keys(stacks).filter(id => /^stack-\d+$/.test(id)));
+  for (const id of Object.keys(stacks)) {
+    if (/^stack-\d+$/.test(id)) continue;
+    let n = 1;
+    while (used.has(`stack-${n}`)) n++;
+    const key = `stack-${n}`;
+    used.add(key); names.set(id, key);
+    stacks[key] = { ...stacks[id], id: key };
+    delete stacks[id];
   }
-  const degrees = placement.orientation === "lean-left"
-    ? -LEAN_DEGREES
-    : placement.orientation === "lean-right" ? LEAN_DEGREES : 0;
-  const radians = degrees * Math.PI / 180;
-  const corners = [
-    [-size.width / 2, 0], [size.width / 2, 0],
-    [size.width / 2, -size.height], [-size.width / 2, -size.height],
-  ].map(([x, y]) => ({
-    x: x * Math.cos(radians) - y * Math.sin(radians),
-    y: x * Math.sin(radians) + y * Math.cos(radians),
-  }));
-  const center = placement.x + size.width / 2;
-  const minX = Math.min(...corners.map(point => point.x));
-  const maxX = Math.max(...corners.map(point => point.x));
-  const minY = Math.min(...corners.map(point => point.y));
-  const maxY = Math.max(...corners.map(point => point.y));
-  return {
-    left: center + minX,
-    right: center + maxX,
-    top: scene.shelfHeight - maxY + minY,
-    bottom: scene.shelfHeight,
-    width: maxX - minX,
-    height: maxY - minY,
-    shelfId: placement.shelfId,
-    objectId: id,
-    bookIds: [id],
-  };
-}
-
-function stackFootprint(scene, stack) {
-  const sizes = stack.bookIds.map(id => getSize(scene, id));
-  if (sizes.some(size => !size)) return null;
-  const length = Math.max(...sizes.map(size => size.height));
-  const thickness = sizes.reduce((sum, size) => sum + size.width, 0) +
-    Math.max(0, sizes.length - 1) * STACK_GAP;
-  return {
-    left: stack.x,
-    right: stack.x + length,
-    top: scene.shelfHeight - thickness,
-    bottom: scene.shelfHeight,
-    width: length,
-    height: thickness,
-    shelfId: stack.shelfId,
-    objectId: stack.id,
-    bookIds: [...stack.bookIds],
-  };
+  for (const place of Object.values(positions)) {
+    if (names.has(place.stackId)) place.stackId = names.get(place.stackId);
+    if (place.support?.kind === "stack" && names.has(place.support.id)) {
+      place.support.id = names.get(place.support.id);
+    }
+  }
+  const next = { ...scene, positions, stacks, shelves: [...scene.shelves],
+    shelfNames: { ...scene.shelfNames }, shelfHeight: approved.SHELF_HEIGHT };
+  if (next.shelves.length < MAX_SHELVES &&
+      Object.values(positions).some(p => p.shelfId === next.shelves.at(-1))) {
+    const id = `shelf-${next.shelves.length + 1}`;
+    next.shelves.push(id); next.shelfNames[id] = `Shelf ${next.shelves.length}`;
+  }
+  const right = Math.max(0, ...next.shelves.flatMap(id =>
+    sceneObjects(next, id).map(object => object.footprint.right)));
+  next.shelfWidth = Math.min(20000, Math.max(scene.shelfWidth, right + 260));
+  return next;
 }
 
 export function createInitialArrangement(books, dimensions) {
-  const ordered = [...books];
-  if (ordered.length > 300) {
-    throw new Error("This bookshelf has more than 300 books; arrange them only after a larger collection format is prepared.");
-  }
-  const positions = {};
-  const shelves = Array.from({
-    length: Math.max(1, Math.ceil(ordered.length / INITIAL_BOOKS_PER_SHELF) + 1),
-  }, (_, index) => shelfIdFor(index + 1));
-  let cursor = 0;
-  for (const [index, book] of ordered.entries()) {
-    const size = dimensions(book);
-    const savedX = book.shelfX;
-    const gap = Number(book.shelfGap);
-    cursor += Number.isFinite(gap) && gap > 0 ? gap : 0;
-    const x = typeof savedX === "number" && isFiniteNonNegative(savedX) ? savedX : cursor;
-    positions[book.id] = {
-      shelfId: shelves[Math.floor(index / INITIAL_BOOKS_PER_SHELF)] || shelves[0],
-      x,
-      orientation: "upright",
-      stackId: null,
-    };
-    cursor = Math.max(cursor, x + size.width);
-  }
-  return {
-    schemaVersion: ARRANGEMENT_VERSION,
-    revision: 0,
-    shelves,
-    positions,
-    stacks: {},
-    books: ordered,
-    dimensions,
-    shelfWidth: Math.max(520, cursor + 260),
-    shelfHeight: 260,
-  };
-}
-
-export function hydrateArrangement(books, dimensions, saved) {
-  if (saved === null || saved === undefined) return createInitialArrangement(books, dimensions);
-  if (!saved || typeof saved !== "object" || saved.schemaVersion !== ARRANGEMENT_VERSION ||
-      !Number.isInteger(saved.revision) || saved.revision < 0 ||
-      !saved.positions || typeof saved.positions !== "object" ||
-      Object.keys(saved.positions).length > 300 ||
-      (saved.bookSlots !== undefined && (!saved.bookSlots || typeof saved.bookSlots !== "object")) ||
-      (saved.stacks !== undefined && (!saved.stacks || typeof saved.stacks !== "object"))) {
-    throw new Error("Saved bookshelf arrangement has an unsupported or incomplete format.");
-  }
-  const currentBooks = [...books];
-  if (currentBooks.length > 300) {
-    throw new Error("This bookshelf has more than 300 books; saved arrangements were left unchanged.");
-  }
-  const currentIds = new Set(currentBooks.map(book => book.id));
-  const positions = {};
-  for (const [key, place] of Object.entries(saved.positions)) {
-    const bookId = place?.bookId || key;
-    if (!currentIds.has(bookId)) continue;
-    if (positions[bookId]) {
-      throw new Error("Saved bookshelf arrangement has duplicate entries for one book.");
-    }
-    if (saved.bookSlots && saved.bookSlots[bookId] !== key) {
-      throw new Error("Saved bookshelf arrangement has an inconsistent book index.");
-    }
-    const { bookId: _bookId, positionSlot: _positionSlot, ...placement } = clone(place);
-    positions[bookId] = placement;
-  }
-  if (saved.bookSlots) {
-    for (const [bookId, slot] of Object.entries(saved.bookSlots)) {
-      if (currentIds.has(bookId) && saved.positions[slot]?.bookId !== bookId) {
-        throw new Error("Saved bookshelf arrangement has an invalid book index.");
-      }
-    }
-  }
-  const initialShelves = createInitialArrangement(currentBooks, dimensions).shelves;
-  const shelfCount = Math.min(MAX_SHELVES, Math.max(
-    initialShelves.length,
-    ...Object.values(positions).map(place => shelfNumber(place.shelfId) + 1),
-  ));
-  const shelves = Array.from({ length: shelfCount }, (_, index) => shelfIdFor(index + 1));
-  const stacks = Object.fromEntries(Object.entries(saved.stacks || {}).flatMap(([id, value]) => {
-    const savedIds = value?.members
-      ? Object.values(value.members).map(member => member?.bookId).filter(Boolean)
-      : (Array.isArray(value?.bookIds)
-        ? value.bookIds
-        : Object.entries(value?.bookIds || {}).filter(([, included]) => included === true).map(([bookId]) => bookId));
-    const bookIds = savedIds.filter(bookId =>
-      currentIds.has(bookId) && positions[bookId]?.stackId === id);
-    if (!bookIds.length) return [];
-    const origins = Object.fromEntries(bookIds
-      .filter(bookId => positions[bookId]?.origin || value.origins?.[bookId])
-      .map(bookId => [bookId, clone(positions[bookId]?.origin || value.origins[bookId])]));
-    for (const bookId of bookIds) {
-      if (positions[bookId]) delete positions[bookId].origin;
-    }
-    const { members: _members, ...stackData } = clone(value);
-    return [[id, { ...stackData, id, bookIds, origins }]];
-  }));
-  for (const [id, stack] of Object.entries(stacks)) {
-    for (const bookId of stack.bookIds) {
-      const place = positions[bookId];
-      if (!place) continue;
-      place.stackId = id;
-      place.shelfId = stack.shelfId;
-      place.x = stack.x;
-      place.orientation = "horizontal";
-    }
-  }
-  for (const id of Object.keys(positions)) {
-    if (positions[id].stackId &&
-        (!stacks[positions[id].stackId] || !stacks[positions[id].stackId].bookIds.includes(id))) {
-      positions[id] = { ...positions[id], stackId: null, orientation: "upright" };
-    }
-  }
-  let cursor = Math.max(0, ...currentBooks.map(book => {
-    const existing = positions[book.id];
-    if (existing) return existing.x + (Number(dimensions(book).width) || 0);
-    const legacy = book.shelfX;
-    return typeof legacy === "number" && isFiniteNonNegative(legacy)
-      ? legacy + (Number(dimensions(book).width) || 0)
-      : 0;
-  }));
-  for (const [index, book] of currentBooks.entries()) {
-    if (positions[book.id]) continue;
-    const size = dimensions(book);
-    const legacy = book.shelfX;
-    const x = typeof legacy === "number" && isFiniteNonNegative(legacy) ? legacy : cursor;
-    positions[book.id] = {
-      shelfId: shelves[Math.floor(index / INITIAL_BOOKS_PER_SHELF)] || shelves[0],
-      x,
-      orientation: "upright",
-      stackId: null,
-    };
-    cursor = Math.max(cursor, x + size.width);
-  }
-  const scene = {
-    schemaVersion: ARRANGEMENT_VERSION,
-    revision: saved.revision,
-    shelves,
-    positions,
-    stacks,
-    books: currentBooks,
-    dimensions,
-    shelfWidth: Math.max(520, Number(saved.shelfWidth) || 0,
-      ...Object.entries(positions).map(([id, place]) => {
-        const size = dimensions(currentBooks.find(book => book.id === id) || {});
-        return (Number(place?.x) || 0) + (Number(size.width) || 0) + 260;
-      })),
-    shelfHeight: 260,
-  };
-  const result = validateArrangement(scene);
-  if (!result.ok) throw new Error(`Saved bookshelf arrangement needs attention: ${result.reason}`);
-  return scene;
-}
-
-export function serializeArrangement(scene) {
-  const positionSlots = new Map();
-  let slotIndex = 0;
-  for (const book of scene.books) {
-    if (!scene.positions[book.id]) continue;
-    slotIndex += 1;
-    if (slotIndex > 300) throw new Error("This bookshelf can save arrangements for up to 300 books.");
-    positionSlots.set(book.id, `slot-${String(slotIndex).padStart(3, "0")}`);
-  }
-  const positions = Object.fromEntries([...positionSlots.entries()].map(([bookId, slot]) => {
-    const place = clone(scene.positions[bookId]);
-    const serialized = { bookId, ...place };
-    delete serialized.stackId;
-    if (place.stackId) {
-      serialized.stackId = place.stackId;
-      serialized.origin = clone(scene.stacks[place.stackId]?.origins?.[bookId]);
-    } else {
-      delete serialized.origin;
-    }
-    return [slot, serialized];
-  }));
-  const stacks = Object.fromEntries(Object.entries(scene.stacks).map(([id, stack]) => [id, {
-    id,
-    shelfId: stack.shelfId,
-    x: stack.x,
-    members: Object.fromEntries(stack.bookIds.map((bookId, index) => [
-      `member-${index + 1}`,
-      { bookId, positionSlot: positionSlots.get(bookId) },
-    ])),
-  }]));
-  const serialized = {
-    schemaVersion: ARRANGEMENT_VERSION,
-    revision: scene.revision,
-    bookSlots: Object.fromEntries(positionSlots),
-    positions,
-    shelfWidth: scene.shelfWidth,
-  };
-  if (Object.keys(stacks).length) serialized.stacks = stacks;
-  return serialized;
+  return { ...legacy.createInitialArrangement(books, dimensions), shelfHeight: approved.SHELF_HEIGHT };
 }
 
 export function sceneObjects(scene, shelfId) {
-  const objects = [];
-  const usedStacks = new Set();
-  for (const book of scene.books) {
-    const place = scene.positions[book.id];
-    if (!place || place.shelfId !== shelfId) continue;
-    if (place.stackId) {
-      if (usedStacks.has(place.stackId)) continue;
-      usedStacks.add(place.stackId);
-      const stack = scene.stacks[place.stackId];
-      if (stack) objects.push({ id: stack.id, type: "stack", footprint: stackFootprint(scene, stack), bookIds: [...stack.bookIds] });
-      continue;
-    }
-    objects.push({
-      id: book.id,
-      type: "book",
-      footprint: footprint(scene, book.id),
-      bookIds: [book.id],
-      orientation: place.orientation,
-    });
-  }
-  return objects.filter(item => item.footprint).sort((a, b) => a.footprint.left - b.footprint.left);
-}
-
-function supportedLean(scene, bookId, orientation) {
-  const place = scene.positions[bookId];
-  const current = footprint(scene, bookId);
-  if (!place || !current || !orientation.startsWith("lean-")) return true;
-  const books = scene.books.filter(book => book.id !== bookId);
-  return books.some(other => {
-    const otherPlace = scene.positions[other.id];
-    if (!otherPlace || otherPlace.shelfId !== place.shelfId || otherPlace.orientation !== "upright" || otherPlace.stackId) return false;
-    const otherBox = footprint(scene, other.id);
-    if (!otherBox) return false;
-    const gap = orientation === "lean-left" ? current.left - otherBox.right : otherBox.left - current.right;
-    const verticalOverlap = Math.max(0, Math.min(current.bottom, otherBox.bottom) - Math.max(current.top, otherBox.top));
-    return gap >= -0.5 && gap <= LEAN_SUPPORT_GAP && verticalOverlap >= current.height * 0.65;
-  });
+  return approved.objectsOnShelf(toApprovedBooks(scene), toApprovedLayout(scene), shelfId)
+    .map(object => ({ ...object, orientation: object.placement?.orientation }));
 }
 
 export function validateArrangement(scene) {
-  if (!Array.isArray(scene.shelves) || !scene.shelves.length ||
-      scene.shelves.length > MAX_SHELVES || new Set(scene.shelves).size !== scene.shelves.length) {
-    return { ok: false, reason: "The shelf list is invalid." };
-  }
-  const ids = new Set(scene.books.map(book => book.id));
-  if (ids.size !== scene.books.length || Object.keys(scene.positions).length !== ids.size ||
-      [...ids].some(id => !scene.positions[id])) {
-    return { ok: false, reason: "Every book must have exactly one saved placement." };
-  }
-  for (const [id, place] of Object.entries(scene.positions)) {
-    if (!ids.has(id) || !scene.shelves.includes(place.shelfId) || !isFiniteNonNegative(place.x) ||
-        !ORIENTATIONS.includes(place.orientation)) return { ok: false, reason: "A book placement is invalid." };
-    if (place.orientation === "horizontal" && !place.stackId) return { ok: false, reason: "A horizontal book must belong to a stack." };
-    if (place.orientation !== "horizontal" && place.stackId) return { ok: false, reason: "A stacked book has an invalid orientation." };
-  }
-  const members = new Set();
-  for (const [id, stack] of Object.entries(scene.stacks)) {
-    if (stack.id !== id || !scene.shelves.includes(stack.shelfId) || !isFiniteNonNegative(stack.x) ||
-        !Array.isArray(stack.bookIds) || stack.bookIds.length < 1 || stack.bookIds.length > MAX_STACK_BOOKS ||
-        !stack.origins || typeof stack.origins !== "object") return { ok: false, reason: "A stack record is invalid." };
-    for (const bookId of stack.bookIds) {
-      const place = scene.positions[bookId];
-      if (!place || place.stackId !== id || place.orientation !== "horizontal" || members.has(bookId) ||
-          !stack.origins[bookId] || !scene.shelves.includes(stack.origins[bookId].shelfId) ||
-          !isFiniteNonNegative(stack.origins[bookId].x) ||
-          !ORIENTATIONS.includes(stack.origins[bookId].orientation)) {
-        return { ok: false, reason: "Stack membership is inconsistent." };
-      }
-      members.add(bookId);
+  try {
+    if (scene.books.length > 300 || !scene.shelves?.length || scene.shelves.length > 300 ||
+        new Set(scene.shelves).size !== scene.shelves.length ||
+        !Number.isFinite(scene.shelfWidth) || scene.shelfWidth < 520 || scene.shelfWidth > 20000) {
+      return { ok: false, reason: "The arrangement exceeds its supported shelf or book limits." };
     }
+    for (const [id, name] of Object.entries(scene.shelfNames || {})) {
+      if (!scene.shelves.includes(id) || typeof name !== "string" ||
+          !name.trim() || name.trim().length > 36) {
+        return { ok: false, reason: "A shelf name is invalid." };
+      }
+    }
+    const validation = approved.validatePreviewLayout(toApprovedBooks(scene), toApprovedLayout(scene), scene.shelves);
+    if (!validation.ok) return validation;
+    // Also check the actual input polygons. V4's saved-layout reader can
+    // normalize old seed spacing; account loading must never silently do so.
+    for (const shelfId of scene.shelves) {
+      if (approved.previewConflicts(toApprovedBooks(scene), toApprovedLayout(scene), shelfId).size ||
+          sceneObjects(scene, shelfId).some(o => o.footprint.right > scene.shelfWidth + .5)) {
+        return { ok: false, reason: "Books or stacks overlap or extend beyond the shelf." };
+      }
+    }
+    for (const [id, place] of Object.entries(scene.positions)) {
+      if (!place.orientation.startsWith("lean-")) continue;
+      const objects = sceneObjects(scene, place.shelfId);
+      const book = objects.find(o => o.id === id);
+      const support = objects.find(o => o.id === place.support?.id);
+      const gap = place.orientation === "lean-left"
+        ? support?.footprint.left - book?.footprint.right
+        : book?.footprint.left - support?.footprint.right;
+      if (!Number.isFinite(gap) || Math.abs(gap) > .5) {
+        return { ok: false, reason: "A leaning book needs natural contact with its saved support." };
+      }
+    }
+    return { ok: true, reason: "" };
+  } catch (error) {
+    return { ok: false, reason: error.message || "This saved arrangement needs review." };
   }
-  if ([...Object.entries(scene.positions)].some(([id, place]) => place.stackId && !scene.stacks[place.stackId]?.bookIds.includes(id))) {
-    return { ok: false, reason: "A book refers to a missing stack." };
+}
+
+export function hydrateArrangement(books, dimensions, saved) {
+  if (saved == null) return createInitialArrangement(books, dimensions);
+  const scene = {
+    ...legacy.hydrateArrangement(books, dimensions, saved, { skipGeometry: true }),
+    shelfHeight: approved.SHELF_HEIGHT,
+  };
+  // Infer only an already touching support. No coordinate is changed on read.
+  for (const [id, place] of Object.entries(scene.positions)) {
+    if (!place.orientation.startsWith("lean-") || place.support) continue;
+    const objects = sceneObjects(scene, place.shelfId);
+    const book = objects.find(o => o.id === id);
+    const candidates = objects.filter(o => !o.bookIds.includes(id) &&
+      (o.type === "stack" || o.orientation === "upright"));
+    const contact = candidates.find(o => Math.abs(place.orientation === "lean-left"
+      ? o.footprint.left - book.footprint.right : book.footprint.left - o.footprint.right) <= .5);
+    if (contact) place.support = { kind: contact.type, id: contact.id };
   }
+  const valid = validateArrangement(scene);
+  if (!valid.ok) throw new Error(`Saved bookshelf arrangement needs attention: ${valid.reason}`);
+  return scene;
+}
+
+export const serializeArrangement = legacy.serializeArrangement;
+
+function clearRecoveryCollisions(scene, changes) {
   for (const shelfId of scene.shelves) {
     const objects = sceneObjects(scene, shelfId);
-    for (const object of objects) {
-      if (object.footprint.left < -0.5 || object.footprint.right > scene.shelfWidth + 0.5 ||
-          object.footprint.top < -0.5 || object.footprint.bottom > scene.shelfHeight + 0.5) {
-        return { ok: false, reason: "A book or stack is outside the shelf." };
+    const conflicts = approved.previewConflicts(toApprovedBooks(scene), toApprovedLayout(scene), shelfId);
+    if (!conflicts.size) continue;
+    const affected = objects.filter(object => object.bookIds.some(id => conflicts.has(id)))
+      .sort((a, b) => a.footprint.left - b.footprint.left);
+    const fixed = objects.filter(object => !object.bookIds.some(id => conflicts.has(id)));
+    const placed = fixed.map(object => ({ x: object.footprint.left, width: object.footprint.width }));
+    for (const object of affected) {
+      const fromX = object.footprint.left;
+      const toX = availableShelfPosition(fromX, object.footprint.width, placed, fromX);
+      if (object.type === "stack") {
+        const stack = scene.stacks[object.id];
+        stack.x = toX;
+        for (const id of stack.bookIds) scene.positions[id].x = toX;
+      } else {
+        scene.positions[object.bookIds[0]].x = toX;
+      }
+      placed.push({ x: toX, width: object.footprint.width });
+      if (Math.abs(toX - fromX) > .01) {
+        const id = object.bookIds[0];
+        const existing = changes.find(change => change.bookId === id && !change.stackOrigin);
+        if (existing) { existing.fromX = fromX; existing.toX = toX; }
+        else changes.push({ bookId: id,
+          title: scene.books.find(book => book.id === id)?.title || id,
+          from: "existing shelf position", to: "nearest clear position", fromX, toX });
       }
     }
-    for (let i = 0; i < objects.length; i += 1) {
-      for (let j = i + 1; j < objects.length; j += 1) {
-        const a = objects[i].footprint, b = objects[j].footprint;
-        if (a.left < b.right - 0.5 && a.right > b.left + 0.5 &&
-            a.top < b.bottom - 0.5 && a.bottom > b.top + 0.5) {
-          return { ok: false, reason: "Books or stacks would overlap." };
-        }
-      }
-    }
+    const remaining = approved.previewConflicts(toApprovedBooks(scene), toApprovedLayout(scene), shelfId);
+    if (remaining.size) throw new Error("A safe recovery copy could not clear every collision. Original coordinates remain unchanged.");
   }
+  const right = Math.max(0, ...scene.shelves.flatMap(id =>
+    sceneObjects(scene, id).map(object => object.footprint.right)));
+  scene.shelfWidth = Math.min(20000, Math.max(scene.shelfWidth, right + 260));
+}
+
+function applyApproved(scene, fn, ...args) {
+  const result = fn(toApprovedBooks(scene), toApprovedLayout(scene), ...args);
+  if (!result.ok) return { ok: false, scene, reason: result.reason };
+  const next = fromApproved(scene, result.layout);
+  const valid = validateArrangement(next);
+  return valid.ok ? { ok: true, scene: next, reason: result.reason } :
+    { ok: false, scene, reason: valid.reason };
+}
+export const moveObject = (scene, id, shelfId, x) =>
+  scene.shelves.includes(shelfId) && Number.isFinite(x)
+    ? applyApproved(scene, approved.movePreviewObject, id, shelfId, x)
+    : { ok: false, scene, reason: "Choose a valid shelf and position." };
+export const setOrientation = (scene, id, orientation) =>
+  applyApproved(scene, orientation === "upright" ? approved.setPreviewBookUpright :
+    approved.setPreviewOrientation, id, ...(orientation === "upright" ? [] : [orientation]));
+export const buildStack = (scene, ids, destination = {}) =>
+  applyApproved(scene, approved.buildPreviewStack, ids, destination || {});
+export const addBooksToStack = (scene, id, ids) =>
+  applyApproved(scene, approved.addBooksToPreviewStack, id, ids);
+export const separateStack = (scene, id) => applyApproved(scene, approved.separatePreviewStack, id);
+export const removeFromStack = (scene, id) => applyApproved(scene, approved.removePreviewBookFromStack, id);
+export function combineObjects(scene, source, target) {
+  const a = scene.positions[source], b = scene.positions[target];
+  if (a?.orientation === "upright" && b?.orientation === "upright") {
+    return applyApproved(scene, approved.swapPreviewBooks, source, target);
+  }
+  if (["upright", "horizontal"].includes(a?.orientation) && b?.orientation === "horizontal") {
+    return applyApproved(scene, approved.dropHorizontalBookOnStack, source, target);
+  }
+  return { ok: false, scene, reason: "Drop onto an upright book to exchange, or onto a horizontal book to stack." };
+}
+export function renameShelf(scene, id, name) {
+  const clean = String(name || "").trim();
+  if (!scene.shelves.includes(id) || !clean || clean.length > 36) {
+    return { ok: false, scene, reason: "Enter a shelf name between 1 and 36 characters." };
+  }
+  return { ok: true, scene: { ...scene, shelfNames: { ...scene.shelfNames, [id]: clean } }, reason: "Shelf name saved." };
+}
+export function addShelf(scene, name) {
+  const clean = String(name || "").trim();
+  if (!clean || clean.length > 36 || scene.shelves.length >= 300) {
+    return { ok: false, scene, reason: "Enter a valid shelf name within the supported limit." };
+  }
+  const empty = scene.shelves.find((id, i) => !sceneObjects(scene, id).length &&
+    (!scene.shelfNames[id] || scene.shelfNames[id] === `Shelf ${i + 1}`));
+  const id = empty || `shelf-${scene.shelves.length + 1}`;
+  return { ok: true, scene: { ...scene, shelves: empty ? [...scene.shelves] : [...scene.shelves, id],
+    shelfNames: { ...scene.shelfNames, [id]: clean } }, reason: "New named shelf added." };
+}
+export function insertObject(scene, id, targetId, before = false) {
+  const target = sceneObjects(scene, scene.positions[targetId]?.shelfId).find(o => o.bookIds.includes(targetId));
+  const source = sceneObjects(scene, scene.positions[id]?.shelfId).find(o => o.bookIds.includes(id));
+  if (!target || !source) return { ok: false, scene, reason: "Choose two available books." };
+  return moveObject(scene, id, target.footprint.shelfId,
+    before ? target.footprint.left - source.footprint.width : target.footprint.right);
+}
+
+// Explicit review-only copy. Never mutates the saved V1 or writes to Firebase.
+export function prepareLegacyRecovery(books, dimensions, saved) {
+  if (!saved || saved.schemaVersion !== 1) throw new Error("This legacy format requires manual review; the original is unchanged.");
+  const scene = { ...legacy.hydrateArrangement(books, dimensions, saved, { skipGeometry: true }),
+    shelfHeight: approved.SHELF_HEIGHT, sourceLegacyRevision: Number(saved.revision) || 0 };
+  const changes = [];
   for (const [id, place] of Object.entries(scene.positions)) {
-    if (place.orientation.startsWith("lean-") && !supportedLean(scene, id, place.orientation)) {
-      return { ok: false, reason: "A leaning book needs a nearby upright supporting book." };
+    if (!place.orientation.startsWith("lean-")) continue;
+    changes.push({ bookId: id, title: books.find(b => b.id === id)?.title || id,
+      from: place.orientation, to: "upright" });
+    place.orientation = "upright"; delete place.support;
+  }
+  for (const stack of Object.values(scene.stacks)) {
+    for (const [id, origin] of Object.entries(stack.origins || {})) {
+      if (!origin.orientation?.startsWith("lean-")) continue;
+      changes.push({
+        bookId: id,
+        title: books.find(book => book.id === id)?.title || id,
+        from: `${origin.orientation} stack origin`,
+        to: "upright stack origin",
+        fromX: origin.x,
+        toX: origin.x,
+        stackOrigin: true,
+      });
+      origin.orientation = "upright";
+      delete origin.support;
+      delete origin.stackId;
     }
   }
-  return { ok: true, reason: "" };
+  // Keep every unaffected coordinate; reposition only colliding objects by
+  // the approved baseline's available-space resolver, then run exact V4 checks.
+  clearRecoveryCollisions(scene, changes);
+  const valid = validateArrangement(scene);
+  if (!valid.ok) throw new Error(`Recovery needs manual review: ${valid.reason} The original remains unchanged.`);
+  return { scene, changes };
 }
 
-function finish(next, reason, prior) {
-  const lastShelf = next.shelves.at(-1);
-  if (lastShelf && sceneObjects(next, lastShelf).length && next.shelves.length < MAX_SHELVES) {
-    next.shelves.push(shelfIdFor(next.shelves.length + 1));
+// Initial layouts are derived from the existing per-book coordinates. If the
+// V4 dimensions reveal a collision, propose a separate copy without editing
+// any book records or the original coordinates.
+export function prepareDerivedRecovery(books, dimensions) {
+  const scene = { ...legacy.createInitialArrangement(books, dimensions),
+    shelfHeight: approved.SHELF_HEIGHT, sourceLegacyRevision: 0 };
+  const before = JSON.stringify(books.map(book => [book.id, book.shelfX ?? null,
+    book.shelfGap ?? null, dimensions(book).width, dimensions(book).height]));
+  const changes = [];
+  clearRecoveryCollisions(scene, changes);
+  const valid = validateArrangement(scene);
+  if (!valid.ok) {
+    throw new Error(`The derived layout needs manual review: ${valid.reason}. Original book records remain unchanged.`);
   }
-  next.shelfWidth = Math.max(next.shelfWidth, ...Object.entries(next.positions).map(([id, place]) => {
-    const size = getSize(next, id);
-    return place.x + (place.orientation === "horizontal" ? (size?.height || 0) : (size?.width || 0)) + 260;
-  }));
-  const validation = validateArrangement(next);
-  return validation.ok
-    ? { ok: true, scene: { ...next, revision: prior.revision }, reason }
-    : { ok: false, scene: prior, reason: validation.reason };
-}
-
-function objectFor(scene, id) {
-  const stackId = scene.positions[id]?.stackId;
-  if (stackId && scene.stacks[stackId]) return scene.stacks[stackId];
-  const place = scene.positions[id];
-  const size = getSize(scene, id);
-  if (!place || !size) return null;
-  return { id, shelfId: place.shelfId, x: place.x, bookIds: [id], footprint: footprint(scene, id) };
-}
-
-export function moveObject(scene, objectId, shelfId, x) {
-  const object = scene.stacks[objectId] || objectFor(scene, objectId);
-  if (!object || !scene.shelves.includes(shelfId) || !isFiniteNonNegative(x)) {
-    return { ok: false, scene, reason: "Choose a valid book and shelf position." };
-  }
-  const next = cloneScene(scene);
-  const objectKey = next.stacks[objectId] ? objectId : object.id;
-  if (next.stacks[objectKey]) {
-    next.stacks[objectKey].shelfId = shelfId;
-    next.stacks[objectKey].x = x;
-    for (const id of next.stacks[objectKey].bookIds) {
-      next.positions[id].shelfId = shelfId;
-      next.positions[id].x = x;
-    }
-  } else {
-    next.positions[objectId].shelfId = shelfId;
-    next.positions[objectId].x = x;
-  }
-  return finish(next, "Book arrangement saved.", scene);
-}
-
-export function setOrientation(scene, bookId, orientation) {
-  if (!ORIENTATIONS.includes(orientation) || !scene.positions[bookId] || scene.positions[bookId].stackId) {
-    return { ok: false, scene, reason: "Choose an unstacked book and a valid orientation." };
-  }
-  if (orientation === "horizontal") {
-    const direct = buildStack(scene, [bookId]);
-    if (direct.ok) return direct;
-    for (const shelfId of scene.shelves) {
-      const objects = sceneObjects(scene, shelfId);
-      const candidates = [
-        scene.positions[bookId].shelfId === shelfId ? scene.positions[bookId].x : null,
-        16,
-        ...objects.map(object => object.footprint.right + STACK_GAP),
-      ].filter((value, index, values) => value !== null && values.indexOf(value) === index);
-      for (const x of candidates) {
-        const relocated = buildStack(scene, [bookId], { shelfId, x });
-        if (relocated.ok) {
-          return { ...relocated, reason: "Laid horizontally in open space; other books stayed in place." };
-        }
-      }
-    }
-    return direct;
-  }
-  const next = cloneScene(scene);
-  next.positions[bookId].orientation = orientation;
-  return finish(next, orientation.startsWith("lean-") ? "Supported lean applied." : "Book stood upright.", scene);
-}
-
-export function buildStack(scene, bookIds, destination = null) {
-  const unique = [...new Set(bookIds)];
-  if (!unique.length || unique.length > MAX_STACK_BOOKS ||
-      unique.some(id => !scene.positions[id] || scene.positions[id].stackId)) {
-    return { ok: false, scene, reason: "Select one to three unstacked books." };
-  }
-  const first = scene.positions[unique[0]];
-  const shelfId = destination?.shelfId || first.shelfId;
-  const x = destination?.x ?? first.x;
-  if (!scene.shelves.includes(shelfId) || !isFiniteNonNegative(x)) {
-    return { ok: false, scene, reason: "Choose a valid stack destination." };
-  }
-  const next = cloneScene(scene);
-  let sequence = Object.keys(next.stacks).length + 1;
-  while (next.stacks[`stack-${sequence}`]) sequence += 1;
-  const id = `stack-${sequence}`;
-  const origins = Object.fromEntries(unique.map(bookId => [bookId, clone(next.positions[bookId])]));
-  const stack = { id, shelfId, x, bookIds: unique, origins };
-  next.stacks[id] = stack;
-  for (const bookId of unique) {
-    next.positions[bookId] = { ...next.positions[bookId], shelfId, x, orientation: "horizontal", stackId: id };
-  }
-  return finish(next, `Built a ${unique.length}-book horizontal stack.`, scene);
-}
-
-export function addBooksToStack(scene, stackId, bookIds) {
-  const stack = scene.stacks[stackId];
-  const unique = [...new Set(bookIds)];
-  if (!stack || !unique.length || unique.some(id => !scene.positions[id] ||
-      scene.positions[id].stackId || stack.bookIds.includes(id)) ||
-      stack.bookIds.length + unique.length > MAX_STACK_BOOKS) {
-    return { ok: false, scene, reason: "That stack cannot accept the selected books." };
-  }
-  const next = cloneScene(scene);
-  const target = next.stacks[stackId];
-  for (const bookId of unique) {
-    target.origins[bookId] = clone(next.positions[bookId]);
-    next.positions[bookId] = { ...next.positions[bookId], shelfId: target.shelfId, x: target.x,
-      orientation: "horizontal", stackId };
-  }
-  target.bookIds.push(...unique);
-  return finish(next, `Added books to the ${target.bookIds.length}-book stack.`, scene);
-}
-
-export function combineObjects(scene, sourceBookId, targetBookId) {
-  const source = scene.positions[sourceBookId];
-  const target = scene.positions[targetBookId];
-  if (!source || !target || sourceBookId === targetBookId) {
-    return { ok: false, scene, reason: "Choose two different books to stack." };
-  }
-  const sourceStackId = source.stackId;
-  const targetStackId = target.stackId;
-  if (sourceStackId && sourceStackId === targetStackId) {
-    return { ok: false, scene, reason: "Those books are already in the same stack." };
-  }
-  if (sourceStackId && targetStackId) {
-    const from = scene.stacks[sourceStackId];
-    const into = scene.stacks[targetStackId];
-    if (from.bookIds.length + into.bookIds.length > MAX_STACK_BOOKS) {
-      return { ok: false, scene, reason: "A stack can hold no more than three books." };
-    }
-    const next = cloneScene(scene);
-    const destination = next.stacks[targetStackId];
-    const moving = next.stacks[sourceStackId];
-    destination.bookIds.push(...moving.bookIds);
-    Object.assign(destination.origins, moving.origins);
-    for (const id of moving.bookIds) {
-      next.positions[id] = {
-        ...next.positions[id],
-        shelfId: destination.shelfId,
-        x: destination.x,
-        orientation: "horizontal",
-        stackId: targetStackId,
-      };
-    }
-    delete next.stacks[sourceStackId];
-    return finish(next, `Combined into a ${destination.bookIds.length}-book stack.`, scene);
-  }
-  if (sourceStackId) return addBooksToStack(scene, sourceStackId, [targetBookId]);
-  if (targetStackId) return addBooksToStack(scene, targetStackId, [sourceBookId]);
-  return buildStack(scene, [targetBookId, sourceBookId], {
-    shelfId: target.shelfId,
-    x: target.x,
-  });
-}
-
-export function separateStack(scene, stackId) {
-  const stack = scene.stacks[stackId];
-  if (!stack) return { ok: false, scene, reason: "That stack no longer exists." };
-  const next = cloneScene(scene);
-  delete next.stacks[stackId];
-  for (const id of stack.bookIds) next.positions[id] = clone(stack.origins[id]);
-  return finish(next, "Stack separated; original positions restored.", scene);
-}
-
-export function insertObject(scene, objectId, targetId, before = false) {
-  const object = objectFor(scene, objectId);
-  const target = objectFor(scene, targetId);
-  if (!object || !target || objectId === targetId || object.stackId || target.stackId ||
-      object.bookIds.some(id => target.bookIds.includes(id))) {
-    return { ok: false, scene, reason: "Choose separate unstacked books to insert." };
-  }
-  const next = cloneScene(scene);
-  const targetPlace = next.positions[targetId];
-  const targetSize = getSize(next, targetId);
-  const ownSize = getSize(next, objectId);
-  const insertionX = targetPlace.x + (before ? -ownSize.width : targetSize.width);
-  const sameShelf = next.books
-    .filter(book => next.positions[book.id].shelfId === targetPlace.shelfId && book.id !== objectId)
-    .sort((a, b) => next.positions[a.id].x - next.positions[b.id].x);
-  let cursor = insertionX;
-  next.positions[objectId].shelfId = targetPlace.shelfId;
-  next.positions[objectId].x = Math.max(0, insertionX);
-  for (const book of sameShelf) {
-    const place = next.positions[book.id];
-    const size = getSize(next, book.id);
-    if (place.x >= next.positions[objectId].x && place.x < next.positions[objectId].x + ownSize.width) {
-      cursor = next.positions[objectId].x + ownSize.width + 8;
-    }
-    if (place.x >= cursor) {
-      place.x = cursor;
-      cursor += size.width + 8;
-    }
-  }
-  next.shelfWidth = Math.max(next.shelfWidth, cursor + 260);
-  return finish(next, "Inserted book; affected books shifted to make room.", scene);
+  scene.derivedRecoverySource = before;
+  return { scene, changes };
 }

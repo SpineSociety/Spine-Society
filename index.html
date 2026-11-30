@@ -35,6 +35,7 @@
 <link rel="stylesheet" href="reader-host.css">
 <link rel="stylesheet" href="library-restoration.css">
 <link rel="stylesheet" href="living-nook.css">
+<link rel="stylesheet" href="my-library-integration.css">
 
 </head>
 
@@ -1185,45 +1186,50 @@
           </section>
         </section>
 
-<section id="collectionScreen" class="screen phase3g-collection-screen" aria-labelledby="phase3g-collection-title">
-  <div class="phase3g-view-back">
-    <button type="button" class="phase3g-back-link" onclick="showScreen('nook')">← Return to My Nook</button>
+<header id="libraryV4Masthead" aria-label="The Spine Society">
+  <div class="gcv4-brand"><img src="assets/spine-society-monogram-complete.png" alt=""><div><strong>The Spine Society</strong><span>A private reading refuge</span></div></div>
+</header>
+<section id="collectionScreen" class="screen phase3g-collection-screen gcv4-collection" aria-labelledby="phase3g-collection-title">
+  <div class="phase3g-view-back gcv4-topline">
+    <button type="button" class="phase3g-back-link gcv4-back" onclick="showScreen('nook')"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m14.5 5-7 7 7 7"/><path d="M8 12h12"/></svg><span>Back to Nook</span></button>
+    <span id="phase3g-book-count" class="phase3g-count-pill gcv4-volume-count">0 BOOKS</span>
   </div>
-  <header class="phase3g-library-heading">
-    <div class="phase3g-library-title-row">
-      <h1 id="phase3g-collection-title">My Collection</h1>
-      <span id="phase3g-book-count" class="phase3g-count-pill">0 BOOKS</span>
-      <button type="button" class="icon-button secondary phase3g-add-book" onclick="openAddLibraryBookModal()" aria-label="Add Book">＋</button>
-    </div>
-    <p>A few well-loved volumes, with room for what comes next.</p>
+  <header class="phase3g-library-heading gcv4-heading">
+    <p class="gcv4-eyebrow">A record of what stays</p>
+    <h1 id="phase3g-collection-title">My Library</h1>
+    <p>A personal catalogue, in its own quiet corner.</p>
   </header>
-  <nav class="phase3g-collection-tabs" aria-label="Library pages">
-    <button type="button" class="is-active" aria-current="page" data-library-view="collection" onclick="showLibraryView('collection')">My Collection</button>
-    <button type="button" data-library-view="bookmarks" onclick="showLibraryView('bookmarks')">Dog-Eared Pages</button>
+  <nav class="phase3g-collection-tabs gcv4-section-tabs" aria-label="Library pages">
+    <button type="button" class="is-active" aria-current="page" data-library-view="collection" onclick="showLibraryView('collection')"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20h18M5 20V5h14v15M8 8h8M8 12h8M8 16h8"/></svg> My Collection <span id="libraryCollectionTabCount"></span></button>
+    <button type="button" data-library-view="bookmarks" onclick="showLibraryView('bookmarks')"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5h12v17l-6-4-6 4z"/><path d="m13 3.5 5 5"/></svg> Dog-Eared Pages <span id="libraryBookmarksTabCount"></span></button>
   </nav>
-  <section class="phase3g-library-stage" aria-label="Search, arrange, and browse your collection">
-    <div id="libraryGrid">
-      <p class="status">Your collection is waiting for its books.</p>
-    </div>
-    <label class="phase3g-search-wrap" for="librarySearchInput">
-      <span class="phase3g-search-symbol" aria-hidden="true">⌕</span>
-      <input
-        id="librarySearchInput"
-        type="search"
-        autocomplete="off"
-        aria-label="Search your collection by title or author"
-        placeholder="Find a title or author"
-        oninput="setLibrarySearch(this.value)"
-      />
+  <section class="phase3g-library-stage gcv4-stage" aria-label="Search, arrange, and browse your collection">
+    <button type="button" class="icon-button secondary phase3g-add-book gcv4-button" onclick="openAddLibraryBookModal()" aria-label="Add Book"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg><span>Add Book</span></button>
+    <label class="phase3g-search-wrap gcv4-search" for="librarySearchInput">
+      <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 4.5 4.5"/></svg>
+      <input id="librarySearchInput" type="search" autocomplete="off" aria-label="Search titles and authors" placeholder="Find a title or author" oninput="setLibrarySearch(this.value)" />
     </label>
-    <div class="library-tabs phase3g-reading-filters" role="group" aria-label="Filter My Collection by reading status">
+    <label class="gcv4-filter" for="libraryStatusSelect">
+      <span class="gcv4-sr">Reading status</span>
+      <select id="libraryStatusSelect" aria-label="Filter by reading status" onchange="setLibraryFilter(this.value)">
+        <option value="All">All statuses</option>
+        <option value="In Progress">Reading</option>
+        <option value="Completed">Finished</option>
+        <option value="Want to Read">On hold</option>
+      </select>
+    </label>
+    <div class="library-tabs phase3g-reading-filters" role="group" aria-label="Filter My Collection by reading status" hidden>
       <button class="active" aria-pressed="true" data-filter="All" onclick="setLibraryFilter('All', this)">All Books <span data-filter-count="All">0</span></button>
       <button aria-pressed="false" data-filter="In Progress" onclick="setLibraryFilter('In Progress', this)">In Progress <span data-filter-count="In Progress">0</span></button>
       <button aria-pressed="false" data-filter="Completed" onclick="setLibraryFilter('Completed', this)">Completed <span data-filter-count="Completed">0</span></button>
     </div>
-    <p id="libraryResultCount" class="phase3g-result-count" aria-live="polite"></p>
+    <p id="libraryResultCount" class="phase3g-result-count gcv4-results" aria-live="polite"></p>
+    <div class="my-library-antique-light" aria-hidden="true"><img src="assets/grand-collectors-brass-light-v2.webp" alt=""></div>
+    <div id="libraryGrid">
+      <p class="status">Your collection is waiting for its books.</p>
+    </div>
   </section>
-  <p class="phase3g-shelf-caption">SHELVES, AND STILL ROOM TO GROW</p>
+  <footer class="gcv4-footnote"><span class="gcv4-foot-rule"></span>A private catalogue, kept for the pleasure of it.<span class="gcv4-foot-rule"></span></footer>
 </section>
 
 <!-- DOG-EARED PAGES SCREEN -->

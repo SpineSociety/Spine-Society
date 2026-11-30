@@ -1,42 +1,51 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { readFile } from "node:fs/promises";
-import { createHash } from "node:crypto";
 import test from "node:test";
 
 const root = new URL("..", import.meta.url);
-const baseline = path => execFileSync("git", ["show", `d482aea:${path}`], {
+const baseline = path => execFileSync("git", ["show", `392409ffad1cc836a2aa9b191dc8f1cf655df71e:${path}`], {
   cwd: root, encoding: "utf8",
 });
 const current = path => readFile(new URL(path, root), "utf8");
 const segment = (source, from, to) => source.slice(source.indexOf(from), source.indexOf(to, source.indexOf(from)));
 
-test("Living Nook release leaves Reading Room, profile/photo, rules and core arrangement modules unchanged", async () => {
+test("My Library integration leaves Reading Room, Living Nook styling, and profile features unchanged", async () => {
   for (const path of [
     "styles.css", "shelf-controls.css", "reader-host.css", "golden-view.mjs", "approved-room-source.txt",
-    "library-restoration.css", "library-arrangement-model.mjs", "library-arrangement-session.mjs",
+    "library-restoration.css", "living-nook.css",
     "personal-library-session.mjs", "shelf-layout.mjs", "reader-profile-editor.mjs",
     "reader-profile-data.mjs", "reader-profile-photo.mjs", "security-utils.mjs",
-    "rules/reader-release-1-1-2-rtdb-rules.json",
   ]) assert.equal(await current(path), baseline(path), `${path} changed unexpectedly`);
-  const rules = await current("rules/reader-release-1-1-2-rtdb-rules.json");
-  assert.equal(createHash("sha256").update(rules).digest("hex"),
-    "a21a0362756290853c9e36c08024d63f6e8fc7c57258e315a98a9ed707d303c4");
+  const rules = JSON.parse(await current("rules/reader-release-1-1-2-rtdb-rules.json"));
+  const oldRules = JSON.parse(await currentFromGit("rules/reader-release-1-1-2-rtdb-rules.json"));
+  assert.deepEqual(rules.rules.users.$uid.shelfArrangementV1, oldRules.rules.users.$uid.shelfArrangementV1);
+  assert.ok(rules.rules.users.$uid.shelfArrangementV2);
+  assert.deepEqual(rules.rules.users.$uid.library, oldRules.rules.users.$uid.library);
 });
 
-test("collection geometry/gestures/persistence code and existing non-Nook screen markup are preserved", async () => {
-  const shelves = await current("personal-shelves.mjs");
-  const oldShelves = baseline("personal-shelves.mjs");
-  assert.equal(shelves.slice(0, shelves.indexOf("  function renderNook(")),
-    oldShelves.slice(0, oldShelves.indexOf("  function renderNook(")));
-  assert.equal(shelves.slice(shelves.indexOf("  function renderUnarrangedCollection(")),
-    oldShelves.slice(oldShelves.indexOf("  function renderUnarrangedCollection(")));
+async function currentFromGit(path) {
+  return execFileSync("git", ["show", `392409ffad1cc836a2aa9b191dc8f1cf655df71e:${path}`], {
+    cwd: root, encoding: "utf8",
+  });
+}
+
+test("the approved Nook and all main-tab navigation markup remain unchanged", async () => {
   const html = await current("index.html"), oldHtml = baseline("index.html");
-  assert.equal(segment(html, '<section id="collectionScreen"', '<nav class="top-nav"').trimEnd(),
-    segment(oldHtml, '<section id="collectionScreen"', '<nav class="top-nav"').trimEnd());
+  assert.equal(segment(html, '<section id="nookScreen"', '<header id="libraryV4Masthead"'),
+    segment(oldHtml, '<section id="nookScreen"', '<section id="collectionScreen"'));
+  assert.equal(segment(html, '<nav id="mainNav"', '</nav>'), segment(oldHtml, '<nav id="mainNav"', '</nav>'));
   // Auth entry artwork, SDK configuration, photo controls and bindings remain.
   assert.equal(segment(html, '<div id="authScreen"', '<section id="nookScreen"'),
     segment(oldHtml, '<div id="authScreen"', '<section id="nookScreen"'));
+  assert.match(html, /id="phase3g-collection-title">My Library/);
+  assert.match(html, /data-library-view="collection"/);
+  assert.match(html, /data-library-view="bookmarks"/);
+  assert.doesNotMatch(segment(html, '<nav id="mainNav"', '</nav>'), /My Library/);
+  const integrationCss = await current("my-library-integration.css");
+  assert.match(integrationCss, /#collectionScreen/);
+  assert.match(integrationCss, /#nookScreen #nookCollectionShelf/);
+  assert.doesNotMatch(integrationCss, /#mainNav/);
   const script = await current("script.js"), oldScript = baseline("script.js");
   for (const marker of ["window.createClub =", "window.joinClubFromInput =",
     "window.saveReaderProfileDraft =", "window.openBookModal =", "window.closeBookModal ="]) {

@@ -31,12 +31,12 @@ export async function startLocalApp(port = 0, host = "127.0.0.1") {
   return server;
 }
 
-export async function startBrowser(width = 390, height = 844) {
+export async function startBrowser(width = 390, height = 844, { externalNetwork = false } = {}) {
   const profile = await mkdtemp(`${tmpdir()}/living-nook-release-`);
   const child = spawn("/repl/tools/bin/chromium", [
     "--headless=new", "--no-sandbox", "--disable-gpu", "--disable-dev-shm-usage",
     "--disable-background-networking", "--no-first-run", "--no-default-browser-check",
-    "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1",
+    ...(externalNetwork ? [] : ["--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1"]),
     "--remote-debugging-port=0", `--user-data-dir=${profile}`, "about:blank",
   ], { stdio: ["ignore", "ignore", "pipe"] });
   const debuggerUrl = await new Promise((done, fail) => {
@@ -84,7 +84,7 @@ export async function startBrowser(width = 390, height = 844) {
     async close() {
       socket.close(); child.kill("SIGTERM");
       await new Promise(done => child.exitCode !== null ? done() : child.once("exit", done));
-      await rm(profile, { recursive: true, force: true });
+      await rm(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
     },
   };
 }
