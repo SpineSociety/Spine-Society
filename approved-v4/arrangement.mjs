@@ -1,4 +1,4 @@
-import { availableShelfPosition, resolveShelfLayout } from "./_approvedShelfLayout.mjs";
+import { availableShelfPosition, resolveShelfLayout } from "./approvedShelfLayout.mjs";
 
 // Display transformation only. Logical coordinates are never normalized to the phone width.
 export const DISPLAY_SCALE = 0.5;
