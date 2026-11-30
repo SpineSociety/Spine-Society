@@ -2,7 +2,7 @@
 // under approved-v4 is copied unchanged; it never imports Firebase or storage.
 import * as approved from "./approved-v4/arrangement.mjs";
 import * as legacy from "./library-arrangement-legacy.mjs";
-import { availableShelfPosition } from "./approved-v4/_approvedShelfLayout.mjs";
+import { availableShelfPosition } from "./approved-v4/approvedShelfLayout.mjs";
 
 export const ARRANGEMENT_VERSION = 1;
 export const ORIENTATIONS = legacy.ORIENTATIONS;

@@ -30,11 +30,11 @@ function compare(scene, actual, fn, ...args) {
   return actual.ok ? actual.scene : scene;
 }
 
-test("the V4 geometry and baseline helper are reused byte-for-byte", async () => {
+test("V4 geometry differs only by the Pages-safe import and the helper is byte-identical", async () => {
   const source = new URL("../../../artifacts/mockup-sandbox/src/components/mockups/my-library-grand-collectors-v4/", import.meta.url);
-  assert.deepEqual(await readFile(new URL("../approved-v4/arrangement.mjs", import.meta.url)),
-    await readFile(new URL("_arrangement.mjs", source)));
-  assert.deepEqual(await readFile(new URL("../approved-v4/_approvedShelfLayout.mjs", import.meta.url)),
+  assert.equal(await readFile(new URL("../approved-v4/arrangement.mjs", import.meta.url), "utf8"),
+    (await readFile(new URL("_arrangement.mjs", source), "utf8")).replace('from "./_approvedShelfLayout.mjs"', 'from "./approvedShelfLayout.mjs"'));
+  assert.deepEqual(await readFile(new URL("../approved-v4/approvedShelfLayout.mjs", import.meta.url)),
     await readFile(new URL("_approvedShelfLayout.mjs", source)));
 });
 
