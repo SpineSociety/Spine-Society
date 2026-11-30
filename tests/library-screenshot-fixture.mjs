@@ -3,9 +3,9 @@ import { countLibraryBookStatuses, filterLibraryBooks } from "../library-view-st
 import {
   buildStack,
   createInitialArrangement,
-  serializeArrangement,
   setOrientation,
 } from "../library-arrangement-model.mjs";
+import { serializeArrangementV2 } from "../library-arrangement-v2.mjs";
 
 const books = [
   ["book-amber", "The Lantern at Dusk", "Mara Ellery", "Completed", 184],
@@ -34,7 +34,7 @@ if (isArrangeScreen) {
   let scene = createInitialArrangement(books, dimensions);
   for (const [bookId, orientation] of [
     ["book-garden", "lean-left"],
-    ["book-clock", "lean-right"],
+    ["book-archive", "lean-right"],
   ]) {
     const result = setOrientation(scene, bookId, orientation);
     if (!result.ok) throw new Error(`Arrange screenshot setup failed: ${result.reason}`);
@@ -46,7 +46,7 @@ if (isArrangeScreen) {
   });
   if (!stacked.ok) throw new Error(`Arrange screenshot stack setup failed: ${stacked.reason}`);
   screenshotArrangement = {
-    ...serializeArrangement(stacked.scene),
+    ...serializeArrangementV2(stacked.scene),
     revision: 1,
   };
 }
@@ -99,7 +99,7 @@ const shelves = createPersonalShelves({
   getBooks: () => books,
   getUid: () => fakeSession.uid,
   getSession: () => fakeSession,
-  getSavedArrangement: () => screenshotArrangement,
+  getSavedArrangement: () => screenshotArrangement ? { v2: screenshotArrangement, v1: null } : null,
   dimensions,
   renderSpine,
   saveArrangement: async () => { throw new Error("Screenshot preview is read-only."); },
@@ -135,12 +135,13 @@ const screenIds = {
   "collection-arrange-stack": "collectionScreen",
     bookmarks: "bookmarksScreen",
     randomizer: "randomizerScreen",
+    stacks: "stacksScreen",
     reflection: "reflectionScreen",
     profile: "profileScreen",
   };
   document.querySelectorAll(".screen").forEach(screen => screen.classList.remove("active"));
   document.getElementById(screenIds[screenName] || "nookScreen")?.classList.add("active");
-  const navName = libraryView ? "stacks" : nookView ? "nook" : screenName;
+  const navName = libraryView ? "nook" : nookView ? "nook" : screenName;
   document.querySelectorAll("#mainNav .nav-btn").forEach(button => button.classList.remove("active"));
   document.getElementById(`${navName}Tab`)?.classList.add("active");
   if (libraryView) {
@@ -202,7 +203,7 @@ if (bookmarkCount) bookmarkCount.textContent = `${bookmarks.length} SAVED`;
 
 document.getElementById("nookTab")?.addEventListener("click", () => setScreen("nook"));
 document.getElementById("randomizerTab")?.addEventListener("click", () => setScreen("randomizer"));
-document.getElementById("stacksTab")?.addEventListener("click", () => setScreen("collection"));
+document.getElementById("stacksTab")?.addEventListener("click", () => setScreen("stacks"));
 document.getElementById("reflectionTab")?.addEventListener("click", () => setScreen("reflection"));
 document.getElementById("profileTab")?.addEventListener("click", () => setScreen("profile"));
 

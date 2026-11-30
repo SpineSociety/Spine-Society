@@ -1,18 +1,20 @@
 # Spine Society — Library Restoration Candidate
 
-This isolated, uncommitted candidate restores My Nook, My Collection, Dog-Eared Pages, and the previously iPhone-tested bookshelf arrangement interactions. It does not change production Firebase, publish, merge, or deploy.
+This isolated candidate integrates the physically iPhone-approved My Library design and arrangement interactions. Its current visuals and behavior are locked for release preparation. See `MY-LIBRARY-RELEASE.md` for preservation evidence, remaining live-rules/backup gates, the proposed rules-first release sequence, and rollback. A draft PR does not deploy production Firebase or authorize merging or publication.
 
 ## Arrangement data and migration
 
-- Existing library entries are not rewritten or deleted. On first view, books are placed from existing `shelfX` values and their current order. Legacy records have no shelf, orientation, or stack fields, so this initial layout is derived rather than migrated in place.
-- A reader's saved arrangement lives separately at `users/$uid/shelfArrangementV1`. It stores only book IDs, shelf placement, horizontal coordinates, orientation, and stack membership/original positions. A `bookSlots` reverse index and rules validation prevent duplicate or mismatched book placements.
-- Arrangement writes use a Firebase transaction with revision checks and are limited to the signed-in, verified account owner. The complete candidate rules are in `rules/reader-release-1-1-2-rtdb-rules.json`; they have not been applied to production.
-- Existing `shelfX` values remain unchanged. Newly added books get a derived placement; deleted books are excluded when the saved arrangement is hydrated and removed from that separate record on a later successful save.
-- Arrange mode is capped at 300 books/placements/shelves. Larger libraries remain fully available in Browse and search with arrangement controls disabled; they are never truncated or blocked from opening. Shelf rows are inferred from placements, so empty trailing rows are not persisted.
+- The existing `users/$uid/library` book records are not rewritten or deleted. With no saved arrangement, the first layout is derived from each book's existing `shelfX` and order; opening the page does not save or migrate it.
+- V1 is dual-read but never written by this candidate. New explicit saves go to the separate `users/$uid/shelfArrangementV2` node. That record contains only book IDs, positions, orientations, explicit leaning-support references, stack origins, named shelves, and revision metadata.
+- The first V2 save records the V1 revision it read. The V2 rule checks that source revision during each V2 write, so an older-client V1 change rejects a stale V2 save rather than replacing either layout. V1 is retained for rollback and older clients.
+- A successful V2 save is a verified-owner Firebase transaction with a revision check. Opening, browsing, filtering, and failed edits do not write. Deleted library books are pruned from a separate arrangement record only on the next successful explicit save.
+- Candidate V2 rules add one owner-only node, preserve V1 and the existing library rules, reject deleting the V2 node, and validate name bounds, book membership, unique position slots, shelf bounds, stack membership, and support references. They are local candidate rules only and have not been deployed.
+- Unsupported V1 layouts remain browseable and read-only. A recovery preview lists each change; only after explicit confirmation is a separate V2 copy written. Unsupported legacy leans become upright only in that copy, and only actual geometry conflicts move. A changed V1 source or existing V2 record aborts recovery; original V1 and book records stay untouched.
+- Arrangement editing is capped at 300 books and 300 shelves. Larger libraries remain browseable and searchable with arrangement controls disabled. Shelf positions use the approved prototype's variable book dimensions and collision model.
 
 ## Restored interactions
 
-Browse and Arrange modes support upright books, both supported lean directions, horizontal books, stacks up to three, cross-shelf movement and stacking, separating, intentional gaps, keyboard movement, and collision checks. The integrated browser fixture checks these controls and reload behavior using an in-memory save adapter.
+Browse and Arrange modes support upright books, both supported lean directions, horizontal books, stacks up to three, cross-shelf movement and stacking, separating, intentional gaps, keyboard movement, named shelves, and collision checks. The Nook miniature renders the first occupied shelf from the same saved coordinates, orientations, and stack membership instead of rebuilding a linear row.
 
 ## Verification
 
@@ -24,14 +26,16 @@ node --test tests/library*.test.mjs tests/profile-photo-unit.test.mjs
 
 The browser fixture emulates 375px and 390px in Chromium and uses an in-memory save adapter. It does not verify physical iPhone Safari or production authentication/database integration.
 
-Run the full candidate rules against the existing local Firebase Database Emulator CLI, with fictional data only:
+The actual integrated application is also available through the existing private preview workflow at `/my-library-candidate/`. It uses a fictional verified account and local Auth/Realtime Database emulators. Do not enter real personal data; this demo account is shared between preview sessions. The 300-book limit remains a future-improvement item.
+
+Run the full candidate rules against the local Firebase Database Emulator CLI, with fictional data only:
 
 ```sh
 ROOT="$PWD"
 TEMP_RUN="$(mktemp -d)"
 (
   cd "$TEMP_RUN"
-  "$ROOT/../../../artifacts/spine-society-phase3-integration/security-testing-rtdb-rules-2026-11-11/node_modules/.bin/firebase" \
+  "$ROOT/../../artifacts/spine-society-phase3-integration/security-testing-rtdb-rules-2026-11-11/node_modules/.bin/firebase" \
     emulators:exec --only database --project demo-spine-society-library-arrangement \
     --config "$ROOT/firebase.arrangement.json" \
     "node $ROOT/tests/library-arrangement-rules-emulator.mjs"
@@ -49,8 +53,6 @@ Outputs are in the ignored `generated-artifacts/library-restoration/` directory.
 
 ## Release limitations
 
-The complete candidate differs from current main's merged Reader 1.1.2 rules file at `04f33e0` only by adding `users/$uid/shelfArrangementV1`. Baseline SHA-256 is `9f75f9908c7c10031af0aaae62ea91bd0e642a342672c13355e166950b5bf631`; candidate SHA-256 is `a21a0362756290853c9e36c08024d63f6e8fc7c57258e315a98a9ed707d303c4`. That confirms the Display Name, avatar-style, profile-photo, and all other rules are unchanged from the merged source candidate. The Firebase Console export currently available in the workspace predates Reader 1.1.2 and lacks `displayName` and `avatarStyle`; it is not a valid production baseline. A fresh live Rules-tab export is still required to prove production currently matches `04f33e0`. No production Firebase was accessed.
+The local rules emulator uses fictional data and passed owner authorization, V1 compatibility, V2 named-shelf and support checks, invalid-record rejection, and stack limits. No live Firebase rules, data, or production export were accessed or changed. Before any production integration, a fresh live Rules-tab export is still required; the workspace's older export does not establish the current production baseline.
 
-The screenshots use the actual application HTML/CSS and were compared against the preserved Phase 3F/3G references. Nook retains the stamp, lamp, six-book miniature, room card, and Circles section; the collection retains its two tabs, Browse/Arrange, search, status filters, and live shelf. The fixed bottom navigation overlays the lower call-to-action/shelf in these first-viewport captures, and the Circles section is below the Nook fold. Dog-Eared Pages has the approved count and subtitle; the reference also has a Phase 3G offline-preview banner, intentionally absent from the real app. The archived Phase 3G screenshot shows front-facing, centered book titles, while its saved integration source/tests specify vertical spine lettering; this candidate follows the source/tests. That screenshot/source disagreement remains for visual approval. These are desktop-Chromium captures, not physical iPhone Safari.
-
-Offline transaction behavior and actual multi-device Firebase race handling have not been exercised. The first-use layout is derived, not written into legacy library entries; an empty shelf row cannot be retained as a separate preference.
+Mobile tests use fictional local records at 375px and 390px. They do not verify a physical iPhone or production authentication/database behavior. V1-to-V2 writes remain separate transactions; the V2 rule checks the V1 source revision to reject stale saves, and a production rollout still needs an older-client coordination plan.

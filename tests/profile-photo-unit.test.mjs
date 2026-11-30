@@ -165,10 +165,12 @@ test("candidate rules preserve verified-reader reads and restrict new photo writ
     candidate.rules.users.$uid.avatarPhoto[".validate"];
   expected.rules.users.$uid.shelfArrangementV1 =
     candidate.rules.users.$uid.shelfArrangementV1;
+  expected.rules.users.$uid.shelfArrangementV2 =
+    candidate.rules.users.$uid.shelfArrangementV2;
   assert.deepEqual(
     candidate,
     expected,
-    "Only approved avatar/photo leaves and the isolated arrangement rule may differ from Reader 1.1.",
+    "Only approved avatar/photo leaves and the isolated arrangement rules may differ from Reader 1.1.",
   );
   assert.deepEqual(
     candidate.rules.users.$uid.displayName,

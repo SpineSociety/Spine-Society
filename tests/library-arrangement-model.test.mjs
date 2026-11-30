@@ -4,14 +4,17 @@ import {
   buildStack,
   combineObjects,
   createInitialArrangement,
+  addShelf,
   hydrateArrangement,
   moveObject,
+  renameShelf,
   sceneObjects,
   separateStack,
   serializeArrangement,
   setOrientation,
   validateArrangement,
 } from "../library-arrangement-model.mjs";
+import { hydrateArrangementV2, serializeArrangementV2 } from "../library-arrangement-v2.mjs";
 
 const dimensions = book => ({ width: book.width || 60, height: book.height || 180 });
 const books = [
@@ -86,6 +89,27 @@ test("supported left and right leans work; unsupported lean is rejected atomical
   assert.equal(validateArrangement(right.scene).ok, true);
 });
 
+test("named shelves, explicit lean supports, and variable book geometry survive version 2 reload", () => {
+  const originalBooks = structuredClone(books);
+  const initial = createInitialArrangement(books, dimensions);
+  const named = renameShelf(initial, "shelf-1", "Poetry").scene;
+  const expanded = addShelf(named, "Collected Essays");
+  assert.equal(expanded.ok, true, expanded.reason);
+  assert.equal(expanded.scene.shelfNames["shelf-2"], "Collected Essays");
+  const leaning = setOrientation(expanded.scene, "book-b", "lean-left");
+  assert.equal(leaning.ok, true, leaning.reason);
+  assert.deepEqual(leaning.scene.positions["book-b"].support, { kind: "book", id: "book-c" });
+
+  const saved = serializeArrangementV2(leaning.scene);
+  const reopened = hydrateArrangementV2(books, dimensions, saved, null);
+  assert.equal(reopened.shelfNames["shelf-1"], "Poetry");
+  assert.equal(reopened.shelfNames["shelf-2"], "Collected Essays");
+  assert.equal(reopened.positions["book-b"].orientation, "lean-left");
+  assert.deepEqual(reopened.positions["book-b"].support, { kind: "book", id: "book-c" });
+  assert.deepEqual(books, originalBooks);
+  assert.equal(validateArrangement(reopened).ok, true);
+});
+
 test("cross-shelf stacking supports three books and restores their original positions", () => {
   const scene = createInitialArrangement(books, dimensions);
   const atOtherShelf = moveObject(scene, "book-c", "shelf-2", 80);
@@ -104,23 +128,27 @@ test("cross-shelf stacking supports three books and restores their original posi
   assert.equal(separated.scene.positions["book-d"].shelfId, "shelf-1");
 });
 
-test("a direct cross-shelf drop onto a book builds a stack without losing source positions", () => {
+test("a direct cross-shelf upright drop swaps positions as approved in V4", () => {
   const scene = createInitialArrangement(books, dimensions);
   const moved = moveObject(scene, "book-d", "shelf-2", 80);
-  const stacked = combineObjects(moved.scene, "book-a", "book-d");
-  assert.equal(stacked.ok, true, stacked.reason);
-  assert.equal(stacked.scene.positions["book-a"].shelfId, "shelf-2");
-  assert.equal(stacked.scene.positions["book-d"].orientation, "horizontal");
-  const separated = separateStack(stacked.scene, stacked.scene.positions["book-a"].stackId);
-  assert.equal(separated.scene.positions["book-a"].shelfId, "shelf-1");
-  assert.equal(separated.scene.positions["book-d"].shelfId, "shelf-2");
+  const swapped = combineObjects(moved.scene, "book-a", "book-d");
+  assert.equal(swapped.ok, true, swapped.reason);
+  assert.equal(swapped.scene.positions["book-a"].shelfId, "shelf-2");
+  assert.equal(swapped.scene.positions["book-d"].orientation, "upright");
+  assert.equal(swapped.scene.positions["book-d"].shelfId, "shelf-1");
+  assert.equal(swapped.scene.positions["book-a"].x, 80);
+  assert.equal(swapped.scene.positions["book-d"].x, 0);
 });
 
-test("collision and invalid moves are rejected without mutating the saved scene", () => {
+test("collision drops find approved clear contact and invalid targets leave source unchanged", () => {
   const scene = createInitialArrangement(books, dimensions);
   const collision = moveObject(scene, "book-d", "shelf-1", 30);
-  assert.equal(collision.ok, false);
-  assert.equal(collision.scene, scene);
+  assert.equal(collision.ok, true, collision.reason);
+  assert.equal(validateArrangement(collision.scene).ok, true);
+  assert.equal(scene.positions["book-d"].x, 300);
+  for (const id of ["book-a", "book-b", "book-c"]) {
+    assert.deepEqual(collision.scene.positions[id], scene.positions[id]);
+  }
   const invalid = moveObject(scene, "book-d", "not-a-shelf", 10);
   assert.equal(invalid.ok, false);
   assert.equal(invalid.scene, scene);

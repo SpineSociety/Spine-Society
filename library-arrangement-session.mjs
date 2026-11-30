@@ -1,8 +1,7 @@
 import {
-  ARRANGEMENT_VERSION,
-  serializeArrangement,
   validateArrangement,
 } from "./library-arrangement-model.mjs";
+import { serializeArrangementV2 } from "./library-arrangement-v2.mjs";
 
 const clone = value => structuredClone(value);
 
@@ -44,7 +43,7 @@ export function createLibraryArrangementSession({ getAuthUid, subscribe, onSnaps
     const valid = () => isCurrent(session) && subscription === handle;
     handle.unsubscribe = subscribe(session.uid, snapshot => {
       if (!valid()) return;
-      saved = snapshot.val() || null;
+      saved = snapshot.val() || { v2: null, v1: null };
       onSnapshot?.(saved, session);
     }, error => {
       if (!valid()) return;
@@ -59,20 +58,31 @@ export function createLibraryArrangementSession({ getAuthUid, subscribe, onSnaps
     if (!isCurrent(session)) throw new Error("Arrangement not saved: the signed-in reader changed.");
     const validation = validateArrangement(scene);
     if (!validation.ok) throw new Error(`Arrangement not saved: ${validation.reason}`);
-    const candidate = serializeArrangement(scene);
-    const currentRevision = Number(saved?.revision) || 0;
-    if (candidate.revision !== currentRevision) {
+    const currentV2 = saved?.v2 || null;
+    const currentV1 = saved?.v1 || null;
+    if (scene.recoveringLegacy && (currentV2 ||
+        JSON.stringify(currentV1) !== scene.recoverySource)) {
+      throw new Error("Recovery not saved: the source changed or a V2 copy already exists. Both saved layouts were left unchanged.");
+    }
+    const currentRevision = Number(currentV2?.revision ?? currentV1?.revision) || 0;
+    if (scene.revision !== currentRevision) {
       throw new Error("Arrangement not saved: another device changed this bookshelf. Reload and try again.");
     }
+    const candidate = serializeArrangementV2(
+      scene,
+      Number(currentV1?.revision) || 0,
+    );
+    const expectedV2Revision = Number(currentV2?.revision) || 0;
     if (Object.keys(candidate.positions).length > 300) {
       throw new Error("Arrangement not saved: this bookshelf exceeds the supported 300-book arrangement limit.");
     }
     const expectedGeneration = generation;
     const result = await transact(session.uid, existing => {
       if (!isCurrent(session) || generation !== expectedGeneration) return undefined;
+      if (scene.recoveringLegacy && existing !== null && existing !== undefined) return undefined;
       const remoteRevision = Number(existing?.revision) || 0;
-      if (remoteRevision !== currentRevision) return undefined;
-      return { ...candidate, revision: remoteRevision + 1 };
+      if (remoteRevision !== expectedV2Revision) return undefined;
+      return { ...candidate, revision: Math.max(remoteRevision, currentRevision) + 1 };
     }, { applyLocally: false });
     if (!isCurrent(session) || generation !== expectedGeneration) {
       throw new Error("Arrangement not saved: the signed-in reader changed during the save.");
@@ -80,7 +90,10 @@ export function createLibraryArrangementSession({ getAuthUid, subscribe, onSnaps
     if (!result?.committed) {
       throw new Error("Arrangement not saved: the saved bookshelf changed elsewhere. Reload and try again.");
     }
-    saved = result.snapshot?.val?.() || { ...candidate, revision: currentRevision + 1 };
+    saved = {
+      v2: result.snapshot?.val?.() || { ...candidate, revision: Math.max(expectedV2Revision, currentRevision) + 1 },
+      v1: currentV1,
+    };
     onSnapshot?.(saved, session);
     return clone(saved);
   }

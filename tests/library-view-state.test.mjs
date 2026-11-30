@@ -12,7 +12,8 @@ test("collection filters preserve the existing book records and statuses", () =>
   assert.deepEqual(filterLibraryBooks(books, "All").map(({ id }) => id), ["a", "b", "c"]);
   assert.deepEqual(filterLibraryBooks(books, "In Progress").map(({ id }) => id), ["a"]);
   assert.deepEqual(filterLibraryBooks(books, "Completed").map(({ id }) => id), ["b"]);
-  assert.deepEqual(filterLibraryBooks(books, "Want to Read").map(({ id }) => id), ["a", "b", "c"]);
+  assert.deepEqual(filterLibraryBooks(books, "Want to Read").map(({ id }) => id), ["c"]);
+  assert.deepEqual(filterLibraryBooks(books, "unknown").map(({ id }) => id), ["a", "b", "c"]);
 });
 
 test("search matches title or author without case sensitivity", () => {

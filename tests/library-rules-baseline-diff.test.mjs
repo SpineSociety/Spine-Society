@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
@@ -8,7 +7,7 @@ import test from "node:test";
 const root = fileURLToPath(new URL("..", import.meta.url));
 const baselineText = execFileSync(
   "git",
-  ["show", "04f33e0:rules/reader-release-1-1-2-rtdb-rules.json"],
+  ["show", "392409ffad1cc836a2aa9b191dc8f1cf655df71e:rules/reader-release-1-1-2-rtdb-rules.json"],
   { cwd: root, encoding: "utf8" },
 );
 const candidateText = await readFile(new URL("../rules/reader-release-1-1-2-rtdb-rules.json", import.meta.url), "utf8");
@@ -32,13 +31,9 @@ function diff(before, after, path = "", changes = []) {
   return changes;
 }
 
-test("complete rules candidate adds only the arrangement rules to current main's Reader 1.1.2", () => {
-  assert.equal(
-    createHash("sha256").update(baselineText).digest("hex"),
-    "9f75f9908c7c10031af0aaae62ea91bd0e642a342672c13355e166950b5bf631",
-    "the checked-in Reader 1.1.2 baseline commit changed",
-  );
-  assert.deepEqual(diff(baseline, candidate), ["+ users/$uid/shelfArrangementV1"]);
+test("candidate rules preserve all existing rules and add only the version 2 arrangement node", () => {
+  assert.deepEqual(diff(baseline, candidate), ["+ users/$uid/shelfArrangementV2"]);
+  assert.deepEqual(candidate.users.$uid.shelfArrangementV1, baseline.users.$uid.shelfArrangementV1);
   assert.deepEqual(candidate.users.$uid.displayName, baseline.users.$uid.displayName);
   assert.deepEqual(candidate.users.$uid.avatarStyle, baseline.users.$uid.avatarStyle);
   assert.deepEqual(candidate.users.$uid.avatarPhoto, baseline.users.$uid.avatarPhoto);

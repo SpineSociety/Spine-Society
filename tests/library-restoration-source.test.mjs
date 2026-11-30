@@ -2,15 +2,20 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 
-const [html, script, shelves, css, model, rules, screenshotFixture, screenshotRunner] = await Promise.all([
+const [html, script, shelves, css, integrationCss, model, drag, rules, screenshotFixture, screenshotRunner, wallAsset, lampAsset, walnutAsset] = await Promise.all([
   readFile(new URL("../index.html", import.meta.url), "utf8"),
   readFile(new URL("../script.js", import.meta.url), "utf8"),
   readFile(new URL("../personal-shelves.mjs", import.meta.url), "utf8"),
   readFile(new URL("../library-restoration.css", import.meta.url), "utf8"),
+  readFile(new URL("../my-library-integration.css", import.meta.url), "utf8"),
   readFile(new URL("../library-arrangement-model.mjs", import.meta.url), "utf8"),
+  readFile(new URL("../library-v4-drag.mjs", import.meta.url), "utf8"),
   readFile(new URL("../rules/reader-release-1-1-2-rtdb-rules.json", import.meta.url), "utf8"),
   readFile(new URL("./library-screenshot-fixture.mjs", import.meta.url), "utf8"),
   readFile(new URL("./capture-library-screenshots.mjs", import.meta.url), "utf8"),
+  readFile(new URL("../assets/grand-collectors-room-wall-v2.jpg", import.meta.url)),
+  readFile(new URL("../assets/grand-collectors-brass-light-v2.webp", import.meta.url)),
+  readFile(new URL("../assets/alcove-wall-panel-v2.jpg", import.meta.url)),
 ]);
 
 test("Living Nook keeps the approved sections without demo controls or separate Dog-Eared card", () => {
@@ -28,14 +33,16 @@ test("Living Nook keeps the approved sections without demo controls or separate 
   assert.match(nook, /id="nookCollectionShelf"/);
   assert.match(nook, /showScreen\('collection'\)/);
   assert.match(script, /nook\.insertBefore\(section, home\)/);
-  assert.match(script, /slice\(0, 10\)/);
+  assert.match(script, /const visibleBooks = currentLibraryBooks;/);
+  assert.match(shelves, /const firstOccupiedShelf/);
+  assert.match(shelves, /booksOnFirstShelf[\s\S]*?placementStyles\(node, book\.id, currentScene, previewView\)/);
   assert.match(script, /fitNookShelfPreview/);
   assert.doesNotMatch(nook, /Demo records|Fictional|RecordControl/);
   assert.doesNotMatch(nook, /nookDogEaredShelf|Dog-Eared Pages/);
 });
 
 test("My Collection and Dog-Eared Pages use two shared library tabs", () => {
-  const tabNavigations = [...html.matchAll(/<nav class="phase3g-collection-tabs"[\s\S]*?<\/nav>/g)]
+  const tabNavigations = [...html.matchAll(/<nav class="phase3g-collection-tabs[^"]*"[\s\S]*?<\/nav>/g)]
     .map(([navigation]) => navigation);
   assert.equal(tabNavigations.length, 2);
   for (const navigation of tabNavigations) {
@@ -46,7 +53,7 @@ test("My Collection and Dog-Eared Pages use two shared library tabs", () => {
   assert.match(html, /Books you’ve saved from other readers’ profiles, kept apart from your own shelves\./);
   assert.match(html, /id="phase3g-bookmark-count" class="phase3g-count-pill"/);
   assert.match(script, /bookmarkCount\.textContent = `\$\{bookmarkIds\.length\} SAVED`/);
-  assert.match(html, /id="phase3g-book-count" class="phase3g-count-pill"/);
+  assert.match(html, /id="phase3g-book-count" class="phase3g-count-pill(?: [^"]*)?"/);
   assert.match(script, /totalCount\.textContent = `\$\{currentLibraryBooks\.length\}/);
   assert.match(html, /id="librarySearchInput"[^>]*type="search"/);
   assert.match(html, /data-filter="In Progress"/);
@@ -54,23 +61,40 @@ test("My Collection and Dog-Eared Pages use two shared library tabs", () => {
   assert.match(script, /window\.showLibraryView/);
 });
 
+test("My Library retains the approved Victorian room, brass light, and walnut materials", () => {
+  assert.match(html, /my-library-integration\.css/);
+  assert.match(html, /my-library-antique-light[^>]*><img src="assets\/grand-collectors-brass-light-v2\.webp"/);
+  assert.match(integrationCss, /#mainApp:has\(#collectionScreen\.active\)[\s\S]*grand-collectors-room-wall-v2\.jpg/);
+  assert.match(integrationCss, /alcove-wall-panel-v2\.jpg/);
+  assert.ok(wallAsset.length > 0 && lampAsset.length > 0 && walnutAsset.length > 0);
+});
+
 test("Browse and Arrange expose accessible, persistent orientation and stack controls", () => {
   assert.match(shelves, /modeGroup\.setAttribute\("role", "group"\)/);
   assert.match(shelves, /browse\.textContent = "Browse"/);
   assert.match(shelves, /arrange\.textContent = "Arrange"/);
   assert.match(shelves, /saveArrangement\(capturedUid, next, capturedSession\)/);
-  assert.match(shelves, /Math\.min\(currentScene\.shelves\.length \* SHELF_ROW_HEIGHT, 320\)/);
-  assert.match(shelves, /view\.viewport\.scrollTop = Math\.max\(0, view\.viewport\.scrollHeight - view\.viewport\.clientHeight\)/);
+  assert.match(shelves, /personal-shelf-row-scroll/);
+  assert.match(shelves, /renderV4Spine\(book, horizontal\)/);
   assert.match(shelves, /Lean left/);
   assert.match(shelves, /Stack selected/);
-  assert.match(shelves, /pointermove/);
+  assert.match(shelves, /createApprovedDrag/);
+  assert.match(drag, /requestAnimationFrame\(edgeScroll\)/);
+  assert.match(drag, /setTimeout\(\(\) =>/);
+  assert.match(drag, /drag\.autoHorizontal/);
+  assert.match(drag, /elementFromPoint/);
+  assert.match(shelves, /prepareLegacyRecovery/);
+  assert.match(shelves, /prepareDerivedRecovery/);
+  assert.match(shelves, /Save reviewed V2 copy/);
   assert.match(shelves, /ArrowUp/);
-  assert.match(model, /MAX_STACK_BOOKS = 3/);
-  assert.match(model, /orientation: "horizontal"/);
-  assert.match(script, /users\/\$\{owner\}\/shelfArrangementV1/);
+  assert.match(model, /MAX_STACK_BOOKS = approved\.MAX_STACK_BOOKS/);
+  assert.match(model, /approved\.setPreviewOrientation/);
+  assert.match(script, /users\/\$\{owner\}\/shelfArrangementV2/);
+  assert.match(script, /users\/\$\{uid\}\/shelfArrangementV1/);
   const rulesObject = JSON.parse(rules);
   assert.match(rulesObject.rules.users.$uid.shelfArrangementV1[".read"], /auth\.uid === \$uid/);
   assert.match(rulesObject.rules.users.$uid.shelfArrangementV1[".write"], /email_verified === true/);
+  assert.match(rulesObject.rules.users.$uid.shelfArrangementV2[".write"], /email_verified === true/);
   assert.match(css, /\.personal-shelf-mode-group/);
   assert.match(css, /\.personal-shelf-mode-group \{[^}]*width: 100%;[^}]*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/s);
   assert.match(screenshotRunner, /"nook-lower"/);

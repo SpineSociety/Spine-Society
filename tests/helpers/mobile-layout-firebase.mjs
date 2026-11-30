@@ -32,7 +32,9 @@ const subscriptions = new Set();
 let authCallback;
 const storageKey = `living-nook-local-only-${count}`;
 try {
-  records.users[uid].shelfArrangementV1 = JSON.parse(sessionStorage.getItem(storageKey) || "null");
+  const stored = JSON.parse(sessionStorage.getItem(storageKey) || "null");
+  if (stored?.schemaVersion === 2) records.users[uid].shelfArrangementV2 = stored;
+  else records.users[uid].shelfArrangementV1 = stored;
 } catch { /* An empty local test session has no arrangement. */ }
 function valueAt(path) {
   return path.split("/").filter(Boolean).reduce((value, key) => value?.[key], records) ?? null;
@@ -85,12 +87,12 @@ export const set = forbidden;
 export const push = forbidden;
 export const remove = forbidden;
 export async function runTransaction(reference, updater) {
-  if (reference.path !== `users/${uid}/shelfArrangementV1` || auth.currentUser?.uid !== uid) {
+  if (reference.path !== `users/${uid}/shelfArrangementV2` || auth.currentUser?.uid !== uid) {
     return forbidden();
   }
   const next = updater(valueAt(reference.path));
   if (next === undefined) return { committed: false, snapshot: snapshot(valueAt(reference.path)) };
-  records.users[uid].shelfArrangementV1 = structuredClone(next);
+  records.users[uid].shelfArrangementV2 = structuredClone(next);
   sessionStorage.setItem(storageKey, JSON.stringify(next));
   window.__mobileLayoutTest.writes.push({ path: reference.path, value: structuredClone(next) });
   for (const subscription of subscriptions) {

@@ -3,12 +3,12 @@ import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 
 const require = createRequire(new URL(
-  "../../../../artifacts/spine-society-phase3-integration/security-testing-rtdb-rules-2026-11-11/package.json",
+  "../../../artifacts/spine-society-phase3-integration/security-testing-rtdb-rules-2026-11-11/package.json",
   import.meta.url,
 ));
 const { initializeTestEnvironment, assertFails, assertSucceeds } =
   require("@firebase/rules-unit-testing");
-const { ref, set, get } = require("firebase/database");
+const { ref, set, get, remove } = require("firebase/database");
 const rules = await readFile(new URL("../rules/reader-release-1-1-2-rtdb-rules.json", import.meta.url), "utf8");
 const environment = await initializeTestEnvironment({
   projectId: "demo-spine-society-library-arrangement",
@@ -16,7 +16,9 @@ const environment = await initializeTestEnvironment({
 });
 const ownerUid = "fictional-owner";
 const otherUid = "fictional-other-reader";
+const freshUid = "fictional-new-reader";
 const arrangementPath = `users/${ownerUid}/shelfArrangementV1`;
+const arrangementV2Path = `users/${ownerUid}/shelfArrangementV2`;
 const databaseFor = (uid, verified = true) =>
   environment.authenticatedContext(uid, { email_verified: verified }).database();
 const position = (bookId, index, overrides = {}) => [
@@ -33,6 +35,23 @@ const recordFor = (bookId = "book-0") => {
     positions: { [slot]: value },
   };
 };
+const version2Record = (overrides = {}) => ({
+  schemaVersion: 2,
+  revision: 1,
+  sourceLegacyRevision: 1,
+  shelfWidth: 520,
+  shelves: { "shelf-1": "Reading List", "shelf-2": "Favorites" },
+  bookSlots: { "book-0": "slot-001" },
+  positions: {
+    "slot-001": {
+      bookId: "book-0",
+      shelfId: "shelf-1",
+      x: 0,
+      orientation: "upright",
+    },
+  },
+  ...overrides,
+});
 
 try {
   await environment.withSecurityRulesDisabled(async context => {
@@ -42,6 +61,7 @@ try {
     ]));
     library["x".repeat(129)] = { title: "Long Fictional ID", author: "Fictional Reader" };
     await set(ref(context.database(), `users/${ownerUid}/library`), library);
+    await set(ref(context.database(), `users/${freshUid}/library`), { "book-0": library["book-0"] });
   });
 
   const ownerPath = ref(databaseFor(ownerUid), arrangementPath);
@@ -54,6 +74,68 @@ try {
   await assertFails(get(ref(environment.unauthenticatedContext().database(), arrangementPath)));
   await assertFails(set(ref(environment.unauthenticatedContext().database(), arrangementPath), recordFor()));
 
+  const v2OwnerPath = ref(databaseFor(ownerUid), arrangementV2Path);
+  await assertSucceeds(set(v2OwnerPath, version2Record()));
+  await assertSucceeds(get(v2OwnerPath));
+  await assertFails(remove(v2OwnerPath));
+  await assertFails(set(v2OwnerPath, version2Record({ sourceLegacyRevision: 0 })));
+  await assertFails(get(ref(databaseFor(otherUid), arrangementV2Path)));
+  await assertFails(set(ref(databaseFor(otherUid), arrangementV2Path), version2Record()));
+  await assertFails(get(ref(databaseFor(ownerUid, false), arrangementV2Path)));
+  await assertFails(set(ref(databaseFor(ownerUid, false), arrangementV2Path), version2Record()));
+  await assertFails(get(ref(environment.unauthenticatedContext().database(), arrangementV2Path)));
+  await assertFails(set(ref(environment.unauthenticatedContext().database(), arrangementV2Path), version2Record()));
+  await assertFails(remove(ref(databaseFor(otherUid), arrangementV2Path)));
+  await assertFails(set(v2OwnerPath, version2Record({ unexpected: "field" })));
+  const invalidV2Position = version2Record();
+  invalidV2Position.positions["slot-001"].x = -1;
+  await assertFails(set(v2OwnerPath, invalidV2Position));
+  const duplicateV2Position = version2Record();
+  duplicateV2Position.positions["slot-002"] = structuredClone(duplicateV2Position.positions["slot-001"]);
+  await assertFails(set(v2OwnerPath, duplicateV2Position));
+  const foreignV2Book = version2Record({
+    bookSlots: { "foreign-book": "slot-001" },
+    positions: { "slot-001": { bookId: "foreign-book", shelfId: "shelf-1", x: 0, orientation: "upright" } },
+  });
+  await assertFails(set(v2OwnerPath, foreignV2Book));
+  const overLimitV2 = version2Record({
+    bookSlots: { "book-0": "slot-301" },
+    positions: { "slot-301": { bookId: "book-0", shelfId: "shelf-1", x: 0, orientation: "upright" } },
+  });
+  await assertFails(set(v2OwnerPath, overLimitV2));
+  await assertFails(set(ref(databaseFor(ownerUid), arrangementV2Path), version2Record({
+    schemaVersion: 3,
+  })));
+
+  const leaningRecord = version2Record({
+    bookSlots: { "book-0": "slot-001", "book-1": "slot-002", "book-2": "slot-003" },
+    positions: {
+      "slot-001": { bookId: "book-0", shelfId: "shelf-1", x: 0, orientation: "upright" },
+      "slot-002": {
+        bookId: "book-1",
+        shelfId: "shelf-1",
+        x: 65,
+        orientation: "lean-left",
+        support: { kind: "book", id: "book-2" },
+      },
+      "slot-003": { bookId: "book-2", shelfId: "shelf-1", x: 140, orientation: "upright" },
+    },
+  });
+  await assertSucceeds(set(ref(databaseFor(ownerUid), arrangementV2Path), leaningRecord));
+  const missingSupport = structuredClone(leaningRecord);
+  missingSupport.revision = 2;
+  delete missingSupport.positions["slot-002"].support;
+  await assertFails(set(ref(databaseFor(ownerUid), arrangementV2Path), missingSupport));
+  const invalidShelfName = version2Record({
+    shelves: { "shelf-1": "" },
+  });
+  await assertFails(set(ref(databaseFor(ownerUid), arrangementV2Path), invalidShelfName));
+  await assertSucceeds(set(ref(databaseFor(freshUid), `users/${freshUid}/shelfArrangementV2`),
+    version2Record({ sourceLegacyRevision: 0 })));
+  const changedLegacy = recordFor();
+  changedLegacy.revision = 2;
+  await assertSucceeds(set(ownerPath, changedLegacy));
+  await assertFails(set(v2OwnerPath, version2Record({ revision: 2, sourceLegacyRevision: 1 })));
   await assertFails(set(ref(databaseFor(ownerUid), arrangementPath), recordFor("not-in-this-library")));
 
   const duplicate = recordFor();
@@ -109,6 +191,16 @@ try {
     positionSlot: "slot-004",
   };
   await assertFails(set(ref(databaseFor(ownerUid), arrangementPath), fourBookStack));
+  const threeBookStackV2 = {
+    ...threeBookStack, schemaVersion: 2, sourceLegacyRevision: 2,
+    shelves: { "shelf-1": "Source shelf", "shelf-300": "Final shelf" },
+  };
+  await assertSucceeds(set(v2OwnerPath, threeBookStackV2));
+  const fourBookStackV2 = {
+    ...fourBookStack, schemaVersion: 2, sourceLegacyRevision: 2,
+    shelves: { "shelf-1": "Source shelf", "shelf-300": "Final shelf" },
+  };
+  await assertFails(set(v2OwnerPath, fourBookStackV2));
 
   const invalidShelf = recordFor();
   invalidShelf.positions["slot-001"].shelfId = "shelf-301";
@@ -127,7 +219,7 @@ try {
     tooManyPositions.positions[slot] = value;
   }
   await assertFails(set(ref(databaseFor(ownerUid), arrangementPath), tooManyPositions));
-  console.log("PASS: verified-owner isolation, bounded and unique positions, valid shelf 300, invalid shelf 301, three-book maximum, and library membership.");
+  console.log("PASS: V1 compatibility plus V2 owner isolation, named shelves, explicit lean supports, bounded positions, and stack limits.");
 } finally {
   await environment.cleanup();
 }

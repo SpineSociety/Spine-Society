@@ -35,6 +35,7 @@ import {
 import { isValidNewProfilePhotoDataUrl } from "./reader-profile-photo.mjs";
 import { escapeHtml, safeImageUrl } from "./security-utils.mjs";
 import { createPersonalShelves } from "./personal-shelves.mjs";
+import { dimensionsV4 } from "./library-v4-appearance.mjs";
 import { createPersonalLibrarySession, saveExistingPersonalBookPosition } from "./personal-library-session.mjs";
 import { createLibraryArrangementSession } from "./library-arrangement-session.mjs";
 import { createFriendshipSession, isFriendshipPermissionDenied, friendshipDiagnostic } from "./friendship-session.mjs";
@@ -500,7 +501,7 @@ function showScreen(screenName) {
   }
 
   const navigationTab = screenName === "collection" || screenName === "bookmarks"
-    ? "stacks"
+    ? "nook"
     : screenName;
   const tab = document.getElementById(navigationTab + "Tab");
   if (tab) {
@@ -2169,7 +2170,7 @@ function renderClubCollection() {
 }
 function renderNookCollection() {
   const shelf = document.getElementById("nookCollectionShelf");
-  const visibleBooks = currentLibraryBooks.slice(0, 10);
+  const visibleBooks = currentLibraryBooks;
   personalShelves.render(shelf, "nook", visibleBooks);
   requestAnimationFrame(fitNookShelfPreview);
   const heading = document.getElementById("phase4b1-shelf-heading");
@@ -2190,20 +2191,19 @@ function fitNookShelfPreview() {
   const shelf = document.getElementById("nookCollectionShelf");
   const track = shelf?.querySelector(".personal-shelf-track");
   if (!track || track.clientWidth === 0) return;
-  const style = getComputedStyle(track);
-  const available = track.clientWidth - (parseFloat(style.paddingLeft) || 0)
-    - (parseFloat(style.paddingRight) || 0);
-  const gap = parseFloat(style.columnGap) || 0;
-  let used = 0;
   let shown = 0;
-  for (const node of track.querySelectorAll(".personal-shelf-book")) {
-    node.hidden = false;
-    const required = node.offsetWidth + (shown ? gap : 0);
-    if (used + required > available + 0.5) {
+  const bounds = track.getBoundingClientRect();
+  const nodes = [...track.querySelectorAll(".personal-shelf-book")];
+  for (const node of nodes) node.hidden = false;
+  nodes.sort((a, b) => Number(a.dataset.previewOrder) - Number(b.dataset.previewOrder));
+  for (const node of nodes) {
+    const rect = node.getBoundingClientRect();
+    const inside = rect.left >= bounds.left - 1 && rect.right <= bounds.right + 1 &&
+      rect.top >= bounds.top - 1 && rect.bottom <= bounds.bottom + 1;
+    if (!inside || shown >= 10) {
       node.hidden = true;
       continue;
     }
-    used += required;
     shown++;
   }
   const total = currentLibraryBooks.length;
@@ -2364,18 +2364,40 @@ const personalShelves = createPersonalShelves({
   getUid: () => currentUser?.uid,
   getSession: () => libraryArrangementSession?.current ?? null,
   getSavedArrangement: () => libraryArrangementSession?.saved ?? null,
-  dimensions: getBookSpineDimensions,
+  dimensions: dimensionsV4,
   renderSpine: renderLibrarySpine,
   saveArrangement: (uid, scene, session) =>
     libraryArrangementSession.save(session, scene, (owner, updater, options) =>
-      runTransaction(ref(database, `users/${owner}/shelfArrangementV1`), updater, options))
+      runTransaction(ref(database, `users/${owner}/shelfArrangementV2`), updater, options))
 });
 libraryArrangementSession = createLibraryArrangementSession({
   getAuthUid: () => auth.currentUser?.uid,
-  subscribe: (uid, callback, onError) =>
-    onValue(ref(database, `users/${uid}/shelfArrangementV1`), callback, onError),
+  subscribe: (uid, callback, onError) => {
+    let v2 = null, v1 = null, v2Ready = false, v1Ready = false, active = true;
+    const publish = () => {
+      if (active && v2Ready && v1Ready) callback({ val: () => ({ v2, v1 }) });
+    };
+    const stopV2 = onValue(ref(database, `users/${uid}/shelfArrangementV2`), snapshot => {
+      v2 = snapshot.val() || null;
+      v2Ready = true;
+      publish();
+    }, onError);
+    const stopV1 = onValue(ref(database, `users/${uid}/shelfArrangementV1`), snapshot => {
+      v1 = snapshot.val() || null;
+      v1Ready = true;
+      publish();
+    }, onError);
+    return () => {
+      active = false;
+      stopV2();
+      stopV1();
+    };
+  },
   onSnapshot: () => {
-    if (currentLibraryBooks.length) renderMyLibrary();
+    if (currentLibraryBooks.length) {
+      renderMyLibrary();
+      renderNookCollection();
+    }
   },
   onReset: () => personalShelves.resetSession(),
   onError: () => showToast("Your bookshelf arrangement could not be loaded. Your existing book positions are unchanged.", "error")
@@ -2522,13 +2544,20 @@ function renderMyLibrary() {
   const filteredBooks = filterLibraryBooks(currentLibraryBooks, currentLibraryFilter, currentLibrarySearch);
   const counts = countLibraryBookStatuses(currentLibraryBooks);
   const totalCount = document.getElementById("phase3g-book-count");
-  if (totalCount) totalCount.textContent = `${currentLibraryBooks.length} ${currentLibraryBooks.length === 1 ? "BOOK" : "BOOKS"}`;
+  if (totalCount) totalCount.textContent = `${currentLibraryBooks.length} ${currentLibraryBooks.length === 1 ? "VOLUME" : "VOLUMES"}`;
+  const collectionTabCount = document.getElementById("libraryCollectionTabCount");
+  if (collectionTabCount) collectionTabCount.textContent = currentLibraryBooks.length;
+  const statusSelect = document.getElementById("libraryStatusSelect");
+  if (statusSelect) statusSelect.value = currentLibraryFilter;
   document.querySelectorAll("#collectionScreen [data-filter-count]").forEach((count) => {
     count.textContent = String(counts[count.dataset.filterCount] ?? 0);
   });
   const resultCount = document.getElementById("libraryResultCount");
   if (resultCount) {
-    resultCount.textContent = `${filteredBooks.length} of ${currentLibraryBooks.length} ${currentLibraryBooks.length === 1 ? "book" : "books"}`;
+    resultCount.textContent = `${filteredBooks.length} ${filteredBooks.length === 1 ? "book" : "books"} on your shelves`;
+    const hint = document.createElement("span");
+    hint.textContent = "Select a spine to open its details.";
+    resultCount.append(hint);
   }
   const hasActiveSearch = currentLibrarySearch.trim().length > 0;
   const hasActiveFilter = currentLibraryFilter !== "All";
@@ -6299,6 +6328,8 @@ window.listenForBookmarks = function (session = personalLibrarySession.current) 
     currentBookmarkBooks = bookmarkIds.map(id => ({...bookmarks[id], id}));
     const bookmarkCount = document.getElementById("phase3g-bookmark-count");
     if (bookmarkCount) bookmarkCount.textContent = `${bookmarkIds.length} SAVED`;
+    const bookmarkTabCount = document.getElementById("libraryBookmarksTabCount");
+    if (bookmarkTabCount) bookmarkTabCount.textContent = bookmarkIds.length;
     if (!bookmarkIds.length) {
       if (container) container.innerHTML = `<p class="status">No dog-eared pages yet.</p>`;
       if (nookContainer) nookContainer.innerHTML = `<p class="status">No dog-eared pages yet.</p>`;

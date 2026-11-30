@@ -1,4 +1,4 @@
-const READER_STATUSES = ["In Progress", "Completed"];
+const READER_STATUSES = ["In Progress", "Completed", "Want to Read"];
 
 export function filterLibraryBooks(books, status = "All", query = "") {
   const normalizedQuery = String(query).trim().toLowerCase();
