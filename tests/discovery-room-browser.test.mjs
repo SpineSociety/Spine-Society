@@ -37,6 +37,21 @@ for (const width of [375, 390]) {
         })(),
         navCount: document.querySelectorAll('#mainNav > .nav-btn').length,
         wallpaper: getComputedStyle(document.querySelector('#collectionScreen')).backgroundImage,
+        dockBackdrop: (() => {
+          const frame = document.querySelector('.phone-frame');
+          const style = getComputedStyle(frame, '::before');
+          const nav = document.querySelector('#mainNav');
+          const navStyle = getComputedStyle(nav);
+          return {
+            content: style.content,
+            position: style.position,
+            zIndex: style.zIndex,
+            height: style.height,
+            backgroundImage: style.backgroundImage,
+            navBottom: navStyle.bottom,
+            navZIndex: navStyle.zIndex,
+          };
+        })(),
         overflow: document.documentElement.scrollWidth > innerWidth
       }))()`);
       assert.equal(initial.parentView, true);
@@ -48,6 +63,13 @@ for (const width of [375, 390]) {
       assert.equal(initial.lampAssetLoaded, true);
       assert.equal(initial.navCount, 5);
       assert.match(initial.wallpaper, /discovery-room-antiquarian-wallpaper-only/);
+      assert.equal(initial.dockBackdrop.content, '""');
+      assert.equal(initial.dockBackdrop.position, "fixed");
+      assert.equal(initial.dockBackdrop.zIndex, "49");
+      assert.match(initial.dockBackdrop.height, /px$/);
+      assert.match(initial.dockBackdrop.backgroundImage, /discovery-room-antiquarian-continuous-wainscoting/);
+      assert.equal(initial.dockBackdrop.navBottom, "0px");
+      assert.equal(initial.dockBackdrop.navZIndex, "50");
       assert.equal(initial.overflow, false);
 
       await browser.evaluate(`(() => {
@@ -144,6 +166,8 @@ for (const width of [375, 390]) {
       assert.equal(await browser.evaluate(`document.querySelector('#collectionScreen').classList.contains('active') &&
         !document.querySelector('#collectionPane').hidden &&
         document.querySelector('#nookTab').classList.contains('active')`), true);
+      assert.equal(await browser.evaluate(`getComputedStyle(
+        document.querySelector('.phone-frame'), '::before').content`), "none");
       assert.equal(browser.exceptions.length, 0, JSON.stringify(browser.exceptions));
     } finally {
       await browser.close();
