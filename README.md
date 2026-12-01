@@ -21,7 +21,7 @@ Browse and Arrange modes support upright books, both supported lean directions, 
 Run the focused unit, source, and mobile-browser tests from this directory:
 
 ```sh
-node --test tests/library*.test.mjs tests/profile-photo-unit.test.mjs
+node --test tests/library*.test.mjs tests/profile-photo-unit.test.mjs tests/discovery-room-*.test.mjs
 ```
 
 The browser fixture emulates 375px and 390px in Chromium and uses an in-memory save adapter. It does not verify physical iPhone Safari or production authentication/database integration.

@@ -48,7 +48,7 @@ test("the approved Nook and all main-tab navigation markup remain unchanged", as
   assert.doesNotMatch(integrationCss, /#mainNav/);
   const script = await current("script.js"), oldScript = baseline("script.js");
   for (const marker of ["window.createClub =", "window.joinClubFromInput =",
-    "window.saveReaderProfileDraft =", "window.openBookModal =", "window.closeBookModal ="]) {
+    "window.saveReaderProfileDraft =", "window.closeBookModal ="]) {
     const extract = source => {
       const start = source.indexOf(marker);
       assert.ok(start >= 0, `Missing existing handler ${marker}`);
@@ -56,4 +56,21 @@ test("the approved Nook and all main-tab navigation markup remain unchanged", as
     };
     assert.equal(extract(script), extract(oldScript), `${marker} changed`);
   }
+  const openBookModal = source => {
+    const start = source.indexOf("window.openBookModal =");
+    assert.ok(start >= 0, "Missing book details handler");
+    return source.slice(start, source.indexOf("\n};", start) + 3);
+  };
+  const currentBookModal = openBookModal(script);
+  const bookmarkBranchStart = currentBookModal.indexOf("  if (isBookmark) {");
+  const collectionModalStart = currentBookModal.indexOf("\n  const isCollectionBook =", bookmarkBranchStart);
+  assert.ok(bookmarkBranchStart >= 0 && collectionModalStart > bookmarkBranchStart,
+    "Expected the Discovery Record branch before the existing book modal");
+  assert.match(currentBookModal.slice(bookmarkBranchStart, collectionModalStart),
+    /selectedDiscoveryBookId = selectedDiscoveryBookId === book\.id \? null : book\.id/);
+  assert.equal(
+    currentBookModal.slice(0, bookmarkBranchStart) + currentBookModal.slice(collectionModalStart + 1),
+    openBookModal(oldScript),
+    "Existing My Collection book details changed outside the Discovery Record branch"
+  );
 });

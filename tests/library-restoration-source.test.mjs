@@ -44,15 +44,19 @@ test("Living Nook keeps the approved sections without demo controls or separate 
 test("My Collection and Dog-Eared Pages use two shared library tabs", () => {
   const tabNavigations = [...html.matchAll(/<nav class="phase3g-collection-tabs[^"]*"[\s\S]*?<\/nav>/g)]
     .map(([navigation]) => navigation);
-  assert.equal(tabNavigations.length, 2);
+  assert.equal(tabNavigations.length, 1);
   for (const navigation of tabNavigations) {
     assert.equal((navigation.match(/data-library-view=/g) || []).length, 2);
     assert.match(navigation, /My Collection/);
     assert.match(navigation, /Dog-Eared Pages/);
   }
-  assert.match(html, /Books you’ve saved from other readers’ profiles, kept apart from your own shelves\./);
+  assert.match(html, /id="phase4d-library-subtitle">A personal catalogue, in its own quiet corner\./);
   assert.match(html, /id="phase3g-bookmark-count" class="phase3g-count-pill"/);
-  assert.match(script, /bookmarkCount\.textContent = `\$\{bookmarkIds\.length\} SAVED`/);
+  assert.match(script, /Stories discovered in the libraries of others\./);
+  assert.match(script, /count\.textContent = `\$\{currentBookmarkBooks\.length\} SAVED`/);
+  assert.match(html, /id="collectionPane"/);
+  assert.match(html, /id="bookmarksScreen" class="phase4d-discovery antiquarian-room-mode"[^>]*hidden/);
+  assert.match(script, /activeScreenName = libraryView \? "collection" : screenName/);
   assert.match(html, /id="phase3g-book-count" class="phase3g-count-pill(?: [^"]*)?"/);
   assert.match(script, /totalCount\.textContent = `\$\{currentLibraryBooks\.length\}/);
   assert.match(html, /id="librarySearchInput"[^>]*type="search"/);
