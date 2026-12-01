@@ -1196,8 +1196,9 @@
     <span id="phase3g-book-count" class="phase3g-count-pill gcv4-volume-count">0 BOOKS</span>
   </div>
   <header class="phase3g-library-heading gcv4-heading">
-    <p class="gcv4-eyebrow">A record of what stays</p>
+    <p id="phase4d-library-eyebrow" class="gcv4-eyebrow">A record of what stays</p>
     <h1 id="phase3g-collection-title">My Library</h1>
+    <h2 id="phase4d-library-page-title" class="phase4d-library-page-title" hidden>Dog-Eared Pages</h2>
     <p id="phase4d-library-subtitle">A personal catalogue, in its own quiet corner.</p>
   </header>
   <nav class="phase3g-collection-tabs gcv4-section-tabs" aria-label="Library pages">
@@ -1234,14 +1235,16 @@
   <footer class="gcv4-footnote"><span class="gcv4-foot-rule"></span>A private catalogue, kept for the pleasure of it.<span class="gcv4-foot-rule"></span></footer>
   </div>
 
-  <section id="bookmarksScreen" class="phase4d-discovery antiquarian-room-mode" aria-labelledby="phase4d-discovery-title" hidden>
-    <header class="phase4d-discovery-intro">
-      <div>
-        <p class="phase4d-eyebrow">THE DISCOVERY ROOM</p>
-        <h2 id="phase4d-discovery-title">Dog-Eared Pages</h2>
-      </div>
-      <span id="phase3g-bookmark-count" class="phase3g-count-pill">0 SAVED</span>
-    </header>
+  <section id="bookmarksScreen" class="phase4d-discovery antiquarian-room-mode" aria-labelledby="phase4d-library-page-title" hidden>
+    <div class="phase4d-discovery-card" aria-label="About Dog-Eared Pages">
+      <span class="phase4d-discovery-card-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M6 3.5h12v17l-6-4-6 4z"/><path d="m13 3.5 5 5"/>
+        </svg>
+      </span>
+      <p><strong>A shelf of borrowed discoveries.</strong><br>Keep a story close before deciding whether it belongs on your own shelves.</p>
+      <span class="phase4d-kept-count"><span id="phase3g-bookmark-count">0</span><small>KEPT</small></span>
+    </div>
 
     <section class="phase4d-discovery-tools" aria-label="Search and filter saved books">
       <label class="phase4d-search">

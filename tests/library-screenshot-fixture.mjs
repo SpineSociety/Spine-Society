@@ -155,7 +155,7 @@ function renderDiscoveryBooks() {
     row.append(shelf);
     return row;
   }));
-  document.getElementById("phase3g-bookmark-count").textContent = `${bookmarks.length} SAVED`;
+  document.getElementById("phase3g-bookmark-count").textContent = String(bookmarks.length);
   document.getElementById("libraryBookmarksTabCount").textContent = bookmarks.length;
   document.getElementById("phase4d-discovery-results").innerHTML =
     `<span>${bookmarks.length} pages on display</span><span>Tap a spine to open its Discovery Record.</span>`;
@@ -220,10 +220,25 @@ function setScreen(screenName) {
   navButton?.classList.add("active");
   navButton?.setAttribute("aria-current", "page");
   if (libraryView) {
+    const eyebrow = document.getElementById("phase4d-library-eyebrow");
+    if (eyebrow) eyebrow.textContent = libraryView === "bookmarks"
+      ? "THE PAGES WORTH RETURNING TO"
+      : "A record of what stays";
+    document.getElementById("phase4d-library-page-title")?.toggleAttribute("hidden", libraryView !== "bookmarks");
     const subtitle = document.getElementById("phase4d-library-subtitle");
     if (subtitle) subtitle.textContent = libraryView === "bookmarks"
       ? "Stories discovered in the libraries of others."
       : "A personal catalogue, in its own quiet corner.";
+    const topCount = document.getElementById("phase3g-book-count");
+    const tabCount = document.getElementById(
+      libraryView === "bookmarks" ? "libraryBookmarksTabCount" : "libraryCollectionTabCount"
+    );
+    if (topCount) {
+      const count = Number(tabCount?.textContent || 0);
+      topCount.textContent = libraryView === "bookmarks"
+        ? `${count} SAVED`
+        : `${count} ${count === 1 ? "VOLUME" : "VOLUMES"}`;
+    }
     document.querySelectorAll(".phase3g-collection-tabs [data-library-view]").forEach(button => {
       const active = button.dataset.libraryView === libraryView;
       button.classList.toggle("is-active", active);

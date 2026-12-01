@@ -1,16 +1,28 @@
-/* Approved Discovery Room appearance. The shared My Library masthead,
-   Collection view, Living Nook, and universal navigation remain untouched. */
+/* Approved Discovery Room appearance. My Collection, the Living Nook, and
+   universal navigation remain unchanged outside this in-page room. */
 
 #collectionScreen.discovery-room-active {
   min-height: 100%;
-  padding-bottom: 0 !important;
   color: #f0ddc2;
-  background-color: #35171d !important;
-  background-image: url("assets/discovery-room/discovery-room-antiquarian-wallpaper-only.jpg") !important;
-  background-position: center top;
-  background-size: 100% calc(122dvh * 930 / 1254);
-  background-repeat: repeat-y;
-  background-attachment: fixed;
+  background: transparent !important;
+}
+
+/* My Collection paints an outer room on #mainApp. Replace that surface only
+   while Dog-Eared Pages is active, matching the approved Canvas wallpaper. */
+#mainApp:has(#bookmarksScreen.active).phase4d-discovery-only {
+  background: #35171d
+    url("assets/discovery-room/discovery-room-antiquarian-wallpaper-only.jpg")
+    center top / 100% calc(122dvh * 930 / 1254) repeat-y fixed !important;
+}
+
+#mainApp:has(#bookmarksScreen.active) > #libraryV4Masthead {
+  background: linear-gradient(90deg, rgba(22, 14, 9, .98), rgba(30, 19, 12, .96)) !important;
+}
+
+/* The shared V4 screen adds 108px of Collection scroll padding. Remove it
+   only for Dog-Eared so the wainscoting ends at the bottom of the room. */
+#mainApp[style*="block"].phase4d-discovery-only > #collectionScreen.gcv4-collection.discovery-room-active.active {
+  padding-bottom: 0 !important;
 }
 
 #mainApp.phase4d-discovery-only > .screen:not(#collectionScreen) {
@@ -25,7 +37,8 @@
   right: 0;
   bottom: 0;
   left: 0;
-  height: calc(100px + env(safe-area-inset-bottom, 0px));
+  display: block;
+  height: calc(78px + max(8px, env(safe-area-inset-bottom, 0px)));
   content: "";
   background: #30170f
     url("assets/discovery-room/discovery-room-antiquarian-continuous-wainscoting.jpg")
@@ -92,32 +105,67 @@
   display: none !important;
 }
 
-.phase4d-discovery-intro {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 12px;
-  margin: 12px 0 10px;
+#collectionScreen.discovery-room-active .phase4d-library-page-title:not([hidden]) {
+  display: block;
+  margin: -1px 0 0;
+  color: #ecd39f;
+  font: 500 clamp(22px, 6vw, 28px) / 1 "Cormorant Garamond", Georgia, serif;
 }
 
-.phase4d-discovery-intro h2 {
+#phase4d-library-page-title[hidden] {
+  display: none !important;
+}
+
+.phase4d-discovery-card {
+  display: grid;
+  grid-template-columns: 39px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 11px;
+  margin: 3px 0 14px;
+  padding: 11px 12px;
+  border: 1px solid rgba(220, 181, 137, .38);
+  background: linear-gradient(105deg, rgba(73, 31, 36, .72), rgba(42, 19, 24, .76));
+  box-shadow: inset 0 1px rgba(255, 233, 193, .06);
+}
+
+.phase4d-discovery-card-mark {
+  display: grid;
+  width: 37px;
+  height: 42px;
+  place-items: center;
+  border: 1px solid rgba(218, 185, 124, .51);
+  color: #e4c58c;
+  background: linear-gradient(145deg, #68412f, #291914);
+}
+
+.phase4d-discovery-card-mark svg {
+  width: 19px;
+  height: 19px;
+}
+
+.phase4d-discovery-card p {
   margin: 0;
-  color: #f1e3c8;
-  font: 600 clamp(25px, 7vw, 32px) / 1 Georgia, "Times New Roman", serif;
-  letter-spacing: -.035em;
+  color: #cdbb99;
+  font: 9px / 1.55 "DM Sans", sans-serif;
 }
 
-.phase4d-eyebrow {
-  margin: 0 0 5px;
-  color: #d0ac71;
-  font: 700 8px / 1.2 Arial, sans-serif;
-  letter-spacing: .17em;
+.phase4d-discovery-card strong {
+  color: #eddec1;
+  font: 600 16px / 1.15 "Cormorant Garamond", Georgia, serif;
 }
 
-.phase4d-discovery-intro .phase3g-count-pill {
-  flex: 0 0 auto;
-  border-color: rgba(220, 181, 137, .45);
+.phase4d-kept-count {
   color: #edd09a;
+  font: 500 27px / .8 "Cormorant Garamond", Georgia, serif;
+  text-align: center;
+}
+
+.phase4d-kept-count small {
+  display: block;
+  margin-top: 6px;
+  color: #b99b68;
+  font: 700 7px / 1 "DM Sans", sans-serif;
+  letter-spacing: .16em;
 }
 
 .phase4d-discovery-tools {
@@ -251,6 +299,7 @@
   position: relative;
   isolation: isolate;
   display: block;
+  margin: 0 !important;
   width: var(--spine-width, 33px);
   height: var(--book-height, 142px);
   max-width: none;
