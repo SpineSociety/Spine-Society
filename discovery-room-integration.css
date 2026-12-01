@@ -29,27 +29,14 @@
   display: none !important;
 }
 
-/* Continue the approved mahogany room behind the transparent upper curves
-   of the fixed dock after the Discovery Room scroller reaches its end. */
-.phone-frame:has(#bookmarksScreen.active)::before {
-  position: fixed;
-  z-index: 49;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  display: block;
-  height: calc(78px + max(8px, env(safe-area-inset-bottom, 0px)));
-  content: "";
-  background: #30170f
-    url("assets/discovery-room/discovery-room-antiquarian-continuous-wainscoting.jpg")
-    center bottom / 100% 308px no-repeat;
-  pointer-events: none;
-}
-
 #collectionScreen.discovery-room-active .phase3g-library-heading,
 #collectionScreen.discovery-room-active .phase3g-collection-tabs,
 #collectionScreen.discovery-room-active .phase4d-discovery {
   text-shadow: 0 1px 12px rgba(25, 7, 10, .18);
+}
+
+#collectionScreen.discovery-room-active .phase3g-library-heading {
+  margin-bottom: 14px;
 }
 
 #collectionScreen.discovery-room-active .phase3g-library-heading p {
@@ -121,7 +108,7 @@
   grid-template-columns: 39px minmax(0, 1fr) auto;
   align-items: center;
   gap: 11px;
-  margin: 3px 0 14px;
+  margin: 0 0 14px;
   padding: 11px 12px;
   border: 1px solid rgba(220, 181, 137, .38);
   background: linear-gradient(105deg, rgba(73, 31, 36, .72), rgba(42, 19, 24, .76));
@@ -171,15 +158,17 @@
 .phase4d-discovery-tools {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(112px, 38%);
-  align-items: center;
+  align-items: stretch;
   gap: 8px;
-  margin: 12px 0 0;
+  margin: 0;
 }
 
 .phase4d-search,
 .phase4d-filter {
+  box-sizing: border-box;
   display: flex;
   min-width: 0;
+  height: 44px;
   min-height: 44px;
   align-items: center;
   gap: 7px;
@@ -198,8 +187,11 @@
 
 .phase4d-search input,
 .phase4d-filter select {
+  box-sizing: border-box;
   width: 100%;
+  height: 100%;
   min-width: 0;
+  min-height: 0;
   padding: 0;
   border: 0;
   outline: 0;
@@ -215,7 +207,7 @@
   display: flex;
   justify-content: space-between;
   gap: 8px;
-  margin: 7px 2px 4px;
+  margin: 8px 2px 4px;
   color: #e2c996;
   font: 10px / 1.35 Georgia, "Times New Roman", serif;
 }
@@ -531,6 +523,24 @@
   .antiquarian-lamp { height: 82px; margin-bottom: -2px; }
   .antiquarian-lamp img { width: 142px; height: 82px; }
   .antiquarian-wainscoting { margin-right: -18px; margin-left: -18px; }
+}
+
+/* Keep the dock fixed to the browser's current visible viewport while the
+   room itself remains the only scroll surface. The real wainscoting stays as
+   the last in-flow room section, so the transparent dock curves reveal the
+   room at its actual scroll position rather than a second fixed wood image. */
+@media (max-width: 760px) {
+  .phone-frame:has(#mainApp[style*="block"] #bookmarksScreen.active) #mainNav {
+    position: fixed !important;
+    inset: auto auto 0 50% !important;
+    transform: translateX(-50%) !important;
+    margin: 0 !important;
+  }
+
+  #mainApp[style*="block"]:has(#bookmarksScreen.active) > #collectionScreen.active {
+    padding-bottom: 0 !important;
+    scroll-padding-bottom: 0;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

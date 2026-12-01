@@ -36,6 +36,20 @@ for (const width of [375, 390]) {
           return Boolean(image?.complete && image.naturalWidth > 0);
         })(),
         navCount: document.querySelectorAll('#mainNav > .nav-btn').length,
+        upperControls: (() => {
+          const search = document.querySelector('.phase4d-search').getBoundingClientRect();
+          const filter = document.querySelector('.phase4d-filter').getBoundingClientRect();
+          const searchInput = document.querySelector('#phase4d-bookmark-search').getBoundingClientRect();
+          const statusSelect = document.querySelector('#phase4d-bookmark-filter').getBoundingClientRect();
+          return {
+            searchHeight: search.height,
+            filterHeight: filter.height,
+            inputHeight: searchInput.height,
+            selectHeight: statusSelect.height,
+            topDifference: Math.abs(search.top - filter.top),
+          };
+        })(),
+        mastheadTop: document.querySelector('#libraryV4Masthead').getBoundingClientRect().top,
         roomBackground: (() => {
           const app = getComputedStyle(document.querySelector('#mainApp'));
           const collection = getComputedStyle(document.querySelector('#collectionScreen'));
@@ -94,12 +108,12 @@ for (const width of [375, 390]) {
           return {
             display: style.display,
             content: style.content,
-            position: style.position,
-            zIndex: style.zIndex,
-            height: style.height,
             backgroundImage: style.backgroundImage,
+            position: navStyle.position,
             navBottom: navStyle.bottom,
             navZIndex: navStyle.zIndex,
+            rectBottom: nav.getBoundingClientRect().bottom,
+            viewportBottom: window.visualViewport?.height || innerHeight,
           };
         })(),
         overflow: document.documentElement.scrollWidth > innerWidth
@@ -122,20 +136,24 @@ for (const width of [375, 390]) {
       assert.equal(initial.heading.pageTitleHidden, false);
       assert.equal(initial.heading.subtitle, "Stories discovered in the libraries of others.");
       assert.equal(initial.heading.topCount, "2 SAVED");
+      assert.equal(initial.upperControls.searchHeight, 44);
+      assert.equal(initial.upperControls.filterHeight, 44);
+      assert.equal(initial.upperControls.inputHeight, initial.upperControls.selectHeight);
+      assert.equal(initial.upperControls.topDifference, 0);
+      assert.equal(initial.mastheadTop, 0);
       assert.match(initial.infoPanel.text, /A shelf of borrowed discoveries/);
       assert.match(initial.infoPanel.text, /Keep a story close/);
       assert.equal(initial.infoPanel.count, "2");
       assert.equal(initial.shelfContact.bookMargin, "0px");
       assert.ok(Math.abs(initial.shelfContact.visibleGap) < 1.5,
         `books should rest on the shelf; measured gap ${initial.shelfContact.visibleGap}px`);
-      assert.equal(initial.dockBackdrop.display, "block");
-      assert.equal(initial.dockBackdrop.content, '""');
+      assert.equal(initial.dockBackdrop.display, "none");
+      assert.equal(initial.dockBackdrop.backgroundImage, "none");
       assert.equal(initial.dockBackdrop.position, "fixed");
-      assert.equal(initial.dockBackdrop.zIndex, "49");
-      assert.match(initial.dockBackdrop.height, /px$/);
-      assert.match(initial.dockBackdrop.backgroundImage, /discovery-room-antiquarian-continuous-wainscoting/);
       assert.equal(initial.dockBackdrop.navBottom, "0px");
       assert.equal(initial.dockBackdrop.navZIndex, "50");
+      assert.ok(Math.abs(initial.dockBackdrop.rectBottom - initial.dockBackdrop.viewportBottom) < 1,
+        `dock should touch the visible viewport bottom: ${JSON.stringify(initial.dockBackdrop)}`);
       assert.equal(initial.overflow, false);
 
       await browser.evaluate(`(() => {
@@ -236,15 +254,60 @@ for (const width of [375, 390]) {
       const roomBottom = await browser.evaluate(`(() => {
         const screen = document.querySelector('#collectionScreen');
         const wall = document.querySelector('#discoveryWainscoting');
+        const nav = document.querySelector('#mainNav');
+        const navRect = nav.getBoundingClientRect();
+        const wallRect = wall.getBoundingClientRect();
         return {
           gap: screen.getBoundingClientRect().bottom - wall.getBoundingClientRect().bottom,
           paddingBottom: getComputedStyle(screen).paddingBottom,
           dockDisplay: getComputedStyle(document.querySelector('.phone-frame'), '::before').display,
+          dockPosition: getComputedStyle(nav).position,
+          dockBottom: navRect.bottom,
+          viewportBottom: window.visualViewport?.height || innerHeight,
+          wallTop: wallRect.top,
+          wallBottom: wallRect.bottom,
+          dockTop: navRect.top,
+          mastheadTop: document.querySelector('#libraryV4Masthead').getBoundingClientRect().top,
         };
       })()`);
       assert.ok(Math.abs(roomBottom.gap) < 1.5, `wainscoting should reach the screen end; gap ${roomBottom.gap}px`);
       assert.equal(roomBottom.paddingBottom, "0px");
-      assert.equal(roomBottom.dockDisplay, "block");
+      assert.equal(roomBottom.dockDisplay, "none");
+      assert.equal(roomBottom.dockPosition, "fixed");
+      assert.ok(Math.abs(roomBottom.dockBottom - roomBottom.viewportBottom) < 1,
+        `dock should remain attached to the visible viewport: ${JSON.stringify(roomBottom)}`);
+      assert.ok(roomBottom.wallTop < roomBottom.dockTop && roomBottom.wallBottom >= roomBottom.dockBottom - 1,
+        `the real in-flow wainscoting should remain behind the dock curves: ${JSON.stringify(roomBottom)}`);
+      assert.equal(roomBottom.mastheadTop, initial.mastheadTop,
+        "the library masthead should stay stationary while the room scrolls");
+
+      await browser.send("Emulation.setDeviceMetricsOverride", {
+        width,
+        height: 700,
+        deviceScaleFactor: 1,
+        mobile: true,
+      });
+      await pause(80);
+      const resizedViewport = await browser.evaluate(`(() => {
+        const nav = document.querySelector('#mainNav');
+        return {
+          position: getComputedStyle(nav).position,
+          bottom: getComputedStyle(nav).bottom,
+          rectBottom: nav.getBoundingClientRect().bottom,
+          visualBottom: window.visualViewport?.height || innerHeight,
+        };
+      })()`);
+      assert.equal(resizedViewport.position, "fixed");
+      assert.equal(resizedViewport.bottom, "0px");
+      assert.ok(Math.abs(resizedViewport.rectBottom - resizedViewport.visualBottom) < 1,
+        `dock should follow a changing visible viewport: ${JSON.stringify(resizedViewport)}`);
+
+      await browser.send("Emulation.setDeviceMetricsOverride", {
+        width,
+        height: width === 390 ? 844 : 812,
+        deviceScaleFactor: 1,
+        mobile: true,
+      });
       await browser.evaluate(`document.querySelector('[data-library-view="collection"]').click()`);
       assert.equal(await browser.evaluate(`document.querySelector('#collectionScreen').classList.contains('active') &&
         !document.querySelector('#collectionPane').hidden &&
