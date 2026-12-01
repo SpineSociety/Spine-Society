@@ -247,6 +247,13 @@ for (const width of [375, 390]) {
       assert.equal(await browser.evaluate("document.querySelector('#discoveryRecord .dr-reader')"), null);
       assert.equal(await browser.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), true);
       await browser.evaluate(`(() => {
+        const search = document.getElementById('phase4d-bookmark-search');
+        search.value = 'no matching title';
+        search.dispatchEvent(new Event('input', { bubbles: true }));
+      })()`);
+      await pause(60);
+      assert.equal(await browser.evaluate("document.querySelectorAll('#bookmarksList .dr-book').length"), 0);
+      await browser.evaluate(`(() => {
         const screen = document.querySelector('#collectionScreen');
         screen.scrollTop = screen.scrollHeight;
       })()`);
@@ -266,6 +273,10 @@ for (const width of [375, 390]) {
           viewportBottom: window.visualViewport?.height || innerHeight,
           wallTop: wallRect.top,
           wallBottom: wallRect.bottom,
+          wallHeight: wallRect.height,
+          wallBackground: getComputedStyle(wall).backgroundImage,
+          wallBackgroundSize: getComputedStyle(wall).backgroundSize,
+          wallBackgroundPosition: getComputedStyle(wall).backgroundPosition,
           dockTop: navRect.top,
           mastheadTop: document.querySelector('#libraryV4Masthead').getBoundingClientRect().top,
         };
@@ -278,8 +289,39 @@ for (const width of [375, 390]) {
         `dock should remain attached to the visible viewport: ${JSON.stringify(roomBottom)}`);
       assert.ok(roomBottom.wallTop < roomBottom.dockTop && roomBottom.wallBottom >= roomBottom.dockBottom - 1,
         `the real in-flow wainscoting should remain behind the dock curves: ${JSON.stringify(roomBottom)}`);
+      assert.ok(roomBottom.wallHeight >= 308);
+      assert.match(roomBottom.wallBackground, /discovery-room-antiquarian-panel-extension/);
+      assert.match(roomBottom.wallBackground, /discovery-room-antiquarian-continuous-wainscoting/);
+      assert.match(roomBottom.wallBackgroundSize, /100% auto, 100% 308px/);
+      assert.match(roomBottom.wallBackgroundPosition, /308px/);
       assert.equal(roomBottom.mastheadTop, initial.mastheadTop,
         "the library masthead should stay stationary while the room scrolls");
+
+      await browser.send("Emulation.setDeviceMetricsOverride", {
+        width,
+        height: 1200,
+        deviceScaleFactor: 1,
+        mobile: true,
+      });
+      await pause(100);
+      const tallRoom = await browser.evaluate(`(() => {
+        const screen = document.querySelector('#collectionScreen');
+        const wall = document.querySelector('#discoveryWainscoting');
+        const rect = wall.getBoundingClientRect();
+        return {
+          height: rect.height,
+          minHeight: wall.style.getPropertyValue('--discovery-wainscoting-height'),
+          wallBottom: rect.bottom,
+          screenBottom: screen.getBoundingClientRect().bottom,
+          viewportBottom: window.visualViewport?.height || innerHeight,
+          background: getComputedStyle(wall).backgroundImage,
+        };
+      })()`);
+      assert.ok(tallRoom.height > 308,
+        `the lower wood section should extend into available tall-screen space: ${JSON.stringify(tallRoom)}`);
+      assert.match(tallRoom.background, /discovery-room-antiquarian-panel-extension/);
+      assert.ok(Math.abs(tallRoom.wallBottom - tallRoom.screenBottom) < 2,
+        `extended woodwork should fill the remaining viewport: ${JSON.stringify(tallRoom)}`);
 
       await browser.send("Emulation.setDeviceMetricsOverride", {
         width,

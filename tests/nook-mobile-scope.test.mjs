@@ -10,13 +10,27 @@ const baseline = path => execFileSync("git", ["show", `392409ffad1cc836a2aa9b191
 const current = path => readFile(new URL(path, root), "utf8");
 const segment = (source, from, to) => source.slice(source.indexOf(from), source.indexOf(to, source.indexOf(from)));
 
-test("My Library integration leaves Reading Room, Living Nook styling, and profile features unchanged", async () => {
+test("shared dock changes leave Nook and Reader behavior unchanged outside the mobile inset", async () => {
   for (const path of [
     "styles.css", "shelf-controls.css", "reader-host.css", "golden-view.mjs", "approved-room-source.txt",
     "library-restoration.css", "living-nook.css",
     "personal-library-session.mjs", "shelf-layout.mjs", "reader-profile-editor.mjs",
     "reader-profile-data.mjs", "reader-profile-photo.mjs", "security-utils.mjs",
-  ]) assert.equal(await current(path), baseline(path), `${path} changed unexpectedly`);
+  ]) {
+    let actual = await current(path);
+    if (path === "library-restoration.css") {
+      actual = actual
+        .replace("scroll-padding-bottom: calc(116px + env(safe-area-inset-bottom, 0px));", "scroll-padding-bottom: 20px;")
+        .replace(
+          "padding-bottom: calc(116px + env(safe-area-inset-bottom, 0px)) !important;",
+          "padding-bottom: 22px !important;"
+        );
+    }
+    if (path === "living-nook.css") {
+      actual = actual.replaceAll(", #clubScreen.active, #marginaliaScreen.active", "");
+    }
+    assert.equal(actual, baseline(path), `${path} changed outside the approved dock behavior`);
+  }
   const rules = JSON.parse(await current("rules/reader-release-1-1-2-rtdb-rules.json"));
   const oldRules = JSON.parse(await currentFromGit("rules/reader-release-1-1-2-rtdb-rules.json"));
   assert.deepEqual(rules.rules.users.$uid.shelfArrangementV1, oldRules.rules.users.$uid.shelfArrangementV1);

@@ -485,7 +485,13 @@
   justify-content: center;
   margin: 33px -17px 0;
   padding: 45px 17px 128px;
-  background: #30170f url("assets/discovery-room/discovery-room-antiquarian-continuous-wainscoting.jpg") center top / 100% 308px no-repeat;
+  background-color: #30170f;
+  background-image:
+    url("assets/discovery-room/discovery-room-antiquarian-panel-extension.jpg"),
+    url("assets/discovery-room/discovery-room-antiquarian-continuous-wainscoting.jpg");
+  background-position: center 308px, center top;
+  background-size: 100% auto, 100% 308px;
+  background-repeat: repeat-y, no-repeat;
 }
 
 .antiquarian-wainscoting::before {
@@ -525,21 +531,26 @@
   .antiquarian-wainscoting { margin-right: -18px; margin-left: -18px; }
 }
 
-/* Keep the dock fixed to the browser's current visible viewport while the
-   room itself remains the only scroll surface. The real wainscoting stays as
-   the last in-flow room section, so the transparent dock curves reveal the
-   room at its actual scroll position rather than a second fixed wood image. */
+/* Keep the existing dock fixed to the browser's visible viewport across the
+   main tabs and their nested screens. Its artwork and dimensions stay intact. */
 @media (max-width: 760px) {
-  .phone-frame:has(#mainApp[style*="block"] #bookmarksScreen.active) #mainNav {
+  .phone-frame:has(#mainApp[style*="block"] .screen.active) #mainNav {
     position: fixed !important;
     inset: auto auto 0 50% !important;
     transform: translateX(-50%) !important;
     margin: 0 !important;
   }
 
-  #mainApp[style*="block"]:has(#bookmarksScreen.active) > #collectionScreen.active {
+  #mainApp[style*="block"]:has(#bookmarksScreen.active) > #collectionScreen.discovery-room-active {
     padding-bottom: 0 !important;
     scroll-padding-bottom: 0;
+  }
+
+  /* Resize only the lower in-flow wood section when the room has spare
+     viewport height. The original architectural artwork keeps its size. */
+  #bookmarksScreen.active:not([hidden]) .antiquarian-wainscoting {
+    height: var(--discovery-wainscoting-height, 308px);
+    min-height: 308px;
   }
 }
 
