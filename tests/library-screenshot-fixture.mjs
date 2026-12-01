@@ -94,6 +94,73 @@ function renderSpine(book) {
   return spine;
 }
 
+function renderDiscoverySpine(book, index) {
+  const colors = ["#596746", "#824b43", "#42606a", "#866744", "#765263", "#465c67"];
+  const ornaments = ["❧", "✦", "✥", "◇"];
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = `dr-book dr-book--${index % 8}`;
+  button.style.setProperty("--cover", colors[index % colors.length]);
+  button.style.setProperty("--spine-width", `${30 + (index % 3) * 3}px`);
+  button.style.setProperty("--book-height", `${126 + ((index * 17) % 34)}px`);
+  button.setAttribute("aria-label", `Open ${book.title} discovery record`);
+  for (const [className, text] of [
+    ["dr-spine-grain", ""],
+    ["dr-spine-band dr-spine-band--top", ""],
+    [`dr-spine-ornament dr-spine-ornament--${index % ornaments.length}`, ornaments[index % ornaments.length]],
+    ["dr-spine-band dr-spine-band--bottom", ""],
+  ]) {
+    const span = document.createElement("span");
+    span.className = className;
+    span.textContent = text;
+    button.append(span);
+  }
+  const copy = document.createElement("span");
+  copy.className = "dr-spine-copy";
+  for (const [className, text] of [
+    ["dr-spine-title", book.title],
+    ["dr-spine-author", book.author],
+  ]) {
+    const span = document.createElement("span");
+    span.className = className;
+    span.textContent = text;
+    copy.append(span);
+  }
+  button.append(copy);
+  return button;
+}
+
+function renderDiscoveryBooks() {
+  const container = document.getElementById("bookmarksList");
+  if (!container) return;
+  const ledges = Array.from(
+    { length: Math.ceil(bookmarks.length / 8) },
+    (_, index) => bookmarks.slice(index * 8, (index + 1) * 8),
+  );
+  container.replaceChildren(...ledges.map((ledgeBooks, ledgeIndex) => {
+    const row = document.createElement("section");
+    row.className = "antiquarian-book-row";
+    row.setAttribute("aria-label", `Display ledge ${ledgeIndex + 1}`);
+    const shelf = document.createElement("div");
+    shelf.className = "antiquarian-shelf-unit";
+    const rowBooks = document.createElement("div");
+    rowBooks.className = "antiquarian-row-books";
+    rowBooks.append(...ledgeBooks.map(renderDiscoverySpine));
+    const art = document.createElement("img");
+    art.className = "antiquarian-shelf-art";
+    art.src = "assets/discovery-room/discovery-room-antiquarian-carved-shelf.png";
+    art.alt = "";
+    art.setAttribute("aria-hidden", "true");
+    shelf.append(rowBooks, art);
+    row.append(shelf);
+    return row;
+  }));
+  document.getElementById("phase3g-bookmark-count").textContent = `${bookmarks.length} SAVED`;
+  document.getElementById("libraryBookmarksTabCount").textContent = bookmarks.length;
+  document.getElementById("phase4d-discovery-results").innerHTML =
+    `<span>${bookmarks.length} pages on display</span><span>Tap a spine to open its Discovery Record.</span>`;
+}
+
 const fakeSession = Object.freeze({ uid: "fictional-screenshot-reader" });
 const shelves = createPersonalShelves({
   getBooks: () => books,
@@ -125,26 +192,38 @@ function setScreen(screenName) {
     ? "bookmarks"
     : screenName.startsWith("collection") ? "collection" : null;
   const nookView = screenName.startsWith("nook");
-const screenIds = {
+  const activeScreenName = libraryView ? "collection" : screenName;
+  const screenIds = {
     nook: "nookScreen",
     "nook-lower": "nookScreen",
-  collection: "collectionScreen",
-  "collection-shelf": "collectionScreen",
-  "collection-shelf-next": "collectionScreen",
-  "collection-arrange": "collectionScreen",
-  "collection-arrange-stack": "collectionScreen",
-    bookmarks: "bookmarksScreen",
+    collection: "collectionScreen",
     randomizer: "randomizerScreen",
     stacks: "stacksScreen",
     reflection: "reflectionScreen",
     profile: "profileScreen",
   };
   document.querySelectorAll(".screen").forEach(screen => screen.classList.remove("active"));
-  document.getElementById(screenIds[screenName] || "nookScreen")?.classList.add("active");
+  document.querySelectorAll("#mainNav .nav-btn").forEach(button => {
+    button.classList.remove("active");
+    button.removeAttribute("aria-current");
+  });
+  const discoveryActive = libraryView === "bookmarks";
+  document.getElementById("collectionPane")?.toggleAttribute("hidden", discoveryActive);
+  const discoveryRoom = document.getElementById("bookmarksScreen");
+  discoveryRoom?.toggleAttribute("hidden", !discoveryActive);
+  discoveryRoom?.classList.toggle("active", discoveryActive);
+  document.getElementById("collectionScreen")?.classList.toggle("discovery-room-active", discoveryActive);
+  document.getElementById("mainApp")?.classList.toggle("phase4d-discovery-only", discoveryActive);
+  document.getElementById(screenIds[activeScreenName] || "nookScreen")?.classList.add("active");
   const navName = libraryView ? "nook" : nookView ? "nook" : screenName;
-  document.querySelectorAll("#mainNav .nav-btn").forEach(button => button.classList.remove("active"));
-  document.getElementById(`${navName}Tab`)?.classList.add("active");
+  const navButton = document.getElementById(`${navName}Tab`);
+  navButton?.classList.add("active");
+  navButton?.setAttribute("aria-current", "page");
   if (libraryView) {
+    const subtitle = document.getElementById("phase4d-library-subtitle");
+    if (subtitle) subtitle.textContent = libraryView === "bookmarks"
+      ? "Stories discovered in the libraries of others."
+      : "A personal catalogue, in its own quiet corner.";
     document.querySelectorAll(".phase3g-collection-tabs [data-library-view]").forEach(button => {
       const active = button.dataset.libraryView === libraryView;
       button.classList.toggle("is-active", active);
@@ -194,12 +273,7 @@ if (clubList) {
 
 shelves.render(document.getElementById("nookCollectionShelf"), "nook", books.slice(0, 6));
 renderCollection();
-const bookmarkRow = document.createElement("div");
-bookmarkRow.className = "bookshelf-row";
-for (const book of bookmarks) bookmarkRow.append(renderSpine(book));
-document.getElementById("bookmarksList")?.replaceChildren(bookmarkRow);
-const bookmarkCount = document.getElementById("phase3g-bookmark-count");
-if (bookmarkCount) bookmarkCount.textContent = `${bookmarks.length} SAVED`;
+renderDiscoveryBooks();
 
 document.getElementById("nookTab")?.addEventListener("click", () => setScreen("nook"));
 document.getElementById("randomizerTab")?.addEventListener("click", () => setScreen("randomizer"));

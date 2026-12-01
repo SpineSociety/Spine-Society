@@ -19,7 +19,29 @@ const records = {
       username: "FictionalReader", displayName: "Reader", avatar: "📚",
       readerProfile: { biography: "", currentlyReadingBookId: count ? "fictional-book-0" : "" },
       library,
-      bookmarks: Object.fromEntries(Object.entries(library).slice(0, 2)),
+      bookmarks: {
+        "fictional-bookmark-0": {
+          sourceBookId: "fictional-source-book-0",
+          title: "The Lantern at Fenwick",
+          author: "Mara Vale",
+          category: "Literary Fiction",
+          status: "Want to Read",
+          lengthType: "pages",
+          lengthCount: 286,
+          savedAt: 10,
+          sourceReaderName: "Fictional Source Reader",
+        },
+        "fictional-bookmark-1": {
+          sourceBookId: "fictional-source-book-1",
+          title: "A Map of Quiet Rooms",
+          author: "Nell Arbour",
+          category: "Historical Fiction",
+          status: "Completed",
+          lengthType: "pages",
+          lengthCount: 312,
+          savedAt: 11,
+        },
+      },
       clubs: {},
     },
   },
@@ -39,6 +61,15 @@ try {
 function valueAt(path) {
   return path.split("/").filter(Boolean).reduce((value, key) => value?.[key], records) ?? null;
 }
+window.__mobileLayoutTest.read = path => structuredClone(valueAt(path));
+function writeAt(path, value, deleting = false) {
+  const keys = path.split("/").filter(Boolean);
+  const leaf = keys.pop();
+  const parent = keys.reduce((node, key) => node?.[key], records);
+  if (!parent || !leaf) return;
+  if (deleting) delete parent[leaf];
+  else parent[leaf] = structuredClone(value);
+}
 function snapshot(value) {
   return {
     val: () => value, exists: () => value !== null,
@@ -53,6 +84,15 @@ export class GoogleAuthProvider {}
 export const getDatabase = () => ({ localTestOnly: true });
 export const ref = (_database, path) => ({ path });
 export const get = async reference => snapshot(valueAt(reference.path));
+function notify(path) {
+  for (const subscription of subscriptions) {
+    if (subscription.path === path ||
+        path.startsWith(`${subscription.path}/`) ||
+        subscription.path.startsWith(`${path}/`)) {
+      subscription.callback(snapshot(valueAt(subscription.path)));
+    }
+  }
+}
 export function onValue(reference, callback) {
   let active = true;
   const subscription = { path: reference.path, callback };
@@ -85,20 +125,32 @@ export const setPersistence = async () => {};
 function forbidden() { throw new Error("Mutation/auth action is outside this local layout test"); }
 export const set = forbidden;
 export const push = forbidden;
-export const remove = forbidden;
+export async function remove(reference) {
+  if (!new RegExp(`^users/${uid}/bookmarks/[A-Za-z0-9_-]+$`).test(reference.path)) {
+    throw new Error("Unexpected write during local layout test");
+  }
+  writeAt(reference.path, null, true);
+  window.__mobileLayoutTest.writes.push({ path: reference.path, operation: "remove" });
+  notify(reference.path);
+}
 export async function runTransaction(reference, updater) {
-  if (reference.path !== `users/${uid}/shelfArrangementV2` || auth.currentUser?.uid !== uid) {
+  if (auth.currentUser?.uid !== uid) {
+    return forbidden();
+  }
+  const arrangementPath = `users/${uid}/shelfArrangementV2`;
+  const discoveryBookPath = new RegExp(`^users/${uid}/library/discovery_[A-Za-z0-9_-]+$`);
+  if (reference.path !== arrangementPath && !discoveryBookPath.test(reference.path)) {
     return forbidden();
   }
   const next = updater(valueAt(reference.path));
   if (next === undefined) return { committed: false, snapshot: snapshot(valueAt(reference.path)) };
-  records.users[uid].shelfArrangementV2 = structuredClone(next);
-  sessionStorage.setItem(storageKey, JSON.stringify(next));
-  window.__mobileLayoutTest.writes.push({ path: reference.path, value: structuredClone(next) });
-  for (const subscription of subscriptions) {
-    if (subscription.path === reference.path) subscription.callback(snapshot(next));
+  writeAt(reference.path, next);
+  if (reference.path === arrangementPath) {
+    sessionStorage.setItem(storageKey, JSON.stringify(next));
   }
-  return { committed: true, snapshot: snapshot(next) };
+  window.__mobileLayoutTest.writes.push({ path: reference.path, value: structuredClone(next) });
+  notify(reference.path);
+  return { committed: true, snapshot: snapshot(valueAt(reference.path)) };
 }
 export const createUserWithEmailAndPassword = forbidden;
 export const signInWithEmailAndPassword = forbidden;

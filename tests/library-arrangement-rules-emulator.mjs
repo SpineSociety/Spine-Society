@@ -8,7 +8,7 @@ const require = createRequire(new URL(
 ));
 const { initializeTestEnvironment, assertFails, assertSucceeds } =
   require("@firebase/rules-unit-testing");
-const { ref, set, get, remove } = require("firebase/database");
+const { ref, set, get, remove, runTransaction } = require("firebase/database");
 const rules = await readFile(new URL("../rules/reader-release-1-1-2-rtdb-rules.json", import.meta.url), "utf8");
 const environment = await initializeTestEnvironment({
   projectId: "demo-spine-society-library-arrangement",
@@ -62,7 +62,60 @@ try {
     library["x".repeat(129)] = { title: "Long Fictional ID", author: "Fictional Reader" };
     await set(ref(context.database(), `users/${ownerUid}/library`), library);
     await set(ref(context.database(), `users/${freshUid}/library`), { "book-0": library["book-0"] });
+    await set(ref(context.database(), `users/${ownerUid}/bookmarks/saved-fictional`), {
+      sourceBookId: "book-1",
+      title: "Fictional Saved Book",
+      author: "Fictional Author",
+      image: "",
+      category: "Fiction",
+      lengthType: "pages",
+      lengthCount: 240,
+      savedAt: 1,
+    });
   });
+
+  const ownerBookmarks = ref(databaseFor(ownerUid), `users/${ownerUid}/bookmarks`);
+  await assertSucceeds(get(ownerBookmarks));
+  await assertFails(get(ref(databaseFor(otherUid), `users/${ownerUid}/bookmarks`)));
+  await assertFails(get(ref(databaseFor(ownerUid, false), `users/${ownerUid}/bookmarks`)));
+  await assertFails(get(ref(environment.unauthenticatedContext().database(), `users/${ownerUid}/bookmarks`)));
+  await assertSucceeds(set(ref(databaseFor(ownerUid), `users/${ownerUid}/bookmarks/new-fictional`), {
+    title: "Another Fictional Book",
+    author: "Fictional Author",
+    sourceBookId: "book-2",
+    image: "",
+    category: "Fiction",
+    lengthType: "pages",
+    lengthCount: 200,
+    savedAt: 2,
+  }));
+  await assertFails(set(ref(databaseFor(otherUid), `users/${ownerUid}/bookmarks/foreign-write`), {
+    title: "Foreign Write",
+    author: "Fictional Author",
+    savedAt: 3,
+  }));
+  await assertSucceeds(remove(ref(databaseFor(ownerUid), `users/${ownerUid}/bookmarks/new-fictional`)));
+  await assertFails(remove(ref(databaseFor(otherUid), `users/${ownerUid}/bookmarks/saved-fictional`)));
+
+  const ownerNewLibraryBook = ref(databaseFor(ownerUid),
+    `users/${ownerUid}/library/discovery_saved-fictional`);
+  await assertSucceeds(runTransaction(ownerNewLibraryBook, current =>
+    current === null ? {
+      title: "Fictional Saved Book",
+      author: "Fictional Author",
+      image: "",
+      category: "Fiction",
+      lengthType: "pages",
+      lengthCount: 240,
+      status: "Want to Read",
+      shelfOrder: 302,
+    } : undefined));
+  await assertFails(runTransaction(ref(databaseFor(otherUid),
+    `users/${ownerUid}/library/discovery_foreign`), current =>
+      current === null ? { title: "Foreign", author: "Fictional Author" } : undefined));
+  await assertFails(runTransaction(ref(databaseFor(ownerUid, false),
+    `users/${ownerUid}/library/discovery_unverified`), current =>
+      current === null ? { title: "Unverified", author: "Fictional Author" } : undefined));
 
   const ownerPath = ref(databaseFor(ownerUid), arrangementPath);
   await assertSucceeds(set(ownerPath, recordFor()));

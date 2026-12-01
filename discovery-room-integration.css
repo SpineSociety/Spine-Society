@@ -1,0 +1,473 @@
+/* Approved Discovery Room appearance. The shared My Library masthead,
+   Collection view, Living Nook, and universal navigation remain untouched. */
+
+#collectionScreen.discovery-room-active {
+  min-height: 100%;
+  padding-bottom: 0 !important;
+  color: #f0ddc2;
+  background-color: #35171d !important;
+  background-image: url("assets/discovery-room/discovery-room-antiquarian-wallpaper-only.jpg") !important;
+  background-position: center top;
+  background-size: 100% calc(122dvh * 930 / 1254);
+  background-repeat: repeat-y;
+  background-attachment: fixed;
+}
+
+#mainApp.phase4d-discovery-only > .screen:not(#collectionScreen) {
+  display: none !important;
+}
+
+#collectionScreen.discovery-room-active .phase3g-library-heading,
+#collectionScreen.discovery-room-active .phase3g-collection-tabs,
+#collectionScreen.discovery-room-active .phase4d-discovery {
+  text-shadow: 0 1px 12px rgba(25, 7, 10, .18);
+}
+
+#collectionScreen.discovery-room-active .phase3g-library-heading p {
+  color: #f0ddc2 !important;
+}
+
+#collectionScreen.discovery-room-active .phase3g-collection-tabs {
+  margin: 0 0 15px;
+  padding: 0;
+  border: 0;
+  border-bottom: 1px solid rgba(235, 205, 164, .37);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+#collectionScreen.discovery-room-active .phase3g-collection-tabs button {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  min-height: 48px;
+  align-items: center;
+  justify-content: center;
+  padding: 6px 3px 10px;
+  border: 0;
+  border-radius: 0;
+  color: #e2c9aa;
+  background: transparent;
+  font: 600 10px / 1.2 Georgia, "Times New Roman", serif;
+}
+
+#collectionScreen.discovery-room-active .phase3g-collection-tabs button.is-active {
+  color: #fff0d4;
+  box-shadow: none;
+}
+
+#collectionScreen.discovery-room-active .phase3g-collection-tabs button.is-active::after {
+  position: absolute;
+  right: 10%;
+  bottom: -1px;
+  left: 10%;
+  height: 2px;
+  content: "";
+  background: linear-gradient(90deg, transparent, #e4c48a, transparent);
+}
+
+#collectionScreen.discovery-room-active .phase3g-back-link {
+  color: #e5cf9e;
+}
+
+.phase4d-discovery[hidden],
+#collectionPane[hidden] {
+  display: none !important;
+}
+
+.phase4d-discovery-intro {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 12px 0 10px;
+}
+
+.phase4d-discovery-intro h2 {
+  margin: 0;
+  color: #f1e3c8;
+  font: 600 clamp(25px, 7vw, 32px) / 1 Georgia, "Times New Roman", serif;
+  letter-spacing: -.035em;
+}
+
+.phase4d-eyebrow {
+  margin: 0 0 5px;
+  color: #d0ac71;
+  font: 700 8px / 1.2 Arial, sans-serif;
+  letter-spacing: .17em;
+}
+
+.phase4d-discovery-intro .phase3g-count-pill {
+  flex: 0 0 auto;
+  border-color: rgba(220, 181, 137, .45);
+  color: #edd09a;
+}
+
+.phase4d-discovery-tools {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(112px, 38%);
+  align-items: center;
+  gap: 8px;
+  margin: 12px 0 0;
+}
+
+.phase4d-search,
+.phase4d-filter {
+  display: flex;
+  min-width: 0;
+  min-height: 44px;
+  align-items: center;
+  gap: 7px;
+  padding: 0 11px;
+  border: 1px solid rgba(225, 187, 147, .48);
+  border-radius: 4px;
+  background: rgba(49, 20, 24, .87);
+  box-shadow: inset 0 1px rgba(255, 226, 190, .07), 0 3px 9px rgba(30, 7, 10, .16);
+}
+
+.phase4d-search > span {
+  color: #d3b47d;
+  font-size: 20px;
+  line-height: 1;
+}
+
+.phase4d-search input,
+.phase4d-filter select {
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  color: #f0ddc2;
+  background: transparent;
+  font: 12px / 1.3 Georgia, "Times New Roman", serif;
+}
+
+.phase4d-search input::placeholder { color: #d5c0a2; opacity: .88; }
+.phase4d-filter select option { color: #f0ddc2; background: #301418; }
+
+.phase4d-results {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 7px 2px 4px;
+  color: #e2c996;
+  font: 10px / 1.35 Georgia, "Times New Roman", serif;
+}
+
+.phase4d-results span { color: #e9d8bc; text-align: right; }
+
+.phase4d-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+}
+
+.phase4d-room {
+  margin: 5px -17px 0;
+  overflow: visible;
+  background: transparent;
+}
+
+.antiquarian-lamp {
+  position: relative;
+  z-index: 2;
+  isolation: isolate;
+  display: flex;
+  width: 100%;
+  height: 100px;
+  align-items: flex-end;
+  justify-content: center;
+  margin: 0 auto 12px;
+  pointer-events: none;
+}
+
+.antiquarian-lamp::after {
+  position: absolute;
+  z-index: -1;
+  top: 55%;
+  left: 50%;
+  width: min(150px, 42vw);
+  height: 44px;
+  content: "";
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, rgba(238, 181, 93, .19), rgba(220, 156, 74, .09) 42%, transparent 74%);
+  filter: blur(5px);
+  transform: translateX(-53%);
+}
+
+.antiquarian-lamp img {
+  display: block;
+  width: 100px;
+  max-width: none;
+  height: 100px;
+  object-fit: contain;
+  filter: drop-shadow(0 4px 7px rgba(19, 7, 8, .4));
+}
+
+.antiquarian-ledges {
+  display: grid;
+  gap: 11px;
+}
+
+.antiquarian-book-row {
+  width: 80%;
+  margin: 0 auto;
+}
+
+.antiquarian-shelf-unit { position: relative; width: 100%; }
+
+.antiquarian-row-books {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  width: 100%;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 1px;
+}
+
+.dr-book {
+  position: relative;
+  isolation: isolate;
+  display: block;
+  width: var(--spine-width, 33px);
+  height: var(--book-height, 142px);
+  max-width: none;
+  flex: 0 0 var(--spine-width, 33px);
+  padding: 0;
+  overflow: visible;
+  border: 1px solid rgba(221, 190, 137, .52);
+  border-bottom: 0;
+  border-radius: 2px 3px 0 0;
+  color: #eed9a7;
+  background:
+    linear-gradient(90deg, rgba(255, 235, 189, .19), transparent 12%, rgba(0, 0, 0, .16) 34%, transparent 48%, rgba(0, 0, 0, .28) 100%),
+    linear-gradient(180deg, color-mix(in srgb, var(--cover), #d1b17d 10%), color-mix(in srgb, var(--cover), #100b09 34%));
+  box-shadow: inset 2px 0 rgba(255, 236, 198, .13), inset -3px 0 rgba(0, 0, 0, .31), 2px 3px 5px rgba(20, 8, 8, .35), 4px 7px 8px rgba(20, 8, 8, .2);
+  cursor: pointer;
+  text-align: center;
+  transition: transform .2s ease, box-shadow .2s ease;
+}
+
+.dr-book:hover,
+.dr-book.is-open {
+  z-index: 3;
+  transform: translateY(-4px);
+  box-shadow: inset 2px 0 rgba(255, 236, 198, .13), inset -3px 0 rgba(0, 0, 0, .31), 3px 7px 10px rgba(20, 8, 8, .4), 0 0 0 1px #e1c181;
+}
+
+.dr-spine-grain {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: url("assets/discovery-room/discovery-room-antiquarian-leather-grain.jpg") center / cover;
+  opacity: .25;
+  mix-blend-mode: soft-light;
+  pointer-events: none;
+}
+
+.dr-book--1 .dr-spine-grain,
+.dr-book--3 .dr-spine-grain,
+.dr-book--5 .dr-spine-grain,
+.dr-book--7 .dr-spine-grain {
+  background-image: url("assets/discovery-room/discovery-room-antiquarian-cloth-weave.jpg");
+  opacity: .32;
+}
+
+.dr-spine-band {
+  position: absolute;
+  z-index: 1;
+  right: 3px;
+  left: 3px;
+  height: 4px;
+  border-top: 1px solid rgba(239, 213, 161, .84);
+  border-bottom: 1px solid rgba(28, 15, 12, .72);
+  box-shadow: 0 1px 2px rgba(15, 8, 6, .55);
+}
+
+.dr-spine-band--top { top: 8px; }
+.dr-spine-band--bottom { bottom: 8px; }
+.dr-book--1 .dr-spine-band,
+.dr-book--5 .dr-spine-band { height: 7px; }
+.dr-book--2 .dr-spine-band,
+.dr-book--6 .dr-spine-band { height: 3px; }
+.dr-book--3 .dr-spine-band,
+.dr-book--7 .dr-spine-band {
+  height: 8px;
+  border-top-color: rgba(239, 213, 161, .82);
+  border-bottom-color: rgba(239, 213, 161, .82);
+  background: linear-gradient(180deg, transparent 35%, rgba(239, 213, 161, .3) 45% 55%, transparent 65%);
+}
+
+.dr-spine-ornament {
+  position: absolute;
+  z-index: 2;
+  top: 19px;
+  left: 50%;
+  color: #e5c886;
+  font: 12px / 1 Georgia, "Times New Roman", serif;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, .8);
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.dr-spine-ornament--1 { font-size: 10px; }
+.dr-spine-ornament--2 { font-size: 13px; }
+.dr-spine-ornament--3 { font-size: 11px; }
+
+.dr-spine-copy {
+  position: absolute;
+  top: 52%;
+  left: 50%;
+  display: flex;
+  width: calc(var(--book-height, 142px) - 30px);
+  height: calc(var(--spine-width, 33px) - 7px);
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  transform: translate(-50%, -50%) rotate(-90deg);
+  transform-origin: center;
+  pointer-events: none;
+}
+
+.dr-spine-title {
+  display: block;
+  width: 100%;
+  color: #f0d9a0;
+  font: 600 8px / 1 Georgia, "Times New Roman", serif;
+  letter-spacing: .025em;
+  text-align: center;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, .9);
+}
+
+.dr-spine-author {
+  display: block;
+  max-width: 100%;
+  color: #e0c58b;
+  font: 500 6px / 1 Arial, sans-serif;
+  letter-spacing: .06em;
+  text-align: center;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, .9);
+}
+
+.antiquarian-shelf-art {
+  position: relative;
+  z-index: 0;
+  display: block;
+  width: 100%;
+  height: auto;
+  margin-top: -10px;
+  pointer-events: none;
+  filter: drop-shadow(0 6px 7px rgba(21, 8, 8, .34));
+}
+
+.phase4d-empty {
+  margin: 12px auto 20px;
+  color: #ead7bb;
+  font: italic 15px / 1.4 Georgia, "Times New Roman", serif;
+  text-align: center;
+}
+
+.dr-record {
+  margin: 16px 20px 0;
+  padding: 15px;
+  border: 1px solid rgba(218, 184, 126, .55);
+  border-radius: 5px;
+  background: linear-gradient(125deg, rgba(68, 32, 30, .97), rgba(27, 14, 12, .98));
+  box-shadow: 0 12px 32px rgba(12, 4, 5, .28);
+  color: #f1e3c8;
+}
+
+.dr-record-head { display: flex; justify-content: space-between; gap: 10px; }
+.dr-record-head small { color: #d0ac71; font: 700 8px / 1 Arial, sans-serif; letter-spacing: .17em; }
+.dr-record h2 { margin: 4px 0 0; color: #f1e3c8; font: 600 23px / 1 Georgia, "Times New Roman", serif; }
+.dr-record-head p { margin: 4px 0 0; color: #d4c09d; font: 13px / 1.3 Georgia, "Times New Roman", serif; }
+
+.dr-close {
+  width: 40px;
+  height: 40px;
+  flex: 0 0 auto;
+  border: 1px solid rgba(214, 181, 125, .4);
+  border-radius: 50%;
+  color: #e9d3a6;
+  background: rgba(24, 12, 10, .58);
+  font-size: 20px;
+}
+
+.dr-reader { display: grid; gap: 4px; margin: 13px 0 0; color: #e5cf9e; font: 500 14px / 1.25 Georgia, "Times New Roman", serif; }
+.dr-reader span { color: #c5a36d; font: 700 8px / 1 Arial, sans-serif; letter-spacing: .16em; }
+.dr-record blockquote { margin: 12px 0; padding: 2px 0 2px 10px; border-left: 1px solid rgba(201, 168, 111, .65); color: #ddc9a8; font: italic 16px / 1.2 Georgia, "Times New Roman", serif; }
+.dr-record-meta { display: flex; justify-content: space-between; gap: 7px; color: #c7ae83; font: 11px / 1.3 Georgia, "Times New Roman", serif; }
+.dr-record-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-top: 12px; }
+.dr-record-actions button { min-height: 44px; }
+
+.dr-remove {
+  padding: 6px 7px;
+  border: 0;
+  color: #e1b9a5;
+  background: transparent;
+  font-size: 11px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.antiquarian-wainscoting {
+  position: relative;
+  display: flex;
+  height: 308px;
+  align-items: center;
+  justify-content: center;
+  margin: 33px -17px 0;
+  padding: 45px 17px 128px;
+  background: #30170f url("assets/discovery-room/discovery-room-antiquarian-continuous-wainscoting.jpg") center top / 100% 308px no-repeat;
+}
+
+.antiquarian-wainscoting::before {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 78px;
+  content: "";
+  background: linear-gradient(180deg, rgba(111, 57, 32, .23), rgba(105, 51, 29, .15) 54%, rgba(91, 43, 26, .06) 82%, transparent);
+  mix-blend-mode: screen;
+  pointer-events: none;
+}
+
+.phase4d-footnote {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin: 0;
+  color: #d4b580;
+  font: italic 12px / 1.35 Georgia, "Times New Roman", serif;
+  text-align: center;
+  text-shadow: 0 1px 4px #130804;
+}
+
+.phase4d-footnote span { width: 24px; height: 1px; background: rgba(212, 181, 128, .7); }
+
+@media (max-width: 390px) {
+  .phase4d-discovery-tools { grid-template-columns: minmax(0, 1fr) minmax(105px, 38%); gap: 6px; }
+  .phase4d-search,
+  .phase4d-filter { padding-inline: 8px; }
+  .phase4d-search input,
+  .phase4d-filter select { font-size: 11px; }
+  .antiquarian-lamp { height: 82px; margin-bottom: -2px; }
+  .antiquarian-lamp img { width: 142px; height: 82px; }
+  .antiquarian-wainscoting { margin-right: -18px; margin-left: -18px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dr-book { transition: none; }
+}

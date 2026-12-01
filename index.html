@@ -36,6 +36,7 @@
 <link rel="stylesheet" href="library-restoration.css">
 <link rel="stylesheet" href="living-nook.css">
 <link rel="stylesheet" href="my-library-integration.css">
+<link rel="stylesheet" href="discovery-room-integration.css">
 
 </head>
 
@@ -1197,12 +1198,13 @@
   <header class="phase3g-library-heading gcv4-heading">
     <p class="gcv4-eyebrow">A record of what stays</p>
     <h1 id="phase3g-collection-title">My Library</h1>
-    <p>A personal catalogue, in its own quiet corner.</p>
+    <p id="phase4d-library-subtitle">A personal catalogue, in its own quiet corner.</p>
   </header>
   <nav class="phase3g-collection-tabs gcv4-section-tabs" aria-label="Library pages">
     <button type="button" class="is-active" aria-current="page" data-library-view="collection" onclick="showLibraryView('collection')"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20h18M5 20V5h14v15M8 8h8M8 12h8M8 16h8"/></svg> My Collection <span id="libraryCollectionTabCount"></span></button>
     <button type="button" data-library-view="bookmarks" onclick="showLibraryView('bookmarks')"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5h12v17l-6-4-6 4z"/><path d="m13 3.5 5 5"/></svg> Dog-Eared Pages <span id="libraryBookmarksTabCount"></span></button>
   </nav>
+  <div id="collectionPane">
   <section class="phase3g-library-stage gcv4-stage" aria-label="Search, arrange, and browse your collection">
     <button type="button" class="icon-button secondary phase3g-add-book gcv4-button" onclick="openAddLibraryBookModal()" aria-label="Add Book"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg><span>Add Book</span></button>
     <label class="phase3g-search-wrap gcv4-search" for="librarySearchInput">
@@ -1230,27 +1232,45 @@
     </div>
   </section>
   <footer class="gcv4-footnote"><span class="gcv4-foot-rule"></span>A private catalogue, kept for the pleasure of it.<span class="gcv4-foot-rule"></span></footer>
-</section>
-
-<!-- DOG-EARED PAGES SCREEN -->
-<section id="bookmarksScreen" class="screen phase3g-bookmarks-screen" aria-labelledby="phase3g-bookmarks-title">
-  <div class="phase3g-view-back">
-    <button type="button" class="phase3g-back-link" onclick="showScreen('nook')">← Return to My Nook</button>
   </div>
-  <header class="phase3g-library-heading">
-    <div class="phase3g-library-title-row">
-      <h1 id="phase3g-bookmarks-title">Dog-Eared Pages</h1>
+
+  <section id="bookmarksScreen" class="phase4d-discovery antiquarian-room-mode" aria-labelledby="phase4d-discovery-title" hidden>
+    <header class="phase4d-discovery-intro">
+      <div>
+        <p class="phase4d-eyebrow">THE DISCOVERY ROOM</p>
+        <h2 id="phase4d-discovery-title">Dog-Eared Pages</h2>
+      </div>
       <span id="phase3g-bookmark-count" class="phase3g-count-pill">0 SAVED</span>
-    </div>
-    <p>Books you’ve saved from other readers’ profiles, kept apart from your own shelves.</p>
-  </header>
-  <nav class="phase3g-collection-tabs" aria-label="Library pages">
-    <button type="button" data-library-view="collection" onclick="showLibraryView('collection')">My Collection</button>
-    <button type="button" class="is-active" aria-current="page" data-library-view="bookmarks" onclick="showLibraryView('bookmarks')">Dog-Eared Pages</button>
-  </nav>
-  <section class="bookshelf-case phase3g-bookmarks-case" aria-label="Dog-Eared Pages bookshelf">
-    <div id="bookmarksList">
-      <p class="status">No dog-eared pages yet.</p>
+    </header>
+
+    <section class="phase4d-discovery-tools" aria-label="Search and filter saved books">
+      <label class="phase4d-search">
+        <span aria-hidden="true">⌕</span>
+        <input id="phase4d-bookmark-search" type="search" autocomplete="off" placeholder="Find a saved title or author" aria-label="Search saved titles and authors">
+      </label>
+      <label class="phase4d-filter">
+        <span class="phase4d-visually-hidden">Filter saved books</span>
+        <select id="phase4d-bookmark-filter" aria-label="Filter saved books by status">
+          <option value="all">All saved books</option>
+          <option value="Want to Read">Want to Read</option>
+          <option value="In Progress">In Progress</option>
+          <option value="Completed">Completed</option>
+        </select>
+      </label>
+    </section>
+    <p id="phase4d-discovery-results" class="phase4d-results" aria-live="polite"></p>
+
+    <div class="phase4d-room" aria-label="Antiquarian library display">
+      <div class="antiquarian-lamp" aria-hidden="true">
+        <img src="assets/discovery-room/discovery-room-antiquarian-victorian-dome-lamp.png" alt="">
+      </div>
+      <div id="bookmarksList" class="antiquarian-ledges" aria-live="polite">
+        <p class="phase4d-empty">No dog-eared pages yet.</p>
+      </div>
+      <div id="discoveryRecord"></div>
+      <div id="discoveryWainscoting" class="antiquarian-wainscoting">
+        <footer class="phase4d-footnote"><span aria-hidden="true"></span>A private catalogue, kept for the pleasure of it.<span aria-hidden="true"></span></footer>
+      </div>
     </div>
   </section>
 </section>
