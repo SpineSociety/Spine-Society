@@ -17,6 +17,22 @@
   display: none !important;
 }
 
+/* Continue the approved mahogany room behind the transparent upper curves
+   of the fixed dock after the Discovery Room scroller reaches its end. */
+.phone-frame:has(#bookmarksScreen.active)::before {
+  position: fixed;
+  z-index: 49;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: calc(100px + env(safe-area-inset-bottom, 0px));
+  content: "";
+  background: #30170f
+    url("assets/discovery-room/discovery-room-antiquarian-continuous-wainscoting.jpg")
+    center bottom / 100% 308px no-repeat;
+  pointer-events: none;
+}
+
 #collectionScreen.discovery-room-active .phase3g-library-heading,
 #collectionScreen.discovery-room-active .phase3g-collection-tabs,
 #collectionScreen.discovery-room-active .phase4d-discovery {
