@@ -36,13 +36,63 @@ for (const width of [375, 390]) {
           return Boolean(image?.complete && image.naturalWidth > 0);
         })(),
         navCount: document.querySelectorAll('#mainNav > .nav-btn').length,
-        wallpaper: getComputedStyle(document.querySelector('#collectionScreen')).backgroundImage,
+        roomBackground: (() => {
+          const app = getComputedStyle(document.querySelector('#mainApp'));
+          const collection = getComputedStyle(document.querySelector('#collectionScreen'));
+          const masthead = getComputedStyle(document.querySelector('#libraryV4Masthead'));
+          return {
+            image: app.backgroundImage,
+            size: app.backgroundSize,
+            attachment: app.backgroundAttachment,
+            collectionImage: collection.backgroundImage,
+            masthead: masthead.backgroundImage,
+          };
+        })(),
+        heading: {
+          eyebrow: document.querySelector('#phase4d-library-eyebrow')?.textContent.trim(),
+          pageTitle: document.querySelector('#phase4d-library-page-title')?.textContent.trim(),
+          pageTitleHidden: document.querySelector('#phase4d-library-page-title')?.hidden,
+          subtitle: document.querySelector('#phase4d-library-subtitle')?.textContent.trim(),
+          topCount: document.querySelector('#phase3g-book-count')?.textContent.trim(),
+        },
+        infoPanel: {
+          text: document.querySelector('#bookmarksScreen .phase4d-discovery-card')?.textContent.trim(),
+          count: document.querySelector('#phase3g-bookmark-count')?.textContent.trim(),
+        },
+        shelfContact: (() => {
+          const books = [...document.querySelectorAll('#bookmarksList .dr-book')];
+          const shelf = document.querySelector('#bookmarksList .antiquarian-shelf-art');
+          if (!books.length || !shelf?.complete || !shelf.naturalWidth) return null;
+          const canvas = document.createElement('canvas');
+          canvas.width = shelf.naturalWidth;
+          canvas.height = shelf.naturalHeight;
+          const context = canvas.getContext('2d');
+          context.drawImage(shelf, 0, 0);
+          const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data;
+          let firstVisibleRow = canvas.height;
+          for (let y = 0; y < canvas.height && firstVisibleRow === canvas.height; y++) {
+            for (let x = 0; x < canvas.width; x++) {
+              if (pixels[(y * canvas.width + x) * 4 + 3] > 12) {
+                firstVisibleRow = y;
+                break;
+              }
+            }
+          }
+          const shelfRect = shelf.getBoundingClientRect();
+          const visibleShelfTop = shelfRect.top + firstVisibleRow * shelfRect.height / canvas.height;
+          const bookBottom = Math.max(...books.map(book => book.getBoundingClientRect().bottom));
+          return {
+            bookMargin: getComputedStyle(books[0]).margin,
+            visibleGap: visibleShelfTop - bookBottom,
+          };
+        })(),
         dockBackdrop: (() => {
           const frame = document.querySelector('.phone-frame');
           const style = getComputedStyle(frame, '::before');
           const nav = document.querySelector('#mainNav');
           const navStyle = getComputedStyle(nav);
           return {
+            display: style.display,
             content: style.content,
             position: style.position,
             zIndex: style.zIndex,
@@ -62,7 +112,23 @@ for (const width of [375, 390]) {
       assert.equal(initial.shelfAssetLoaded, true);
       assert.equal(initial.lampAssetLoaded, true);
       assert.equal(initial.navCount, 5);
-      assert.match(initial.wallpaper, /discovery-room-antiquarian-wallpaper-only/);
+      assert.match(initial.roomBackground.image, /discovery-room-antiquarian-wallpaper-only/);
+      assert.match(initial.roomBackground.size, /100%/);
+      assert.equal(initial.roomBackground.attachment, "fixed");
+      assert.equal(initial.roomBackground.collectionImage, "none");
+      assert.match(initial.roomBackground.masthead, /rgba\(22, 14, 9, 0\.98\)/);
+      assert.equal(initial.heading.eyebrow, "THE PAGES WORTH RETURNING TO");
+      assert.equal(initial.heading.pageTitle, "Dog-Eared Pages");
+      assert.equal(initial.heading.pageTitleHidden, false);
+      assert.equal(initial.heading.subtitle, "Stories discovered in the libraries of others.");
+      assert.equal(initial.heading.topCount, "2 SAVED");
+      assert.match(initial.infoPanel.text, /A shelf of borrowed discoveries/);
+      assert.match(initial.infoPanel.text, /Keep a story close/);
+      assert.equal(initial.infoPanel.count, "2");
+      assert.equal(initial.shelfContact.bookMargin, "0px");
+      assert.ok(Math.abs(initial.shelfContact.visibleGap) < 1.5,
+        `books should rest on the shelf; measured gap ${initial.shelfContact.visibleGap}px`);
+      assert.equal(initial.dockBackdrop.display, "block");
       assert.equal(initial.dockBackdrop.content, '""');
       assert.equal(initial.dockBackdrop.position, "fixed");
       assert.equal(initial.dockBackdrop.zIndex, "49");
@@ -162,12 +228,32 @@ for (const width of [375, 390]) {
       await browser.evaluate("document.querySelector('#bookmarksList .dr-book').click()");
       assert.equal(await browser.evaluate("document.querySelector('#discoveryRecord .dr-reader')"), null);
       assert.equal(await browser.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), true);
+      await browser.evaluate(`(() => {
+        const screen = document.querySelector('#collectionScreen');
+        screen.scrollTop = screen.scrollHeight;
+      })()`);
+      await pause(50);
+      const roomBottom = await browser.evaluate(`(() => {
+        const screen = document.querySelector('#collectionScreen');
+        const wall = document.querySelector('#discoveryWainscoting');
+        return {
+          gap: screen.getBoundingClientRect().bottom - wall.getBoundingClientRect().bottom,
+          paddingBottom: getComputedStyle(screen).paddingBottom,
+          dockDisplay: getComputedStyle(document.querySelector('.phone-frame'), '::before').display,
+        };
+      })()`);
+      assert.ok(Math.abs(roomBottom.gap) < 1.5, `wainscoting should reach the screen end; gap ${roomBottom.gap}px`);
+      assert.equal(roomBottom.paddingBottom, "0px");
+      assert.equal(roomBottom.dockDisplay, "block");
       await browser.evaluate(`document.querySelector('[data-library-view="collection"]').click()`);
       assert.equal(await browser.evaluate(`document.querySelector('#collectionScreen').classList.contains('active') &&
         !document.querySelector('#collectionPane').hidden &&
         document.querySelector('#nookTab').classList.contains('active')`), true);
       assert.equal(await browser.evaluate(`getComputedStyle(
         document.querySelector('.phone-frame'), '::before').content`), "none");
+      assert.equal(await browser.evaluate(`document.querySelector('#phase4d-library-page-title').hidden`), true);
+      assert.match(await browser.evaluate(`getComputedStyle(document.querySelector('#mainApp')).backgroundImage`),
+        /grand-collectors-room-wall-v2/);
       assert.equal(browser.exceptions.length, 0, JSON.stringify(browser.exceptions));
     } finally {
       await browser.close();

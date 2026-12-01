@@ -533,11 +533,29 @@ function showScreen(screenName) {
   }
 
   if (libraryView) {
+    const eyebrow = document.getElementById("phase4d-library-eyebrow");
+    if (eyebrow) {
+      eyebrow.textContent = libraryView === "bookmarks"
+        ? "THE PAGES WORTH RETURNING TO"
+        : "A record of what stays";
+    }
+    const pageTitle = document.getElementById("phase4d-library-page-title");
+    pageTitle?.toggleAttribute("hidden", libraryView !== "bookmarks");
     const subtitle = document.getElementById("phase4d-library-subtitle");
     if (subtitle) {
       subtitle.textContent = libraryView === "bookmarks"
         ? "Stories discovered in the libraries of others."
         : "A personal catalogue, in its own quiet corner.";
+    }
+    const topCount = document.getElementById("phase3g-book-count");
+    if (topCount) {
+      const countElement = document.getElementById(
+        libraryView === "bookmarks" ? "libraryBookmarksTabCount" : "libraryCollectionTabCount"
+      );
+      const count = Number(countElement?.textContent || 0);
+      topCount.textContent = libraryView === "bookmarks"
+        ? `${count} SAVED`
+        : `${count} ${count === 1 ? "VOLUME" : "VOLUMES"}`;
     }
 
     document.querySelectorAll(".phase3g-collection-tabs [data-library-view]").forEach((button) => {
@@ -6283,7 +6301,11 @@ function clearBookmarkDisplays() {
   selectedDiscoveryBookId = null;
   document.getElementById("libraryBookmarksTabCount")?.replaceChildren();
   const savedCount = document.getElementById("phase3g-bookmark-count");
-  if (savedCount) savedCount.textContent = "0 SAVED";
+  if (savedCount) savedCount.textContent = "0";
+  if (document.getElementById("bookmarksScreen")?.classList.contains("active")) {
+    const topCount = document.getElementById("phase3g-book-count");
+    if (topCount) topCount.textContent = "0 SAVED";
+  }
   document.getElementById("phase4d-discovery-results")?.replaceChildren();
   const search = document.getElementById("phase4d-bookmark-search");
   if (search) search.value = "";
@@ -6391,8 +6413,12 @@ function renderDiscoveryRoom() {
   const results = document.getElementById("phase4d-discovery-results");
   if (!container) return;
 
-  if (count) count.textContent = `${currentBookmarkBooks.length} SAVED`;
+  if (count) count.textContent = String(currentBookmarkBooks.length);
   if (tabCount) tabCount.textContent = String(currentBookmarkBooks.length);
+  if (document.getElementById("bookmarksScreen")?.classList.contains("active")) {
+    const topCount = document.getElementById("phase3g-book-count");
+    if (topCount) topCount.textContent = `${currentBookmarkBooks.length} SAVED`;
+  }
   const books = filteredDiscoveryBooks();
   if (results) {
     const noun = books.length === 1 ? "page" : "pages";
