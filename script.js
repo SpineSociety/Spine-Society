@@ -487,6 +487,24 @@ const friendshipSession = createFriendshipSession({
   onUnexpected: operation => reportFriendshipFailure(operation, new Error("Internal friendship failure"))
 });
 
+let discoveryWainscotingFrame = 0;
+function scheduleDiscoveryWainscotingHeight() {
+  if (discoveryWainscotingFrame) cancelAnimationFrame(discoveryWainscotingFrame);
+  discoveryWainscotingFrame = requestAnimationFrame(() => {
+    discoveryWainscotingFrame = 0;
+    const screen = document.getElementById("collectionScreen");
+    const room = document.getElementById("bookmarksScreen");
+    const panel = document.getElementById("discoveryWainscoting");
+    if (!screen || !room?.classList.contains("active") || room.hidden || !panel) return;
+
+    const screenRect = screen.getBoundingClientRect();
+    const panelRect = panel.getBoundingClientRect();
+    const panelContentTop = panelRect.top - screenRect.top + screen.scrollTop;
+    const neededHeight = Math.max(308, Math.ceil(screen.clientHeight - panelContentTop));
+    panel.style.setProperty("--discovery-wainscoting-height", `${neededHeight}px`);
+  });
+}
+
 window.showScreen = showScreen;
 function showScreen(screenName) {
   if (screenName !== "nook") nookCircleDialogController?.close();
@@ -506,6 +524,7 @@ function showScreen(screenName) {
   discoveryRoom?.classList.toggle("active", isDiscoveryRoom);
   document.getElementById("collectionScreen")?.classList.toggle("discovery-room-active", isDiscoveryRoom);
   document.getElementById("mainApp")?.classList.toggle("phase4d-discovery-only", isDiscoveryRoom);
+  if (isDiscoveryRoom) scheduleDiscoveryWainscotingHeight();
 
   const screen = document.getElementById(activeScreenName + "Screen");
   if (screen) {
@@ -6428,6 +6447,7 @@ function renderDiscoveryRoom() {
   if (!books.length) {
     container.innerHTML = `<p class="phase4d-empty">${currentBookmarkBooks.length ? "No pages on this ledge. Try another search or filter." : "No dog-eared pages yet."}</p>`;
     renderDiscoveryRecord(null);
+    scheduleDiscoveryWainscotingHeight();
     return;
   }
 
@@ -6453,6 +6473,7 @@ function renderDiscoveryRoom() {
   } else {
     renderDiscoveryRecord(selectedBook);
   }
+  scheduleDiscoveryWainscotingHeight();
 }
 
 window.closeDiscoveryRecord = function () {
@@ -6634,6 +6655,8 @@ window.openBookmarksPage = function () {
 };
 document.getElementById("phase4d-bookmark-search")?.addEventListener("input", renderDiscoveryRoom);
 document.getElementById("phase4d-bookmark-filter")?.addEventListener("change", renderDiscoveryRoom);
+window.addEventListener("resize", scheduleDiscoveryWainscotingHeight, { passive: true });
+window.visualViewport?.addEventListener("resize", scheduleDiscoveryWainscotingHeight, { passive: true });
 window.loadReaderFriendStatus = function (uid, view = friendshipSession.view) {
   if (!FRIENDS_ACTIONS_ENABLED) {
     friendshipSession.stop("profile-status");

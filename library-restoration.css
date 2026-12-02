@@ -763,8 +763,8 @@
     overflow-x: hidden;
     overflow-y: auto;
     overscroll-behavior-y: contain;
-    scroll-padding-bottom: 20px;
-    padding-bottom: 22px !important;
+    scroll-padding-bottom: calc(116px + env(safe-area-inset-bottom, 0px));
+    padding-bottom: calc(116px + env(safe-area-inset-bottom, 0px)) !important;
   }
 
   .phone-frame:has(#nookScreen.active) #mainNav,
