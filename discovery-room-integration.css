@@ -485,13 +485,7 @@
   justify-content: center;
   margin: 33px -17px 0;
   padding: 45px 17px 128px;
-  background-color: #30170f;
-  background-image:
-    url("assets/discovery-room/discovery-room-antiquarian-panel-extension.jpg"),
-    url("assets/discovery-room/discovery-room-antiquarian-continuous-wainscoting.jpg");
-  background-position: center 308px, center top;
-  background-size: 100% auto, 100% 308px;
-  background-repeat: repeat-y, no-repeat;
+  background: #30170f url("assets/discovery-room/discovery-room-antiquarian-continuous-wainscoting.jpg") center top / 100% 308px no-repeat;
 }
 
 .antiquarian-wainscoting::before {
@@ -501,6 +495,21 @@
   content: "";
   background: linear-gradient(180deg, rgba(111, 57, 32, .23), rgba(105, 51, 29, .15) 54%, rgba(91, 43, 26, .06) 82%, transparent);
   mix-blend-mode: screen;
+  pointer-events: none;
+}
+
+/* Keep the PR #27 artwork intact above. Repeating a background layer from
+   y=308px also tiles it upward, which covered the original carved panels.
+   This in-flow extension begins strictly below the original asset instead. */
+.antiquarian-wainscoting::after {
+  position: absolute;
+  z-index: 0;
+  top: 308px;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  content: "";
+  background: #30170f url("assets/discovery-room/discovery-room-antiquarian-panel-extension.jpg") center top / 100% 163px repeat-y;
   pointer-events: none;
 }
 

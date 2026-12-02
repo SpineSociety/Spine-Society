@@ -1,6 +1,8 @@
 // Local browser-test adapter only. No Firebase SDK or network connection.
 const uid = "fictional-mobile-layout-reader";
-const count = Number(new URL(location.href).searchParams.get("books") || 3);
+const params = new URL(location.href).searchParams;
+const count = Number(params.get("books") || 3);
+const bookmarkCount = Math.max(0, Number(params.get("bookmarks") ?? 2));
 const titles = [
   "The Lantern at Fenwick", "A Map of Quiet Rooms", "The Orchard Clock",
   "Letters from Alder House", "The Blue Thread Almanac", "Winter at Bellweather",
@@ -13,35 +15,51 @@ const library = Object.fromEntries(titles.slice(0, count).map((title, i) => [
   { title, author: "Fictional Author", category: "Fiction", status: "In Progress",
     shelfOrder: i, shelfX: i * 78, lengthType: "Pages", lengthCount: 240 + i * 35 },
 ]));
+const firstBookmarks = [
+  {
+    sourceBookId: "fictional-source-book-0",
+    title: "The Lantern at Fenwick",
+    author: "Mara Vale",
+    category: "Literary Fiction",
+    status: "Want to Read",
+    lengthType: "pages",
+    lengthCount: 286,
+    savedAt: 10,
+    sourceReaderName: "Fictional Source Reader",
+  },
+  {
+    sourceBookId: "fictional-source-book-1",
+    title: "A Map of Quiet Rooms",
+    author: "Nell Arbour",
+    category: "Historical Fiction",
+    status: "Completed",
+    lengthType: "pages",
+    lengthCount: 312,
+    savedAt: 11,
+  },
+];
+const statuses = ["Want to Read", "In Progress", "Completed"];
+const bookmarks = Object.fromEntries(Array.from({ length: bookmarkCount }, (_, i) => [
+  `fictional-bookmark-${i}`,
+  firstBookmarks[i] ?? {
+    sourceBookId: `fictional-source-book-${i}`,
+    title: `An Antiquarian Discovery ${String(i + 1).padStart(2, "0")}`,
+    author: `Fictional Author ${String(i + 1).padStart(2, "0")}`,
+    category: "Literary Fiction",
+    status: statuses[i % statuses.length],
+    lengthType: "pages",
+    lengthCount: 220 + i * 7,
+    savedAt: 10 + i,
+    sourceReaderName: `Fictional Reader ${String(i + 1).padStart(2, "0")}`,
+  },
+]));
 const records = {
   users: {
     [uid]: {
       username: "FictionalReader", displayName: "Reader", avatar: "📚",
       readerProfile: { biography: "", currentlyReadingBookId: count ? "fictional-book-0" : "" },
       library,
-      bookmarks: {
-        "fictional-bookmark-0": {
-          sourceBookId: "fictional-source-book-0",
-          title: "The Lantern at Fenwick",
-          author: "Mara Vale",
-          category: "Literary Fiction",
-          status: "Want to Read",
-          lengthType: "pages",
-          lengthCount: 286,
-          savedAt: 10,
-          sourceReaderName: "Fictional Source Reader",
-        },
-        "fictional-bookmark-1": {
-          sourceBookId: "fictional-source-book-1",
-          title: "A Map of Quiet Rooms",
-          author: "Nell Arbour",
-          category: "Historical Fiction",
-          status: "Completed",
-          lengthType: "pages",
-          lengthCount: 312,
-          savedAt: 11,
-        },
-      },
+      bookmarks,
       clubs: {},
     },
   },
@@ -49,7 +67,7 @@ const records = {
 export const auth = {
   currentUser: { uid, email: "fictional@example.invalid", emailVerified: true },
 };
-window.__mobileLayoutTest = { uid, count, writes: [], authReady: false };
+window.__mobileLayoutTest = { uid, count, bookmarkCount, writes: [], authReady: false };
 const subscriptions = new Set();
 let authCallback;
 const storageKey = `living-nook-local-only-${count}`;
