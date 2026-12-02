@@ -276,7 +276,10 @@ for (const width of [375, 390]) {
           wallHeight: wallRect.height,
           wallBackground: getComputedStyle(wall).backgroundImage,
           wallBackgroundSize: getComputedStyle(wall).backgroundSize,
-          wallBackgroundPosition: getComputedStyle(wall).backgroundPosition,
+          wallExtensionPosition: getComputedStyle(wall, "::after").position,
+          wallExtensionTop: getComputedStyle(wall, "::after").top,
+          wallExtensionBackground: getComputedStyle(wall, "::after").backgroundImage,
+          wallExtensionSize: getComputedStyle(wall, "::after").backgroundSize,
           dockTop: navRect.top,
           mastheadTop: document.querySelector('#libraryV4Masthead').getBoundingClientRect().top,
         };
@@ -290,10 +293,12 @@ for (const width of [375, 390]) {
       assert.ok(roomBottom.wallTop < roomBottom.dockTop && roomBottom.wallBottom >= roomBottom.dockBottom - 1,
         `the real in-flow wainscoting should remain behind the dock curves: ${JSON.stringify(roomBottom)}`);
       assert.ok(roomBottom.wallHeight >= 308);
-      assert.match(roomBottom.wallBackground, /discovery-room-antiquarian-panel-extension/);
       assert.match(roomBottom.wallBackground, /discovery-room-antiquarian-continuous-wainscoting/);
-      assert.match(roomBottom.wallBackgroundSize, /100% auto, 100% 308px/);
-      assert.match(roomBottom.wallBackgroundPosition, /308px/);
+      assert.equal(roomBottom.wallBackgroundSize, "100% 308px");
+      assert.equal(roomBottom.wallExtensionPosition, "absolute");
+      assert.equal(roomBottom.wallExtensionTop, "308px");
+      assert.match(roomBottom.wallExtensionBackground, /discovery-room-antiquarian-panel-extension/);
+      assert.equal(roomBottom.wallExtensionSize, "100% 163px");
       assert.equal(roomBottom.mastheadTop, initial.mastheadTop,
         "the library masthead should stay stationary while the room scrolls");
 
@@ -315,11 +320,18 @@ for (const width of [375, 390]) {
           screenBottom: screen.getBoundingClientRect().bottom,
           viewportBottom: window.visualViewport?.height || innerHeight,
           background: getComputedStyle(wall).backgroundImage,
+          extension: getComputedStyle(wall, "::after").backgroundImage,
+          extensionTop: getComputedStyle(wall, "::after").top,
+          extensionHeight: parseFloat(getComputedStyle(wall, "::after").height),
         };
       })()`);
       assert.ok(tallRoom.height > 308,
         `the lower wood section should extend into available tall-screen space: ${JSON.stringify(tallRoom)}`);
-      assert.match(tallRoom.background, /discovery-room-antiquarian-panel-extension/);
+      assert.match(tallRoom.background, /discovery-room-antiquarian-continuous-wainscoting/);
+      assert.match(tallRoom.extension, /discovery-room-antiquarian-panel-extension/);
+      assert.equal(tallRoom.extensionTop, "308px");
+      assert.ok(Math.abs(tallRoom.extensionHeight - (tallRoom.height - 308)) < 1,
+        `the panel continuation should fill only the lower section: ${JSON.stringify(tallRoom)}`);
       assert.ok(Math.abs(tallRoom.wallBottom - tallRoom.screenBottom) < 2,
         `extended woodwork should fill the remaining viewport: ${JSON.stringify(tallRoom)}`);
 
