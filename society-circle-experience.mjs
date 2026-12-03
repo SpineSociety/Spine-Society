@@ -99,9 +99,9 @@ function renderSpine(book, index, { archive = false } = {}) {
   const variant = spineVariant(book, index);
   const title = escapeHtml(book.title || "Untitled");
   const author = escapeHtml(String(book.author || "Unknown").trim().split(/\s+/).at(-1));
-  const rating = Number(book.ratingAverage);
   return `
-    <div class="${archive ? "sa-archive-book" : "cr-shelf-book-wrap"}" style="--book-width:${variant.width}px">
+    <div class="${archive ? "sa-archive-book" : "cr-shelf-book-wrap"}"
+      style="--book-width:${variant.width}px;--book-height:${variant.height}px">
       <button type="button"
         class="cr-spine-book cr-spine-tone-${variant.tone} cr-spine-material-${variant.material} cr-spine-band--${variant.band}${archive ? " sa-archive-spine" : ""}"
         style="height:${variant.height}px;width:${variant.width}px;--cr-book-tone:${variant.color};--book-height:${variant.height}px"
@@ -113,14 +113,30 @@ function renderSpine(book, index, { archive = false } = {}) {
         <span class="cr-spine-title ${variant.titleClass}" title="${title}">${title}</span>
         <span class="cr-spine-author">${author}</span>
       </button>
-      ${archive
-        ? `<span class="sa-archive-rating-meta" aria-label="${Number.isFinite(rating) ? rating.toFixed(1) : "No"} collective rating">${Number.isFinite(rating) ? `★ ${rating.toFixed(1)}` : "★ —"}</span>`
-        : `<button type="button" class="cr-shelf-vote-meta${book.hasVoted ? " is-voted" : ""}"
-            data-action="toggle-vote" data-record-id="${escapeAttr(book.id)}"
-            aria-pressed="${Boolean(book.hasVoted)}" aria-label="${book.votes || 0} votes${book.hasVoted ? ", including yours" : ""}">
-            <span aria-hidden="true">♧</span><span>${Number(book.votes) || 0}</span>
-          </button>`}
     </div>`;
+}
+
+function renderShelfMetadata(items, archive = false, indexOffset = 0) {
+  return `<div class="cr-shelf-vote-row${archive ? " sa-archive-rating-row" : ""}"
+    aria-label="${archive ? "Collective book ratings" : "Book votes"}">
+    ${items.map((book, index) => {
+      const variant = spineVariant(book, indexOffset + index);
+      if (archive) {
+        const rating = Number(book.ratingAverage);
+        const formattedRating = Number.isFinite(rating) ? rating.toFixed(1) : "—";
+        return `<span class="sa-archive-rating-meta" style="width:${variant.width}px"
+          aria-label="${formattedRating === "—" ? "No" : formattedRating} collective rating">
+          <span aria-hidden="true">★</span><span>${formattedRating}</span>
+        </span>`;
+      }
+      return `<button type="button" class="cr-shelf-vote-meta${book.hasVoted ? " is-voted" : ""}"
+        style="width:${variant.width}px" data-action="toggle-vote" data-record-id="${escapeAttr(book.id)}"
+        aria-pressed="${Boolean(book.hasVoted)}"
+        aria-label="${Number(book.votes) || 0} votes${book.hasVoted ? ", including yours" : ""}">
+        <span aria-hidden="true">♧</span><span>${Number(book.votes) || 0}</span>
+      </button>`;
+    }).join("")}
+  </div>`;
 }
 
 function renderShelf(items, archive = false) {
@@ -137,6 +153,7 @@ function renderShelf(items, archive = false) {
         ${row.map((book, index) => renderSpine(book, rowIndex * 6 + index, { archive })).join("")}
       </div>
       <img class="cr-walnut-ledge" src="assets/walnut-shelf-ledge.jpg" alt="" aria-hidden="true">
+      ${renderShelfMetadata(row, archive, rowIndex * 6)}
     </div>`).join("")}
   </div>`;
 }
@@ -182,7 +199,7 @@ export function renderSocietyCircleExperience(state) {
           <div><p class="cr-kicker">A private reading room</p><h1>${circleName}</h1><p class="cr-motto">A welcoming table for curious readers.</p></div>
           <span class="cr-lock"><span></span> PRIVATE</span>
           <p class="cr-room-description">A little room for the stories this circle chooses together.</p>
-          <div class="cr-room-stats"><span>${members.length} readers</span><span>Shared in good company</span></div>
+          <div class="cr-room-stats"><span>${members.length} reader${members.length === 1 ? "" : "s"}</span><span>Shared in good company</span></div>
         </header>
 
         <section class="cr-section">
@@ -222,7 +239,7 @@ export function renderSocietyCircleExperience(state) {
         </section>
 
         <section class="cr-section">
-          <div class="cr-section-head"><div><p class="cr-kicker">A little room for thought</p><h2>The discussion</h2></div><span class="cr-caption">${notes.length} notes</span></div>
+          <div class="cr-section-head"><div><p class="cr-kicker">A little room for thought</p><h2>The discussion</h2></div><span class="cr-caption">${notes.length} note${notes.length === 1 ? "" : "s"}</span></div>
           <div class="cr-prompt"><p>What detail has stayed with you after you put the book down?</p><small>SHARE WITHOUT SPOILERS</small></div>
           <div class="cr-thread-list">${notes.length ? notes.map((note) => `<article class="cr-thread"><div class="cr-thread-meta"><span class="cr-thread-author">${escapeHtml(note.authorAlias || "Reader")}</span><span>${escapeHtml(note.progress || "A note")}</span></div><p class="cr-thread-text">${escapeHtml(note.message)}</p></article>`).join("") : `<p class="cr-empty-note">The first reflection is waiting to be left.</p>`}</div>
           <form class="cr-note-form" data-society-form="discussion"><label class="cr-kicker" for="societyCircleDiscussionInput">Leave a thought for the circle</label><textarea id="societyCircleDiscussionInput" name="message" maxlength="420" required placeholder="A sentence, a question, a small noticing…"></textarea><button class="cr-button" type="submit">Add to the discussion</button></form>
@@ -238,7 +255,7 @@ export function renderSocietyCircleExperience(state) {
         </section>
 
         <section class="cr-section">
-          <div class="cr-section-head"><div><p class="cr-kicker">Stories we have carried</p><h2>The Society Archives</h2><p class="cr-shelf-subtitle">Every story leaves a little something behind.</p></div><span class="cr-caption">${archives.length} finished books</span></div>
+          <div class="cr-section-head"><div><p class="cr-kicker">Stories we have carried</p><h2>The Society Archives</h2><p class="cr-shelf-subtitle">Every story leaves a little something behind.</p></div><span class="cr-caption">${archives.length} finished book${archives.length === 1 ? "" : "s"}</span></div>
           ${renderShelf(archives, true)}
           <p class="sa-archive-footer">Some stories end. The memories remain.</p>
         </section>
@@ -259,11 +276,24 @@ export function renderSocietyCircleExperience(state) {
 
 export function renderSocietyLoungeCircleCards(circles) {
   if (!circles?.length) return `<p class="society-lounge-empty">Your reading circles will appear here once you join a table.</p>`;
-  return circles.map((circle) => `<article class="society-lounge-circle">
-    <button type="button" class="society-lounge-circle-open" data-circle-id="${escapeAttr(circle.id)}">
-      <span class="society-lounge-crest" aria-hidden="true">${escapeHtml(memberInitials(circle.name))}</span>
-      <span><strong>${escapeHtml(circle.name)}</strong><small>${circle.memberCount} readers</small></span>
-      <span aria-hidden="true">→</span>
-    </button>
-  </article>`).join("");
+  return circles.map((circle) => {
+    const memberCount = Number(circle.memberCount) || 0;
+    return `<article class="society-lounge-circle">
+      <button type="button" class="society-lounge-circle-open" data-circle-id="${escapeAttr(circle.id)}"
+        aria-label="Open ${escapeAttr(circle.name)}">
+        <span class="society-lounge-circle-top">
+          <span class="society-lounge-circle-heading">
+            <span class="society-lounge-crest" aria-hidden="true">${escapeHtml(memberInitials(circle.name))}</span>
+            <span><strong>${escapeHtml(circle.name)}</strong><small>A private reading circle</small></span>
+          </span>
+          <span class="society-lounge-circle-arrow" aria-hidden="true">›</span>
+        </span>
+      </button>
+      <span class="society-lounge-circle-meta">
+        <span>${memberCount} reader${memberCount === 1 ? "" : "s"}</span>
+        <i aria-hidden="true">·</i>
+        <span>Open your circle</span>
+      </span>
+    </article>`;
+  }).join("");
 }

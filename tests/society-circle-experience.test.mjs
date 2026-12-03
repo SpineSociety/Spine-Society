@@ -67,6 +67,7 @@ test("circle experience renders independent shelf rows, records, and only self-e
       "reader-two": { unit: "page", value: 120, total: 300, percent: 40 },
     },
     nextRead: { title: "A Fictional Book", author: "An Author" },
+    discussions: [{ authorAlias: "Reader", message: "A single note." }],
     nominations: Array.from({ length: 7 }, (_, index) => ({
       id: `nom-${index}`,
       title: `Fictional Title ${index}`,
@@ -85,6 +86,10 @@ test("circle experience renders independent shelf rows, records, and only self-e
   assert.match(html, /data-action="toggle-vote"/);
   assert.match(html, /Every reader, at their own pace\./);
   assert.match(html, /Some stories end\. The memories remain\./);
+  assert.match(html, />1 note</);
+  assert.match(html, />1 finished book</);
+  assert.doesNotMatch(html, /1 notes|1 finished books/);
+  assert.match(html, /sa-archive-rating-row/);
   assert.doesNotMatch(html, /arrange|drag and drop/i);
 });
 

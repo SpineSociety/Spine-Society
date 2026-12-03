@@ -1205,27 +1205,42 @@
         </section>
 
 <section id="societyLoungeScreen" class="screen society-lounge-screen" aria-labelledby="societyLoungeHeading">
-  <button class="society-lounge-back" type="button" onclick="showScreen('nook')">← Back to Nook</button>
-  <header class="society-lounge-heading">
-    <p class="society-lounge-kicker">WHERE STORIES BRING US TOGETHER</p>
-    <h1 id="societyLoungeHeading">The Society Lounge</h1>
-    <p>A gathering place for kindred readers.</p>
+  <header class="society-section-masthead" aria-label="The Spine Society">
+    <div class="gcv4-brand"><img src="assets/spine-society-monogram-complete.png" alt=""><div><strong>The Spine Society</strong><span>A private reading refuge</span></div></div>
+    <button class="society-masthead-back" type="button" onclick="showScreen('nook')">Back to Nook</button>
   </header>
-  <section aria-labelledby="societyLoungeCirclesHeading">
-    <div class="society-lounge-section-head">
-      <div><p>My Reading Circles</p><h2 id="societyLoungeCirclesHeading">Your Circles</h2></div>
-      <span id="societyLoungeCircleCountLabel" class="cr-caption">0 circles</span>
+  <div class="society-lounge-page">
+    <section class="society-lounge-hero" aria-labelledby="societyLoungeHeading">
+      <span class="society-lounge-hero-ornament" aria-hidden="true"></span>
+      <p class="society-lounge-kicker">WHERE STORIES BRING US TOGETHER</p>
+      <h1 id="societyLoungeHeading">The Society<br>Lounge</h1>
+      <p class="society-lounge-hero-subtitle">A gathering place for kindred readers.</p>
+      <div class="society-lounge-hero-rule"><span>Pull up a chair</span></div>
+    </section>
+    <div class="society-lounge-content">
+      <div class="society-lounge-welcome">
+        <span class="society-lounge-welcome-sigil" aria-hidden="true">S</span>
+        <p>Some stories are better in company.<span>A room for the books between us</span></p>
+      </div>
+      <section aria-labelledby="societyLoungeCirclesHeading">
+        <div class="society-lounge-section-head">
+          <div><p>My Reading Circles</p><h2 id="societyLoungeCirclesHeading">Your Circles</h2><span class="society-lounge-section-caption">Small company for good stories.</span></div>
+          <button type="button" class="society-lounge-action-button" onclick="showScreen('nook'); setTimeout(() => toggleNookCircleForm(), 0)">Create or join</button>
+        </div>
+        <div id="societyLoungeCircleList" class="society-lounge-circles">
+          <p class="society-lounge-empty">Your reading circles will appear here.</p>
+        </div>
+        <section id="societyLoungeInvitationSection" class="society-lounge-invitations" aria-label="Circle invitations" hidden>
+          <div class="society-lounge-section-head">
+            <div><p>A note for you</p><h2>Invitations</h2></div>
+            <span id="societyLoungeInvitationCountLabel" class="cr-caption">0 waiting</span>
+          </div>
+          <div id="societyLoungeInvitationTarget" aria-live="polite"></div>
+        </section>
+      </section>
     </div>
-    <div id="societyLoungeCircleList" class="society-lounge-circles">
-      <p class="society-lounge-empty">Your reading circles will appear here.</p>
-    </div>
-    <div id="societyLoungeInvitationTarget" aria-live="polite"></div>
-    <div class="society-lounge-actions">
-      <button type="button" onclick="showScreen('nook'); setTimeout(() => toggleNookCircleForm(), 0)">Create or join a circle</button>
-    </div>
-  </section>
+  </div>
 </section>
-
 <header id="libraryV4Masthead" aria-label="The Spine Society">
   <div class="gcv4-brand"><img src="assets/spine-society-monogram-complete.png" alt=""><div><strong>The Spine Society</strong><span>A private reading refuge</span></div></div>
 </header>
@@ -1364,7 +1379,10 @@
 
 </section>
         <section id="clubScreen" class="screen">
-
+  <header class="society-section-masthead society-circle-masthead" aria-label="The Spine Society">
+    <div class="gcv4-brand"><img src="assets/spine-society-monogram-complete.png" alt=""><div><strong>The Spine Society</strong><span>A private reading refuge</span></div></div>
+    <button class="society-masthead-back" type="button" onclick="showScreen('nook')">Back to Nook</button>
+  </header>
   <div class="page-top club-header">
   <div></div>
   <button class="icon-button secondary" onclick="opencircleSettingsModal()">•••</button>

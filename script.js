@@ -200,9 +200,13 @@ function clearCircleList() {
   const loungeCountLabel = document.getElementById("societyLoungeCircleCountLabel");
   const loungeList = document.getElementById("societyLoungeCircleList");
   const invitationCount = document.getElementById("societyLoungeInvitationCount");
+  const invitationCountLabel = document.getElementById("societyLoungeInvitationCountLabel");
+  const invitationSection = document.getElementById("societyLoungeInvitationSection");
   if (loungeCount) loungeCount.textContent = "0";
   if (loungeCountLabel) loungeCountLabel.textContent = "0 circles";
   if (invitationCount) invitationCount.textContent = "0";
+  if (invitationCountLabel) invitationCountLabel.textContent = "0 waiting";
+  if (invitationSection) invitationSection.hidden = true;
   if (loungeList) loungeList.innerHTML = renderSocietyLoungeCircleCards([]);
   pendingCircleAccessClubId = null;
   const accessStatus = document.getElementById("circleAccessStatus");
@@ -593,6 +597,18 @@ function showScreen(screenName) {
         viewport.scrollTop = Math.max(0, viewport.scrollHeight - viewport.clientHeight);
         libraryViewportInitialized.add(viewport);
       }
+    });
+  }
+  if (["societyLounge", "club"].includes(activeScreenName)) {
+    const root = document.documentElement;
+    const previousScrollBehavior = root.style.scrollBehavior;
+    root.style.scrollBehavior = "auto";
+    window.scrollTo(0, 0);
+    root.scrollTop = 0;
+    document.body.scrollTop = 0;
+    if (screen) screen.scrollTop = 0;
+    requestAnimationFrame(() => {
+      root.style.scrollBehavior = previousScrollBehavior;
     });
   }
 
@@ -1897,6 +1913,12 @@ function listenForCircleInvitations(session = circleSession.current) {
       const pendingInvitations = invitations.filter(({ invitation }) => invitation.status === "offered").length;
       const invitationCount = document.getElementById("societyLoungeInvitationCount");
       if (invitationCount) invitationCount.textContent = String(pendingInvitations);
+      const invitationCountLabel = document.getElementById("societyLoungeInvitationCountLabel");
+      if (invitationCountLabel) {
+        invitationCountLabel.textContent = `${pendingInvitations} waiting`;
+      }
+      const invitationSection = document.getElementById("societyLoungeInvitationSection");
+      if (invitationSection) invitationSection.hidden = invitations.length === 0;
       if (invitations.length === 0) return;
 
       const heading = document.createElement("h3");

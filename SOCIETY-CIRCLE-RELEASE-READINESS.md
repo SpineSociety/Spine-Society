@@ -4,6 +4,8 @@
 
 **Candidate status: preserved, isolated, and not yet ready for commercial publication.** The approved design and artwork remain unchanged. The Society Circle integration is based on `origin/main` at `857426016539c5d6e7909fbab72b7941c266b9c3`; the tested candidate is on `agent/society-circle-integration-candidate`. Draft PR #30 is open for review: https://github.com/SpineSociety/Spine-Society/pull/30. It has not been marked ready, merged, or published. No production Firebase access, rules deployment, or migration occurred.
 
+On 2026-12-03, the user approved the corrected Society Lounge and Circle visual design after physical iPhone review. No further visual changes are authorized. The underlying layout issues were isolated to the inactive My Collection screen remaining in document flow, inherited global masthead/logo sizing and screen transitions, unreset scroll when opening a Circle, and inherited button margins lifting the books above their ledges. These corrections are part of the candidate only.
+
 The new feature assets are separated from the images already present in the main baseline below. “Present in main” means present in the local `origin/main` commit above; it does not by itself prove a live page served each file or clear its commercial rights.
 
 ## Society-specific asset rights
@@ -62,18 +64,20 @@ See `ASSET_PROVENANCE.md` for the detailed source evidence, confidence, OpenAI/R
 
 ### Checks that passed
 
-- **7 Society Circle checks:** shared-progress calculation, bookmark normalization and current-read scoping, safe rendering, circle identifier preservation, 375/390px browser layout, nomination dialog, and candidate rules-diff scope.
-- **Local Auth and Realtime Database Emulators:** authenticated owner, member, and nonmember browser sessions passed end to end with fictional accounts. Covered private Circle entry, shared progress, own-bookmark updates, discussion, nominations, votes, deferred draw, archive ratings/reflections/memories, owner-only meeting creation, member RSVP, and preservation of existing personal and Circle data. No production database or rules were accessed.
-- **Candidate Rules Emulator:** proposed rules passed with fictional Circle data. Expected denials confirmed rejected nonmember, unverified, cross-member, duplicate/invalid, and unauthorized writes.
-- **25 existing-room regressions:** Nook mobile layout and scrolling, safe areas, universal fixed navigation, and My Library compatibility passed at the tested mobile widths.
+- **Complete test suite:** `node --test --test-concurrency=1 tests/*.test.mjs` completed with **91 passed, 0 failed** across the candidate's tests, run inside the loopback-only Auth and Realtime Database emulator fixture. This includes Discovery Room, My Collection, Nook, mobile navigation, profile-photo unit/emulator tests, and Society Circle browser and unit checks.
+- **Profile-photo emulator issue resolved:** the earlier connection failure was caused by running the test without its required Auth and Database emulators on ports 19099 and 19000. Running the documented isolated fixture with `firebase emulators:exec` passed, including owner-only writes, rejected cross-account access, bounded photo values, legacy photo preservation, and profile privacy. Only fictional accounts/data were used.
+- **Authenticated Society Circle browser E2E:** passed against local Auth and Realtime Database emulators with fictional verified owner, member, and outsider accounts. Covered private Circle entry, shared progress, self-only bookmarks, discussion, nominations, voting, draw queue, archive ratings/reflections/memories, owner-only meeting creation, member RSVP, and preservation of existing personal and Circle data.
+- **Candidate Rules Emulator:** proposed rules passed with fictional Circle data. Expected denials confirmed rejected nonmember, unverified, cross-member, invalid/unauthorized writes, and access to other Circle data.
+- **Existing-room regressions:** Nook mobile layout and scrolling, safe areas, universal fixed navigation, My Library compatibility, and Discovery Room 0/8/40-book layouts passed at the tested mobile widths.
 - Existing integration checks documented in `SOCIETY-CIRCLE-INTEGRATION.md` also cover the Discovery Room and its 0/8/40-book layouts.
-- **iPhone candidate preview:** the HTTPS development route was confirmed to load the real candidate code with an in-memory fictional Firebase adapter. The Nook-to-Lounge-to-Circle flow and bookmark dialog opened in a mobile browser. This does not replace physical Safari verification.
+- **Physical iPhone visual review:** the user opened the interactive candidate on iPhone Safari and approved the corrected Society Lounge appearance. This records visual approval; the authenticated behavior was verified separately in browser E2E against local emulators.
+- The HTTPS candidate route was confirmed to load the real candidate code, not a holding page. Browser checks cover 375px and 390px widths, masthead stationarity, Circle entry/scroll reset, nomination dialog, shelf alignment, and no horizontal overflow.
 
 ### Still needed before any release
 
-1. Physically verify the integrated Circle flow in **iPhone Safari**. Chromium mobile tests do not establish Safari behavior.
-2. Immediately before any rules deployment or release, obtain a fresh read-only Firebase Rules export and backup and compare it with the candidate. The user-supplied export was reviewed, but it is not a current live Rules-tab export.
-3. Resolve the commercial-use rights for the new Society-specific artwork listed above. No artwork has been changed.
+1. Resolve the commercial-use rights for the Society-specific and inherited artwork listed above. Preserve the approved art until the user separately authorizes a change.
+2. Before any Firebase rules deployment, obtain a fresh export of the live Realtime Database rules and a recoverable production-data backup; compare the live export against the proposed additive rules and confirm the backup is usable. The user-supplied rules export is not a current live export. Nothing was exported or backed up in this check.
+3. Obtain separate final release approval before marking PR #30 ready, merging, deploying Firebase rules, or publishing through GitHub Pages. PR #30 remains a draft.
 
 ## Current production evidence
 
@@ -88,6 +92,6 @@ No database migration is planned. New Circle data remains additive and Circle-sc
 
 - Rejecting this candidate: restore the local branch/tag checkpoint; do not alter `main`.
 - After any future approved website release: revert the web commit. Do not delete `societyRoom` reader data.
-- If rules are ever separately approved for deployment: retain the fresh live export first; any rollback must use that reviewed export and must not delete reader data.
+- If rules are ever separately approved for deployment: retain the fresh live rules export and recoverable production-data backup first; any rollback must use the reviewed export and must not delete reader data.
 
-The original checkpoint remains available as `society-circle-release-candidate-v1`. The completed emulator-test candidate is saved locally as `society-circle-release-candidate-v2` with an archive under `generated-artifacts/society-circle-release-candidate-v2/`; the original v1 checkpoint remains unchanged. The proposed rules and all approved art remain isolated from production.
+The original `society-circle-release-candidate-v1` and `society-circle-release-candidate-v2` checkpoints remain unchanged. The updated visual candidate, passing technical checks, approved artwork, provenance report, and proposed rules are being saved as local checkpoint v3 under `generated-artifacts/society-circle-release-candidate-v3/`. The proposed rules and all approved art remain isolated from production.
