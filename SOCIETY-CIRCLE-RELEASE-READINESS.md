@@ -2,7 +2,7 @@
 
 ## Decision summary
 
-**Candidate status: preserved, isolated, and not yet ready for commercial publication.** The approved design and artwork remain unchanged. The local Society Circle integration is based on `origin/main` at `857426016539c5d6e7909fbab72b7941c266b9c3`; its Society-specific candidate code, artwork, tests, and additive rules are stored on `agent/society-circle-integration-candidate`. No PR, merge, GitHub Pages publication, production Firebase access, rules deployment, or migration has occurred.
+**Candidate status: preserved, isolated, and not yet ready for commercial publication.** The approved design and artwork remain unchanged. The Society Circle integration is based on `origin/main` at `857426016539c5d6e7909fbab72b7941c266b9c3`; the tested candidate is on `agent/society-circle-integration-candidate`. Draft PR #30 is open for review: https://github.com/SpineSociety/Spine-Society/pull/30. It has not been marked ready, merged, or published. No production Firebase access, rules deployment, or migration occurred.
 
 The new feature assets are separated from the images already present in the main baseline below. “Present in main” means present in the local `origin/main` commit above; it does not by itself prove a live page served each file or clear its commercial rights.
 
@@ -80,7 +80,7 @@ See `ASSET_PROVENANCE.md` for the detailed source evidence, confidence, OpenAI/R
 - A fresh remote read confirmed GitHub `main` at `857426016539c5d6e7909fbab72b7941c266b9c3`, the same baseline as this candidate.
 - GitHub Pages reports a successful latest build at that same commit. The official page responds successfully at `https://spinesociety.github.io/Spine-Society/`.
 - The user-supplied Firebase Rules export is structurally identical to `rules/reader-release-1-1-2-rtdb-rules.json`. It includes `readerCirclesV2` but no `societyRoom` branch. The proposed `reader-release-1-2-society-room-candidate.json` adds the isolated Circle Room paths and queued-source validation; it has not been deployed.
-- Quickest practical rights path: request one written commercial-use clarification from Replit for the Lounge hero and Round Table outputs; establish the botanical wallpaper's source and permission; and retain the ChatGPT output/session or confirm the terms applicable when the Victorian fallback was generated. If unresolved, keep the approved artwork intact and hold publication until a separate replacement decision is approved.
+- Quickest practical rights path: request one written commercial-use clarification from Replit for the Lounge hero and Round Table outputs; establish the botanical wallpaper's source and permission; retain the ChatGPT output/session or confirm the terms applicable when the Victorian fallback was generated; and check source, license, or prior approval records for the inherited shelf, binding, Nook, and Society emblem files. If unresolved, keep the approved artwork intact and hold publication until a separate replacement decision is approved.
 
 No database migration is planned. New Circle data remains additive and Circle-scoped below `readerCirclesV2/$circleId/societyRoom`; existing account, collection, profile, invitation, and Circle paths are retained. The full proposed rules are `rules/reader-release-1-2-society-room-candidate.json` (SHA-256 `7b554558d2872703d62e787fed8a0b8f0830e5b52d5196e5a98bcbc493f98962`). They have not been deployed.
 
@@ -90,4 +90,4 @@ No database migration is planned. New Circle data remains additive and Circle-sc
 - After any future approved website release: revert the web commit. Do not delete `societyRoom` reader data.
 - If rules are ever separately approved for deployment: retain the fresh live export first; any rollback must use that reviewed export and must not delete reader data.
 
-The original checkpoint remains available as `society-circle-release-candidate-v1`. The completed emulator-test candidate will be recorded as a new local checkpoint and archive; the original v1 checkpoint remains unchanged. The proposed rules and all approved art remain isolated from production.
+The original checkpoint remains available as `society-circle-release-candidate-v1`. The completed emulator-test candidate is saved locally as `society-circle-release-candidate-v2` with an archive under `generated-artifacts/society-circle-release-candidate-v2/`; the original v1 checkpoint remains unchanged. The proposed rules and all approved art remain isolated from production.
