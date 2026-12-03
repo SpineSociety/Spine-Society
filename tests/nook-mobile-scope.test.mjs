@@ -44,10 +44,18 @@ async function currentFromGit(path) {
   });
 }
 
-test("the approved Nook and all main-tab navigation markup remain unchanged", async () => {
+test("the approved Nook and main navigation remain unchanged beyond its Society Lounge entrance", async () => {
   const html = await current("index.html"), oldHtml = baseline("index.html");
-  assert.equal(segment(html, '<section id="nookScreen"', '<header id="libraryV4Masthead"'),
+  const currentNook = segment(html, '<section id="nookScreen"', '<section id="societyLoungeScreen"')
+    .replace(/<article class="society-lounge-portal"[\s\S]*?<\/article>\s*/, "")
+    .replace(
+      /<div id="nookCircleInvitationTarget">\s*(<div id="circleInvitationInbox"[\s\S]*?<\/div>)\s*<\/div>/,
+      "$1",
+    );
+  assert.equal(currentNook,
     segment(oldHtml, '<section id="nookScreen"', '<section id="collectionScreen"'));
+  assert.match(segment(html, '<section id="nookScreen"', '<section id="societyLoungeScreen"'),
+    /class="society-lounge-portal"/);
   assert.equal(segment(html, '<nav id="mainNav"', '</nav>'), segment(oldHtml, '<nav id="mainNav"', '</nav>'));
   // Auth entry artwork, SDK configuration, photo controls and bindings remain.
   assert.equal(segment(html, '<div id="authScreen"', '<section id="nookScreen"'),

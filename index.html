@@ -37,6 +37,7 @@
 <link rel="stylesheet" href="living-nook.css">
 <link rel="stylesheet" href="my-library-integration.css">
 <link rel="stylesheet" href="discovery-room-integration.css">
+<link rel="stylesheet" href="society-circle-integration.css">
 
 </head>
 
@@ -1166,6 +1167,20 @@
                 id="nookCircleToggle"
               ><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg><span>Create or join</span></button>
             </div>
+            <article class="society-lounge-portal" aria-labelledby="societyLoungePortalTitle">
+              <div class="society-lounge-portal-art" aria-hidden="true"></div>
+              <div class="society-lounge-portal-copy">
+                <p class="lr-kicker">A little company, just beyond the door</p>
+                <h2 id="societyLoungePortalTitle">The Society Lounge</h2>
+                <p>Come in from the rain. There is always room for one more reader.</p>
+                <div class="society-lounge-counts">
+                  <span><strong id="societyLoungeCircleCount">0</strong> reading circles</span>
+                  <i aria-hidden="true"></i>
+                  <span><strong id="societyLoungeInvitationCount">0</strong> invitations</span>
+                </div>
+                <button class="society-lounge-enter" type="button" onclick="showScreen('societyLounge')">Enter the Lounge →</button>
+              </div>
+            </article>
             <div id="nookCircleForm" class="nook-circle-form">
               <div class="nook-circle-form-section">
                 <label for="newClubName">Create a Circle</label>
@@ -1180,12 +1195,36 @@
                 <div id="circleAccessStatus" class="circle-access-status" role="status" aria-live="polite" hidden></div>
               </div>
             </div>
-            <div id="circleInvitationInbox" class="circle-invitation-inbox" aria-live="polite"></div>
+            <div id="nookCircleInvitationTarget">
+              <div id="circleInvitationInbox" class="circle-invitation-inbox" aria-live="polite"></div>
+            </div>
             <div id="circleLeaveStatus" class="circle-access-status" aria-live="polite" hidden></div>
             <div class="nook-circle-count"><span id="clubCount" class="small"></span></div>
             <div id="clubList"><p class="status">Loading circles...</p></div>
           </section>
         </section>
+
+<section id="societyLoungeScreen" class="screen society-lounge-screen" aria-labelledby="societyLoungeHeading">
+  <button class="society-lounge-back" type="button" onclick="showScreen('nook')">← Back to Nook</button>
+  <header class="society-lounge-heading">
+    <p class="society-lounge-kicker">WHERE STORIES BRING US TOGETHER</p>
+    <h1 id="societyLoungeHeading">The Society Lounge</h1>
+    <p>A gathering place for kindred readers.</p>
+  </header>
+  <section aria-labelledby="societyLoungeCirclesHeading">
+    <div class="society-lounge-section-head">
+      <div><p>My Reading Circles</p><h2 id="societyLoungeCirclesHeading">Your Circles</h2></div>
+      <span id="societyLoungeCircleCountLabel" class="cr-caption">0 circles</span>
+    </div>
+    <div id="societyLoungeCircleList" class="society-lounge-circles">
+      <p class="society-lounge-empty">Your reading circles will appear here.</p>
+    </div>
+    <div id="societyLoungeInvitationTarget" aria-live="polite"></div>
+    <div class="society-lounge-actions">
+      <button type="button" onclick="showScreen('nook'); setTimeout(() => toggleNookCircleForm(), 0)">Create or join a circle</button>
+    </div>
+  </section>
+</section>
 
 <header id="libraryV4Masthead" aria-label="The Spine Society">
   <div class="gcv4-brand"><img src="assets/spine-society-monogram-complete.png" alt=""><div><strong>The Spine Society</strong><span>A private reading refuge</span></div></div>
@@ -1334,9 +1373,13 @@
 
   <div id="clubHero" style="display:none;"></div>
   <div id="circleAccessManagement" class="circle-access-management"></div>
+  <div id="societyCircleExperience" hidden>
+    <p class="status">Opening your private reading room…</p>
+  </div>
 
   <!-- MAIN CLUB ROOM -->
   <div id="currentPanel" class="club-room-panel active">
+    <button class="society-room-return" type="button" onclick="returnToSocietyRoom()">Return to Society Room</button>
 
     <section class="club-featured-shell">
   <button class="club-card-menu" onclick="opencircleSettingsModal()">•••</button>
@@ -2574,6 +2617,9 @@ overflow-y: auto;
     <div id="finishedBookModalContent">Loading...</div>
   </div>
 </div>
+<dialog id="societyExperienceDialog" class="society-experience-dialog" aria-labelledby="societyExperienceDialogTitle">
+  <div id="societyExperienceDialogContent" class="society-experience-dialog-content"></div>
+</dialog>
 <div id="readerProfileModal" style="
   position:fixed;
   inset:0;

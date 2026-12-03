@@ -2,6 +2,8 @@
 
 This isolated candidate integrates the physically iPhone-approved My Library design and arrangement interactions. Its current visuals and behavior are locked for release preparation. See `MY-LIBRARY-RELEASE.md` for preservation evidence, remaining live-rules/backup gates, the proposed rules-first release sequence, and rollback. A draft PR does not deploy production Firebase or authorize merging or publication.
 
+The local `agent/society-circle-integration-candidate` branch also contains an isolated Society Lounge integration assessment and additive Circle-room candidate. See `SOCIETY-CIRCLE-INTEGRATION.md` and `ASSET_PROVENANCE.md`; no Circle change has been pushed or published.
+
 ## Arrangement data and migration
 
 - The existing `users/$uid/library` book records are not rewritten or deleted. With no saved arrangement, the first layout is derived from each book's existing `shelfX` and order; opening the page does not save or migrate it.
@@ -24,6 +26,12 @@ Run the focused unit, source, and mobile-browser tests from this directory:
 node --test tests/library*.test.mjs tests/profile-photo-unit.test.mjs tests/discovery-room-*.test.mjs
 ```
 
+Run the Society Circle rendering, progress, and rules-scope tests:
+
+```sh
+node --test tests/society-circle-experience.test.mjs tests/society-room-rules-diff.test.mjs
+```
+
 The browser fixture emulates 375px and 390px in Chromium and uses an in-memory save adapter. It does not verify physical iPhone Safari or production authentication/database integration.
 
 The actual integrated application is also available through the existing private preview workflow at `/my-library-candidate/`. It uses a fictional verified account and local Auth/Realtime Database emulators. Do not enter real personal data; this demo account is shared between preview sessions. The 300-book limit remains a future-improvement item.
@@ -39,6 +47,21 @@ TEMP_RUN="$(mktemp -d)"
     emulators:exec --only database --project demo-spine-society-library-arrangement \
     --config "$ROOT/firebase.arrangement.json" \
     "node $ROOT/tests/library-arrangement-rules-emulator.mjs"
+)
+rm -rf "$TEMP_RUN"
+```
+
+Run the Society Room additive rules on the same local-only emulator:
+
+```sh
+ROOT="$PWD"
+TEMP_RUN="$(mktemp -d)"
+(
+  cd "$TEMP_RUN"
+  "$ROOT/../../artifacts/spine-society-phase3-integration/security-testing-rtdb-rules-2026-11-11/node_modules/.bin/firebase" \
+    emulators:exec --only database --project demo-spine-society-society-room \
+    --config "$ROOT/firebase.arrangement.json" \
+    "node $ROOT/tests/society-room-rules-emulator.mjs"
 )
 rm -rf "$TEMP_RUN"
 ```
