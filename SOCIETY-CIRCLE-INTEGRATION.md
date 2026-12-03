@@ -34,9 +34,9 @@ No existing collection, profile, bookmark, invitation, authentication, or Circle
 
 ## Verification completed
 
-- Society Circle unit and mobile-browser tests passed, including page/chapter/percentage calculations, scoping bookmarks to the current read, safe text rendering, and the nomination dialog at 375px and 390px.
-- The candidate rules passed the local Realtime Database Emulator suite using fictional verified members. Checks cover own-record writes, unverified/non-member rejection, one vote per reader, no voting after selection, Circle isolation, queued draws not replacing an active read, archive and meeting permissions, and preservation of existing shared and personal records.
-- The full-app Nook suite passed at 375px and 390px, including touch/wheel scroll, plus safe-area and Nook-layout checks.
+- Latest local rerun: all 7 Society Circle unit, browser, and rules-scope tests passed, including page/chapter/percentage calculations, current-read scoping, safe text rendering, and the nomination dialog at 375px and 390px.
+- The candidate rules passed the local Realtime Database Emulator suite using fictional verified members. Expected `permission_denied` results verified blocked writes; checks cover own-record writes, unverified/non-member rejection, one vote per reader, no voting after selection, Circle isolation, queued draws not replacing an active read, archive and meeting permissions, and preservation of existing shared and personal records.
+- Latest local rerun: all 25 targeted Nook, safe-area, shared-navigation, and My Library compatibility tests passed at the checked mobile widths, including touch/wheel scrolling and the existing fixed dock.
 - Discovery Room browser, model, and 0/8/40-book wainscoting checks passed at 375px and 390px. My Library compatibility and shared fixed-dock regression checks also passed at both widths.
 - Physical iPhone Safari has not been verified for this new Circle candidate; the local Chromium checks do not stand in for a device review.
 
@@ -46,7 +46,8 @@ The candidate is isolated on a local branch. If it is rejected, discard that bra
 
 ## Remaining release gates
 
-- **Artwork rights are not cleared.** See `ASSET_PROVENANCE.md`; the botanical wallpaper and prototype artwork need source/usage-rights confirmation before publication.
+- **Artwork origin and rights are distinct.** The user recovered that the Victorian Lounge concepts were generated through ChatGPT for The Spine Society and that the softer Lounge image was generated through Replit; the Round Table's Replit origin is also recorded in the design checkpoint and user-confirmed. See `ASSET_PROVENANCE.md` for the reviewed terms and evidence limits. OpenAI's current Terms assign rights in applicable Output to the user, subject to law, but the original session, exact asset mapping, and any third-party reference inputs still need to be retained/confirmed. Replit's current public Terms and docs do not expressly settle commercial rights for generated image outputs, so confirm the terms applicable at generation time.
+- The botanical wallpaper's creator/source/license remains unknown. Reused Nook, bookshelf, binding, and Society branding assets also lack source/permission records. These rights gates must be resolved before commercial publication; preserve approved artwork and do not replace it without approval.
 - The current user-supplied export and checked-in candidate are evidence only, not a fresh live Rules-tab export.
 - No PR, merge, Firebase deployment, or GitHub Pages publication has been made from this branch.
 - Before any release, compare a fresh live Rules export, obtain an export/backup, and resolve the asset-rights gate. Merging, deploying rules, and publishing still require separate approval.
