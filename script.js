@@ -9,6 +9,7 @@ import {
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import {
   getAuth,
+  connectAuthEmulator,
   createUserWithEmailAndPassword,
   signInWithEmailAndPassword,
   signInWithPopup,
@@ -22,6 +23,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import {
   getDatabase,
+  connectDatabaseEmulator,
   ref as firebaseRef,
   set,
   get,
@@ -68,10 +70,30 @@ const productionFirebaseConfig = {
   appId: "1:873293049506:web:11e8406d7d6d38bfb8b1fb",
   measurementId: "G-FPB0PRLR5G"
 };
-const app = initializeApp(productionFirebaseConfig);
+const localEmulatorProjectId = "demo-spine-society-circle-e2e";
+const localEmulatorHost = ["127.0.0.1", "localhost"].includes(location.hostname);
+const useLocalFirebaseEmulators = localEmulatorHost &&
+  new URLSearchParams(location.search).get("firebaseEmulator") === "1";
+const firebaseConfig = useLocalFirebaseEmulators
+  ? {
+      apiKey: "demo-api-key",
+      authDomain: "localhost",
+      databaseURL: `http://${location.hostname}:31999/?ns=${localEmulatorProjectId}`,
+      projectId: localEmulatorProjectId,
+      storageBucket: "demo.local",
+      appId: "1:000000000000:web:000000000000000000000000"
+    }
+  : productionFirebaseConfig;
+const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const provider = new GoogleAuthProvider();
 const database = getDatabase(app);
+if (useLocalFirebaseEmulators) {
+  // This mode is restricted to loopback origins and a deliberate query flag.
+  // Its Firebase config is a demo project, so it cannot fall back to production.
+  connectAuthEmulator(auth, `http://${location.hostname}:31998`, { disableWarnings: true });
+  connectDatabaseEmulator(database, location.hostname, 31999);
+}
 // Friends code/data remain preserved, but this release candidate performs no
 // Friends reads or writes until the rules are verified and the feature is approved.
 const FRIENDS_ACTIONS_ENABLED = false;

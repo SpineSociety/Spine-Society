@@ -98,8 +98,10 @@ function snapshot(value) {
 }
 export const initializeApp = () => ({ localTestOnly: true });
 export const getAuth = () => auth;
+export const connectAuthEmulator = () => {};
 export class GoogleAuthProvider {}
 export const getDatabase = () => ({ localTestOnly: true });
+export const connectDatabaseEmulator = () => {};
 export const ref = (_database, path) => ({ path });
 export const get = async reference => snapshot(valueAt(reference.path));
 function notify(path) {
