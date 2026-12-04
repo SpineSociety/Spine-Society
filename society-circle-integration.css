@@ -2049,3 +2049,176 @@
   .society-lounge-action-button { min-height: 33px; }
   .society-circle-integration .cr-ritual-grid { grid-template-columns: 1fr; }
 }
+
+
+/* Approved prototype fidelity corrections.
+   The Lounge and Circle previously inherited the app shell's side padding and near-black
+   background (the earlier "#mainApp:has(...) .app-content" selector could never match,
+   because .app-content is an ancestor of #mainApp), plus global button/heading/paragraph
+   styles that the approved prototype never had. These rules restore the approved sizing. */
+.app-content:has(#societyLoungeScreen.active),
+.app-content:has(#clubScreen.society-experience-active) {
+  width: 100%;
+  max-width: none;
+  margin: 0 auto;
+  padding: 0 0 calc(116px + env(safe-area-inset-bottom, 0px)) !important;
+  background: #130e0c !important;
+}
+
+#mainApp:has(#societyLoungeScreen.active),
+#mainApp:has(#clubScreen.society-experience-active) {
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  padding: 0 !important;
+}
+
+#mainApp:has(#societyLoungeScreen.active) > #societyLoungeScreen {
+  max-width: none;
+  padding: 60px 0 24px !important;
+}
+
+/* Approved masthead lettering. */
+.society-section-masthead {
+  background: linear-gradient(90deg, rgba(22, 14, 9, .92), rgba(30, 19, 12, .72));
+}
+.society-section-masthead .gcv4-brand { gap: 8px; }
+.society-section-masthead .gcv4-brand img { width: 35px; height: 35px; flex-basis: 35px; }
+.society-section-masthead .gcv4-brand strong { font: 600 17px/1 "Cormorant Garamond", Georgia, serif; letter-spacing: .035em; }
+
+/* Approved Lounge measurements at every phone width above 360px. */
+.society-lounge-hero { min-height: 512px; }
+.society-lounge-content { padding-right: 18px; padding-left: 18px; }
+.society-lounge-welcome { margin-right: -18px; margin-left: -18px; }
+.society-lounge-action-button {
+  display: inline-flex;
+  min-height: 38px;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 0 12px;
+  border-color: rgba(207, 169, 102, .54);
+  box-shadow: none;
+  font: 600 11px/1.1 "DM Sans", sans-serif;
+  letter-spacing: .025em;
+}
+.society-lounge-action-button > span { font-size: 14px; font-weight: 400; line-height: 1; }
+.society-lounge-circle { padding: 15px 14px 13px; }
+.society-lounge-circle-open { box-shadow: none; min-height: 0; margin: 0; }
+.society-lounge-circle-open strong { font-size: 22px; }
+.society-lounge-circle-open small { margin-top: 5px; color: #c7b89c; font: 13px/1.2 "Cormorant Garamond", Georgia, serif; }
+.society-lounge-circle-meta { gap: 9px; margin-top: 14px; font-size: 9px; letter-spacing: .06em; }
+
+/* The approved room uses DM Sans as its base type and has no inherited element margins. */
+.society-circle-integration { font-family: "DM Sans", sans-serif; line-height: 1.5; }
+:where(.society-circle-integration) :is(p, h1, h2, h3) { margin: 0; letter-spacing: normal; text-shadow: none; }
+:where(.society-circle-integration) button {
+  width: auto;
+  min-height: 0;
+  margin: 0;
+  box-shadow: none;
+  font-family: inherit;
+  font-weight: inherit;
+  line-height: inherit;
+}
+:where(.society-circle-integration) button:hover { box-shadow: none; }
+
+.society-circle-integration .cr-content { padding: 15px 17px 30px; }
+.society-circle-integration .cr-back { display: inline-flex; min-height: 35px; align-items: center; gap: 6px; font-weight: 400; }
+.society-circle-integration .cr-crest {
+  background: radial-gradient(circle at 50% 35%, rgba(219, 187, 126, .23), transparent 56%), linear-gradient(145deg, #314035, #1e2821);
+  box-shadow: inset 0 0 0 3px rgba(201, 167, 107, .12);
+  font-size: 15px;
+}
+.society-circle-integration .cr-room-heading h1 { color: #f1e7d3; letter-spacing: -.02em; }
+.society-circle-integration .cr-caption { display: inline-flex; align-items: center; gap: 5px; }
+.society-circle-integration .cr-seat { text-align: center; }
+.society-circle-integration .cr-table-caption {
+  display: flex;
+  width: max-content;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  letter-spacing: .07em;
+}
+.society-circle-integration .cr-table-caption i { margin: 0; }
+.society-circle-integration .cr-byline { margin: 0; }
+.society-circle-integration .cr-chapter-goal { display: flex; align-items: center; gap: 5px; margin: 8px 0; font-family: "DM Sans", sans-serif; }
+.society-circle-integration .cr-bookmarks-footer {
+  margin: 0 0 6px;
+  color: #cbb88f;
+  font: italic 15px "Cormorant Garamond", Georgia, serif;
+}
+.society-circle-integration .cr-bookmark-update { min-height: 0; }
+.society-circle-integration .cr-prompt { position: relative; padding: 14px 15px 12px 47px; }
+.society-circle-integration .cr-prompt-mark {
+  position: absolute;
+  top: 4px;
+  left: 13px;
+  color: #b69a65;
+  font: 48px/.9 "Cormorant Garamond", Georgia, serif;
+}
+.society-circle-integration .cr-thread-meta { display: flex; justify-content: space-between; gap: 8px; }
+.society-circle-integration .cr-thread-author { letter-spacing: .04em; }
+.society-circle-integration .cr-thread-text { margin: 8px 0; }
+.society-circle-integration .cr-shelf-subtitle {
+  margin: 0 0 13px;
+  color: #c1ad88;
+  font: italic 15px/1.25 "Cormorant Garamond", Georgia, serif;
+}
+.society-circle-integration .cr-shared-shelves { gap: 17px; padding: 12px 17px 14px; }
+.society-circle-integration .sa-archive-shelves { gap: 22px; padding-top: 17px; padding-bottom: 22px; }
+.society-circle-integration .cr-spine-row,
+.society-circle-integration .sa-archive-spine-row { min-height: 158px; }
+.society-circle-integration .cr-shelf-vote-meta,
+.society-circle-integration .sa-archive-rating-meta { margin: 0; border-radius: 0; box-shadow: none; text-align: start; }
+.society-circle-integration .cr-nominate-button,
+.society-circle-integration .cr-draw-button {
+  display: flex;
+  min-height: 42px;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 1px solid rgba(211, 176, 112, .43);
+  border-radius: 3px 11px 3px 11px;
+  color: #ecddb9;
+  font: 600 9px "DM Sans", sans-serif;
+}
+.society-circle-integration .cr-nominate-button { color: #f2e3c4; background: linear-gradient(135deg, #574638, #343526); }
+.society-circle-integration .cr-draw-button { background: linear-gradient(135deg, #523b36, #30251f); }
+.society-circle-integration .cr-shelf-footer { margin: 12px 0 0; font-size: 14px; }
+.society-circle-integration .cr-goal-card,
+.society-circle-integration .cr-meeting-card { min-height: 0; }
+.society-circle-integration .cr-goal-card .cr-caption { font-size: 12px; }
+.society-circle-integration .cr-goal-card .cr-progress { margin: 12px 0 0; }
+.society-circle-integration .cr-meeting-top { display: flex; align-items: center; gap: 5px; }
+.society-circle-integration .cr-date { font: 600 26px/.95 "Cormorant Garamond", Georgia, serif; }
+.society-circle-integration .cr-meeting-card > p { display: flex; align-items: center; gap: 4px; }
+.society-circle-integration .cr-meeting-card > p.cr-place { display: block; }
+.society-circle-integration .cr-room-footer { padding: 15px 0; }
+
+@media (max-width: 390px) {
+  .society-lounge-hero { min-height: 512px; }
+  .society-lounge-content { padding-right: 18px; padding-left: 18px; }
+  .society-lounge-welcome { margin-right: -18px; margin-left: -18px; }
+  .society-lounge-action-button { padding-inline: 12px; font-size: 11px; }
+  .society-lounge-circle-open strong { font-size: 22px; }
+  .society-lounge-circle-meta { font-size: 9px; }
+  .society-circle-integration .cr-content { padding-right: 14px; padding-left: 14px; }
+  .society-circle-integration .cr-shared-shelves,
+  .society-circle-integration .sa-archive-shelves { margin-right: -14px; margin-left: -14px; padding-right: 14px; padding-left: 14px; }
+  .society-circle-integration .cr-table-caption { font-size: 6px; }
+  .society-circle-integration .cr-shelf-subtitle { font-size: 14px; }
+  .society-circle-integration .cr-nominate-button,
+  .society-circle-integration .cr-draw-button { font-size: 8px; }
+}
+
+@media (max-width: 360px) {
+  .society-lounge-hero { min-height: 475px; padding-right: 18px; padding-left: 18px; }
+  .society-lounge-content { padding-right: 14px; padding-left: 14px; }
+  .society-lounge-welcome { margin-right: -14px; margin-left: -14px; padding-right: 14px; padding-left: 14px; }
+}
+
+/* The approved room's small labels keep the inherited 1.5 line height. */
+.society-circle-integration :is(.cr-back, .cr-kicker, .cr-lock, .cr-room-stats, .cr-member-row, .cr-member-chapter, .cr-chapter-pill, .cr-voting, .cr-meeting-top, .cr-button) { line-height: 1.5; }
+.society-circle-integration .cr-note-form .cr-button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; justify-self: start; }

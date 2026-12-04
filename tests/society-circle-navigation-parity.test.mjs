@@ -80,7 +80,7 @@ test("Society Lounge restores the approved hero, cards, invitations, and sticky 
         assert.equal(result.mastheadDisplay, "flex");
         assert.equal(result.mastheadPosition, "fixed");
         assert.ok(result.mastheadHeight <= 70);
-        assert.ok(result.mastheadLogoWidth <= 34);
+        assert.ok(result.mastheadLogoWidth <= 35);
         assert.equal(result.heroImage, true, "Use the previously approved English lounge artwork.");
         assert.ok(result.heroHeight >= 480 && result.heroHeight <= 520);
         assert.equal(result.circleCardReady, true);
@@ -163,7 +163,7 @@ test("opening a Circle from a deep scroll position resets to the room header", a
       assert.equal(result.scrollTop, 0);
       assert.equal(result.mastheadPosition, "fixed");
       assert.ok(result.mastheadHeight <= 70);
-      assert.ok(result.mastheadLogoWidth <= 34);
+      assert.ok(result.mastheadLogoWidth <= 35);
       assert.equal(result.rootVisible, true);
       assert.equal(result.inactiveCollectionHidden, true);
       assert.ok(result.roomTop >= 0 && result.roomTop < 180);

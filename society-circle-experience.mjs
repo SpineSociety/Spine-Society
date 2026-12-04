@@ -267,7 +267,7 @@ export function renderSocietyCircleExperience(state) {
 
         <section class="cr-section">
           <div class="cr-section-head"><div><p class="cr-kicker">A little room for thought</p><h2>The discussion</h2></div><span class="cr-caption">${notes.length} note${notes.length === 1 ? "" : "s"}</span></div>
-          <div class="cr-prompt"><p>What detail has stayed with you after you put the book down?</p><small>SHARE WITHOUT SPOILERS</small></div>
+          <div class="cr-prompt"><span class="cr-prompt-mark" aria-hidden="true">“</span><p>What detail has stayed with you after you put the book down?</p><small>SHARE WITHOUT SPOILERS</small></div>
           <div class="cr-thread-list">${notes.length ? notes.map((note) => `<article class="cr-thread"><div class="cr-thread-meta"><span class="cr-thread-author">${escapeHtml(note.authorAlias || "Reader")}</span><span>${escapeHtml(note.progress || "A note")}</span></div><p class="cr-thread-text">${escapeHtml(note.message)}</p></article>`).join("") : `<p class="cr-empty-note">The first reflection is waiting to be left.</p>`}</div>
           <form class="cr-note-form" data-society-form="discussion"><label class="cr-kicker" for="societyCircleDiscussionInput">Leave a thought for the circle</label><textarea id="societyCircleDiscussionInput" name="message" maxlength="420" required placeholder="A sentence, a question, a small noticing…"></textarea><button class="cr-button" type="submit">Add to the discussion</button></form>
         </section>
@@ -282,19 +282,20 @@ export function renderSocietyCircleExperience(state) {
         </section>
 
         <section class="cr-section">
-          <div class="cr-section-head"><div><p class="cr-kicker">Stories we have carried</p><h2>The Society Archives</h2><p class="cr-shelf-subtitle">Every story leaves a little something behind.</p></div><span class="cr-caption">${archives.length} finished book${archives.length === 1 ? "" : "s"}</span></div>
-          ${renderShelf(archives, true)}
-          <p class="sa-archive-footer">Some stories end. The memories remain.</p>
-        </section>
-
-        <section class="cr-section">
-          <div class="cr-section-head"><div><p class="cr-kicker">The next chapter</p><h2>Keep the pages turning</h2></div></div>
+          <div class="cr-section-head"><div><p class="cr-kicker">The next chapter</p><h2>A promise made together</h2></div></div>
           <div class="cr-ritual-grid">
             <article class="cr-goal-card"><p class="cr-kicker">Our reading goal</p><strong class="cr-goal-value">${Number(state.goalCount) || 0}${Number(state.goalTarget) > 0 ? `<small> / ${Number(state.goalTarget)}</small>` : ""}</strong><p class="cr-caption">${Number(state.goalTarget) > 0 ? "books towards your Circle goal" : "finished books recorded"}</p><div class="cr-progress"><span style="width:${Number(state.goalTarget) > 0 ? Math.min(100, (Number(state.goalCount) || 0) / Number(state.goalTarget) * 100) : 0}%"></span></div><button class="cr-text-button" type="button" data-action="open-legacy">Manage reading goal</button></article>
             <article class="cr-meeting-card"><div class="cr-meeting-top"><span aria-hidden="true">◷</span><span>NEXT GATHERING</span></div>${state.meeting ? `<div class="cr-date">${escapeHtml(state.meeting.date || "To be arranged")}</div><h3>${escapeHtml(state.meeting.title || "Circle gathering")}</h3><p>${escapeHtml(state.meeting.time || "")}</p><p class="cr-place">${escapeHtml(state.meeting.place || "")}</p><button type="button" data-action="toggle-meeting-attendance" data-meeting-id="${escapeAttr(state.meeting.id)}" aria-pressed="${Boolean(state.meeting.attending)}">${state.meeting.attending ? "I’ll be there" : "Save my seat"}</button>` : `<p class="cr-meeting-empty">No upcoming gathering yet.</p>`}${state.isOwner ? `<button class="cr-meeting-create" type="button" data-action="create-meeting">Add a gathering</button>` : ""}</article>
           </div>
           <button class="cr-tools-link" type="button" data-action="open-legacy">Open existing Circle tools</button>
         </section>
+        <section class="cr-section sa-archive-anchor" id="society-archives">
+          <div class="cr-section-head"><div><p class="cr-kicker">Stories we have carried</p><h2>The Society Archives</h2></div><span class="cr-caption">${archives.length} finished book${archives.length === 1 ? "" : "s"}</span></div>
+          <p class="cr-shelf-subtitle">Every story leaves a little something behind.</p>
+          ${renderShelf(archives, true)}
+          <p class="sa-archive-footer">Some stories end. The memories remain.</p>
+        </section>
+
         <p class="cr-room-footer">A room for kindred readers,<br><em>and the stories we carry.</em></p>
       </div>
     </div>
