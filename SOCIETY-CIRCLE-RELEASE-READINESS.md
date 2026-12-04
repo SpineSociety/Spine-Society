@@ -74,27 +74,53 @@ See `ASSET_PROVENANCE.md` for the detailed source evidence, confidence, OpenAI/R
 - Profile editing crops and compresses new uploads; do not describe that as a comprehensive content, metadata, or privacy audit. Private biography/reading-profile data have separate owner-only rules.
 - **Decision required before release:** explicitly accept and communicate verified-reader-wide photo visibility and legacy external-image behavior, or authorize a separately reviewed privacy change. This checkpoint changes neither photo visibility nor Firebase rules.
 
-### Replies and spoilers
+### Future improvements: replies and spoilers
 
 - The integrated room supports flat discussion notes (up to 420 characters) and archive discussion/memory posts. It does **not** provide the prototype's per-note threaded replies.
 - “SHARE WITHOUT SPOILERS” is a courtesy prompt, **not** a spoiler flag, conceal/reveal control, chapter-gated visibility rule, or content filter. Existing ritual `spoilerSafe` metadata is a separate feature and does not add spoiler controls to these discussion notes.
-- Replies and spoiler controls are **not implemented or verified as available**. Releasing the current flat-discussion scope needs explicit acceptance of these limitations; otherwise they remain feature-scope blockers. Do not change the locked room design or introduce new data paths without approval.
+- Replies and spoiler controls are **not implemented** and are explicitly deferred as future improvements, not blockers for this release. Do not change the locked room design or introduce new data paths for them in this release.
 
 ### Existing Reader / Friends limitation
 
-The inherited candidate has `FRIENDS_ACTIONS_ENABLED = false`: historical Friends code/data are preserved, but Friends reads/writes/actions are paused pending their separate rules review and approval. This checkpoint does not enable Friends or delete its data. Any release that leaves Friends or Friend Requests unavailable requires explicit user approval of that impact; successful Circle tests do not clear that separate gate.
+Friends and Friend Requests remain paused for this release. Their existing source and historical data are preserved; this release does not restore the actions, migrate their data, or delete it. Treat Friends as explicitly deferred follow-up work, not as a Society Lounge/Circle publication blocker.
 
 ## Backup, rules, and recovery requirements
 
 No production data, live rules, or private backup was read, exported, imported, restored, or changed during this checkpoint. Emulator tests with fictional fixtures establish application compatibility, **not** production-backup recoverability.
 
-Before a separately authorized release:
+### Obtain the current rules without changing them
 
-1. Retain a fresh, timestamped production RTDB rules export and relevant configuration snapshot privately. The earlier user-supplied export was compared previously; it does not establish what is live at a later release time. Do not redeploy or overwrite Firebase configuration during verification.
-2. Obtain a complete recoverable RTDB data backup under the owner's private control. Record only non-sensitive evidence (capture date, source project confirmation, size/checksum, covered roots, access/storage controls, and restore outcome). Never attach reader records, credentials, signed links, or backup contents to this repository, PR, preview, or shared test fixture.
-3. Verify the private backup in an owner-controlled, isolated non-production environment with networking restricted to emulators; do not restore it into production or the shared workspace. Check parse/import integrity and expected account/library/bookmark/arrangement/Circle/discussion/invitation roots, cross-record relationships, counts, and representative legacy records. Reconcile only intentionally absent roots; do not invent a successful restore.
-4. RTDB exports do not include Firebase Authentication identities/provider settings. Inventory and protect the separately required Auth/configuration recovery material through the owner's authorized process; a database-only backup is not a full account-system recovery plan.
-5. Record who can recover, an acceptable recovery point/time, the pre-change web revision/rules, and an approved rollback sequence. Restore exercises must never send emails or other external notifications.
+1. Sign in to the Firebase Console and select the production Firebase project and the exact Realtime Database instance used by the published app.
+2. Open **Databases & Storage → Realtime Database → Rules**. Copy the complete rules document shown for the deployed instance and record the date/time, project, and database instance name separately. This is a rules snapshot, not a data export.
+3. Do not edit the rules or click **Publish**. If the page indicates unpublished edits or you cannot distinguish the deployed version from a draft, stop and ask the project owner before proceeding.
+4. Keep the snapshot out of GitHub. It contains rules/configuration, not reader data; provide it only through a private channel or compare it locally. Do not include access tokens or credentials.
+
+The prior owner-confirmed live snapshot was from December 3, 2026. It lacked the Society Room branch. Its comparison with the checked-in candidate found about 70 additive Society Room rule entries and one intentional validator extension on existing `nextRead` records for optional `startedAt` and `sourceSocietyNominationId`. The current live state has **not** been rechecked since that snapshot. The shortest safe conclusion is: no Firebase config change or data migration is proposed, but Circle writes require those rules to be live. If a fresh snapshot still matches the earlier one, deployment of the candidate rules is a separate required production action and needs its own explicit authorization. PR #31 itself changes no Firebase rules/configuration.
+
+Official console guidance: [Firebase Realtime Database data export](https://firebase.google.com/docs/database/manage-data-console) (Data tab) and [Firebase Security Rules management](https://firebase.google.com/docs/rules/manage-deploy). For a rules snapshot, use the **Rules** tab, not the Data-tab JSON export.
+
+### Verify the private backup on the owner's computer
+
+The simplest private recovery check keeps the raw database file on the owner's own encrypted computer, outside synced folders, Replit, GitHub, and shared workspaces:
+
+1. In Firebase Console, open **Databases & Storage → Realtime Database → Data**, select the database root, then use **⋮ → Export JSON**. Firebase documents this console export in [View and edit Realtime Database data](https://firebase.google.com/docs/database/manage-data-console). The download contains private reader data; keep it local and restrict file permissions.
+2. On that same computer, start only the Realtime Database Emulator bound to `127.0.0.1`, using a demo-only project ID beginning `demo-` (for example `demo-society-backup`). Do not start the app, use production credentials, or point any command at the live database.
+3. Restore the private JSON into the emulator's local root endpoint—not a Firebase URL—using the emulator's local REST interface. For the default emulator port:
+
+   ```sh
+   curl --fail --silent --show-error -X PUT \
+     'http://127.0.0.1:9000/.json?ns=demo-society-backup' \
+     --data-binary @"/path/on/this-computer/private-reader-backup.json" \
+     -o /dev/null
+   ```
+
+   The demo project ID, loopback address, and local port are safety boundaries. Stop if the command does not target `127.0.0.1` or any real Firebase project. Do not paste the backup contents into a terminal command or log.
+4. Verify locally that import returned success, the expected top-level roots and representative account/library/bookmark/arrangement/Circle records exist, and counts/relationships are plausible. Keep the comparison output local; share only the backup date, database identifier (redacted if desired), local checksum, approximate size, and pass/fail result—not records, emails, names, photos, tokens, or the JSON file.
+5. Delete temporary working copies securely when the recovery check is complete, while retaining the owner's encrypted backup under the owner's retention policy.
+
+Realtime Database data export does not include Firebase Authentication users, identity-provider settings, or recovery credentials. Record the owner's separate Auth recovery route; do not export or send credentials, refresh tokens, or account dumps to this workspace. A database-only restore is not a complete sign-in recovery test.
+
+Before any separately authorized publication, record who can recover, an acceptable recovery point/time, the pre-change web revision/rules, and an approved rollback sequence. Restore exercises must never send emails or other external notifications.
 
 The proposed Society rules remain local and unchanged. Candidate permission tests do not prove deployed rule coverage. Before any later rules deployment, compare the fresh live export against the candidate while preserving all existing roots; review the additive Society Room paths and the intentional optional queued-source validator extension on the existing `nextRead` record. Do not describe the candidate as literally append-only at every existing rule.
 
@@ -110,9 +136,22 @@ New Circle room data is scoped under `readerCirclesV2/$circleId/societyRoom`; ex
 | Production backup recovery | **Not demonstrated** | Private recoverable backup and isolated restore evidence, including separate Auth/configuration recovery inventory. |
 | Live rules compatibility | **Requires release-time confirmation** | Fresh live export/diff and explicit authorization for any future changes. No deployment is authorized by these tests. |
 | Photo privacy | **Decision required** | Accept/disclose existing verified-reader-wide photo access and legacy external URLs, or authorize separate privacy work. |
-| Replies/spoiler controls | **Decision required** | Accept flat discussion without these controls, or authorize separate functional work. |
-| Friends availability | **Decision required** | Explicitly approve the temporary unavailable features or separately review/enable them. |
 | Merge/rules deployment/publication | **Blocked pending final authorization** | Separate explicit user authorization; PR #31 stays draft. |
+
+## One owner checklist
+
+- [ ] **Rights evidence:** cover these exact files:
+  - Society art: `assets/society-lounge-victorian-room.webp`, `assets/society-lounge-intimate-english-club.jpg`, `assets/society-circle-overhead-walnut-table.jpg`, `assets/society-shelf-botanical-wallpaper-seamless.jpg`.
+  - Reused shelf/binding/brand: `assets/walnut-shelf-ledge.jpg`, `assets/alcove-binding-material.jpg`, `assets/alcove-cloth-binding-v2.jpg`, `assets/alcove-cinematic-leather-v1.jpg`, `assets/spine-society-monogram-complete.png`, `public/images/library-realism/spine-society-official-emblem.png`.
+  - Existing Nook/library art: `assets/nook-living-room-continuous-v1.jpg`, `assets/nook-living-room-masthead-extended.png`, `assets/nook-rainy-afternoon-raw.jpg`, `assets/nook-rainy-sanctuary-blend-final.jpg`, `assets/alcove-cinematic-cloth-v1.jpg`, `assets/alcove-cinematic-shelf-v1-trimmed.png`, `assets/alcove-cinematic-wall-v1.jpg`, `assets/alcove-wall-panel-v2.jpg`, `assets/library-architectural-walnut-v1.jpg`, `assets/nook-antique-side-table-empty.jpg`, and `assets/nook-built-in-walnut-empty.jpg`.
+
+  Evidence means the exact AI generation record and applicable generation-date terms plus confirmation of no unlicensed third-party reference inputs; the wallpaper's original source and commercial license permitting this derivative; or creator, commission, or stock-license proof for inherited art. If a right cannot be established, keep publication blocked; do not replace or modify approved artwork.
+- [ ] **Fresh rules:** follow “Obtain the current rules without changing them” above. Return the complete deployed rules JSON privately for comparison, or provide a local comparison summary and confirm whether the 70 Society Room entries and `nextRead` validator extension are live. Never click Publish as part of this check.
+- [ ] **Private recovery:** export and restore the database backup locally using the emulator steps above; separately confirm the owner's Auth-account/provider recovery route. Return only non-sensitive verification facts. Keep the raw backup and all Auth material on the owner's computer.
+- [ ] **Photo audience:** explicitly accept the existing verified-reader-wide photo visibility and legacy external-image behavior for this release, or pause release for separately approved privacy work.
+- [ ] **Release authorization:** after rights, recovery, and rules are resolved, separately authorize any necessary Firebase rules deployment and separately authorize marking PR #31 ready, merging, and GitHub Pages publication.
+
+Friends remain paused/deferred, and threaded replies/spoiler controls are future improvements—not checklist items or publication blockers. No data migration is planned.
 
 ## Technical verification results
 
