@@ -220,6 +220,32 @@ function clearCircleList() {
   circleRequestRenderGeneration++;
 }
 
+function markCircleListUnavailable(key) {
+  if (key === "account-clubs") {
+    const count = document.getElementById("clubCount");
+    const loungeCount = document.getElementById("societyLoungeCircleCount");
+    const loungeCountLabel = document.getElementById("societyLoungeCircleCountLabel");
+    const loungeList = document.getElementById("societyLoungeCircleList");
+    if (count) count.textContent = "Circle count unavailable";
+    if (loungeCount) loungeCount.textContent = "—";
+    if (loungeCountLabel) loungeCountLabel.textContent = "access could not be verified";
+    if (loungeList) {
+      loungeList.innerHTML = `<p class="society-lounge-data-status">Your circle access could not be verified. Please refresh or check your account’s Circle access.</p>`;
+    }
+    return;
+  }
+  if (key === "circle-invitations") {
+    const invitationCount = document.getElementById("societyLoungeInvitationCount");
+    const invitationCountLabel = document.getElementById("societyLoungeInvitationCountLabel");
+    const invitationSection = document.getElementById("societyLoungeInvitationSection");
+    const inbox = document.getElementById("circleInvitationInbox");
+    if (invitationCount) invitationCount.textContent = "—";
+    if (invitationCountLabel) invitationCountLabel.textContent = "invitations unavailable";
+    if (invitationSection) invitationSection.hidden = false;
+    if (inbox) inbox.innerHTML = `<p class="society-lounge-data-status">Invitations could not be verified. Please refresh or check your account access.</p>`;
+  }
+}
+
 function clearCircleDisplays() {
   // Only our own submitted leave may survive its expected access revocation.
   // Every other circle/account reset invalidates both retries and late UI work.
@@ -323,8 +349,6 @@ function circleUnavailable(view, error) {
     return;
   }
   circleSession.closeCircle(view);
-  circleSession.stop("account-clubs");
-  clearCircleList();
   showScreen("nook");
   showToast("This circle is not available to this account.", "error");
 }
@@ -342,8 +366,12 @@ const circleSession = createCircleSession({
     if (owner.session && recoverCircleRitualRead(error, {owner, key, valid})) return;
     if (owner.session) circleUnavailable(owner, error);
     else {
-      clearCircleList();
-      if (!isFriendshipPermissionDenied(error)) circleDiagnostic("circle-list", error);
+      if (key === "account-clubs" || key === "circle-invitations") {
+        markCircleListUnavailable(key);
+      } else {
+        clearCircleList();
+      }
+      if (!isFriendshipPermissionDenied(error)) circleDiagnostic(key || "circle-list", error);
     }
   }
 });
@@ -483,7 +511,10 @@ async function readPublicProfile(uid) {
       if (!isFriendshipPermissionDenied(error)) throw error;
       return { val: () => null };
     }),
-    get(ref(database, `users/${uid}/avatarPhoto`))
+    get(ref(database, `users/${uid}/avatarPhoto`)).catch(error => {
+      if (!isFriendshipPermissionDenied(error)) throw error;
+      return { val: () => null };
+    })
   ]);
   const username = publicDisplayName(usernameSnapshot.val());
   const rawDisplayName = displayNameSnapshot.val();
@@ -602,12 +633,21 @@ function showScreen(screenName) {
   if (["societyLounge", "club"].includes(activeScreenName)) {
     const root = document.documentElement;
     const previousScrollBehavior = root.style.scrollBehavior;
+    const scrollTargets = [
+      screen,
+      document.getElementById("mainApp"),
+      document.querySelector(".app-content"),
+      document.scrollingElement,
+      document.body
+    ].filter(Boolean);
     root.style.scrollBehavior = "auto";
     window.scrollTo(0, 0);
-    root.scrollTop = 0;
-    document.body.scrollTop = 0;
-    if (screen) screen.scrollTop = 0;
+    for (const target of scrollTargets) target.scrollTop = 0;
     requestAnimationFrame(() => {
+      window.scrollTo(0, 0);
+      for (const target of scrollTargets) {
+        if (target.isConnected) target.scrollTop = 0;
+      }
       root.style.scrollBehavior = previousScrollBehavior;
     });
   }
@@ -1309,7 +1349,11 @@ function listenToUserClubs() {
     (next, fail) => onValue(ref(database, `users/${uid}/clubs`), next, fail),
     async (snapshot, valid) => {
     const isCurrent = () => valid() && currentUser?.uid === uid;
-    const clubIds = Object.keys(snapshot.val() || {});
+    const index = snapshot.val() || {};
+    const clubIds = Object.keys(index);
+    const pendingSetupCount = Object.values(index).filter(value =>
+      value && typeof value === "object" && value.status === "creating"
+    ).length;
     const count = document.getElementById("clubCount");
     const list = document.getElementById("clubList");
     const loungeCount = document.getElementById("societyLoungeCircleCount");
@@ -1328,6 +1372,7 @@ function listenToUserClubs() {
 
     const cards = [];
     const loungeCards = [];
+    let membershipAccessIncomplete = false;
     for (const clubId of clubIds) {
       // This per-user index is for discovery only. Confirm canonical membership
       // before reading any circle metadata; a forged index grants no authority.
@@ -1364,6 +1409,7 @@ function listenToUserClubs() {
           </section>
         `);
       } catch (error) {
+        membershipAccessIncomplete = true;
         if (!isFriendshipPermissionDenied(error)) {
           console.error("Circle list read failed.");
         }
@@ -1372,6 +1418,28 @@ function listenToUserClubs() {
     }
 
     if (!isCurrent()) return;
+    if (membershipAccessIncomplete) {
+      if (count) count.textContent = "Circle count unavailable";
+      if (list) {
+        list.innerHTML = `${cards.join("")}<p class="society-lounge-data-status">Some circle memberships could not be verified. The displayed count is incomplete.</p>`;
+      }
+      if (loungeCount) loungeCount.textContent = "—";
+      if (loungeCountLabel) loungeCountLabel.textContent = "access could not be verified";
+      if (loungeList) {
+        loungeList.innerHTML = `${loungeCards.length
+          ? renderSocietyLoungeCircleCards(loungeCards)
+          : ""}<p class="society-lounge-data-status">Some circle memberships could not be verified. The displayed count is incomplete.</p>`;
+      }
+      return;
+    }
+    if (pendingSetupCount > 0 && cards.length === 0) {
+      if (count) count.textContent = "0 circles";
+      if (list) list.innerHTML = `<p class="status">Your new circle is being prepared. It will appear when its membership is confirmed.</p>`;
+      if (loungeCount) loungeCount.textContent = "0";
+      if (loungeCountLabel) loungeCountLabel.textContent = "circle setup in progress";
+      if (loungeList) loungeList.innerHTML = `<p class="society-lounge-data-status">Your new circle is being prepared. It will appear when its membership is confirmed.</p>`;
+      return;
+    }
     count.textContent = `${cards.length} circle${cards.length === 1 ? "" : "s"}`;
     list.innerHTML = cards.length
       ? cards.join("")
@@ -1910,7 +1978,9 @@ function listenForCircleInvitations(session = circleSession.current) {
           invitations.push({ clubId, invitationId, invitation });
         }
       }
-      const pendingInvitations = invitations.filter(({ invitation }) => invitation.status === "offered").length;
+      const pendingInvitations = invitations.filter(({ invitation }) =>
+        ["offered", "accepted"].includes(invitation.status)
+      ).length;
       const invitationCount = document.getElementById("societyLoungeInvitationCount");
       if (invitationCount) invitationCount.textContent = String(pendingInvitations);
       const invitationCountLabel = document.getElementById("societyLoungeInvitationCountLabel");
@@ -2182,7 +2252,9 @@ function listenToSocietyCircleExperience(clubId) {
         return {
           uid,
           role: member.role,
-          name: publicDisplayName(profile.displayName || profile.username || "Reader")
+          name: publicDisplayName(profile.displayName || profile.username || "Reader"),
+          avatar: profile.avatar,
+          avatarPhoto: profilePhotoForDisplay(profile)
         };
       } catch (error) {
         if (!isFriendshipPermissionDenied(error)) {
@@ -4531,7 +4603,7 @@ function listenToMembers(clubId) {
               display:block;
             ">`
         : escapeHTML(avatarValue === "photo"
-          ? displayName.charAt(0).toUpperCase()
+          ? initialsForReader(displayName)
           : avatarValue);
 
       profiles.set(uid, {displayName, avatarHTML});
@@ -6500,6 +6572,7 @@ window.finishFeaturedBook = async function () {
       finishedAt,
       finishedBy: user.uid
     },
+    "nextRead": null,
     "featuredVolume/currentGoal": "Set your next reading goal",
     "featuredVolume/dueDateLabel": "No due date",
     "featuredVolume/dueDate": null,
@@ -7615,8 +7688,7 @@ window.saveGoalEditor = async function () {
   currentGoal: goalText,
   goalStart: start,
   goalEnd: end,
-  updatedAt: Date.now(),
-  checkins: {}
+  updatedAt: Date.now()
 }));
 
   document.getElementById("readingGoalDisplay").textContent = goalText;

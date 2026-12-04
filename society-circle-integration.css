@@ -1824,6 +1824,13 @@
   background: linear-gradient(115deg, rgba(81, 42, 43, .6), rgba(39, 25, 22, .94));
 }
 
+.society-lounge-data-status {
+  margin: 12px 0;
+  color: #d5bd8c;
+  font: italic 13px/1.45 "Cormorant Garamond", Georgia, serif;
+  text-align: center;
+}
+
 #clubScreen.society-experience-active {
   max-width: none !important;
   min-height: calc(100dvh - 60px);
@@ -1846,6 +1853,83 @@
 .society-circle-integration .cr-content {
   width: min(100%, 560px);
   padding: 12px 17px 22px;
+}
+
+.society-circle-integration .cr-portrait img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  object-fit: cover;
+}
+
+.society-circle-integration .cr-shared-shelves--empty,
+.society-circle-integration .sa-archive-shelves--empty {
+  min-height: 166px;
+  padding-bottom: 0;
+}
+
+.society-circle-integration .cr-shared-shelf--empty,
+.society-circle-integration .sa-archive-shelf--empty {
+  display: flex;
+  min-height: 147px;
+  flex-direction: column;
+  justify-content: flex-end;
+}
+
+.society-circle-integration .cr-shared-shelf--empty .cr-empty-society-shelf,
+.society-circle-integration .sa-archive-shelf--empty .sa-empty-archive {
+  display: grid;
+  min-height: 118px;
+  flex: 1 0 auto;
+  place-content: center;
+  gap: 7px;
+  padding: 14px 12px 10px;
+  border: 0;
+  color: #cfbc91;
+  background: linear-gradient(180deg, rgba(32, 26, 19, .10), rgba(31, 26, 20, .30));
+  text-align: center;
+}
+
+.society-circle-integration .cr-shared-shelf--empty .cr-empty-society-shelf p,
+.society-circle-integration .sa-archive-shelf--empty .sa-empty-archive p {
+  margin: 0;
+  font: italic 16px/1.25 "Cormorant Garamond", Georgia, serif;
+}
+
+.society-circle-integration .cr-shared-shelf--empty .cr-empty-society-shelf span {
+  color: #c4ad7d;
+  font: 9px/1.35 "DM Sans", sans-serif;
+}
+
+.society-circle-integration .cr-shared-shelf--empty .cr-walnut-ledge,
+.society-circle-integration .sa-archive-shelf--empty .cr-walnut-ledge {
+  position: relative;
+  z-index: 1;
+  margin: 0;
+}
+
+.society-circle-integration .cr-goal-card .cr-text-button {
+  display: inline-flex;
+  width: auto;
+  min-height: 30px;
+  align-items: center;
+  justify-content: center;
+  margin: 8px 0 0;
+  padding: 0 10px;
+  border: 1px solid rgba(202, 168, 106, .4);
+  border-radius: 2px 8px 2px 8px;
+  color: #e3d0a7;
+  background: rgba(51, 44, 31, .75);
+  font: 600 9px/1.2 "DM Sans", sans-serif;
+}
+
+/* Keep the approved leather dock on the Lounge and its private rooms. */
+@media (max-width: 767px) {
+  html:has(#societyLoungeScreen.active) #mainNav,
+  html:has(#clubScreen.society-experience-active) #mainNav {
+    bottom: 0 !important;
+  }
 }
 
 .society-circle-integration .cr-room-top { scroll-margin-top: 72px; }

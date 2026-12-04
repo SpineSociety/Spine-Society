@@ -2,6 +2,15 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { startBrowser, startLocalApp, pause } from "./helpers/local-browser.mjs";
 
+async function waitForApp(browser) {
+  const started = Date.now();
+  while (Date.now() - started < 15000) {
+    if (await browser.evaluate(`typeof window.showScreen === "function"`)) return;
+    await pause(100);
+  }
+  throw new Error("The local application did not finish loading its screen navigation.");
+}
+
 test("Society Lounge restores the approved hero, cards, invitations, and sticky masthead", async () => {
   const server = await startLocalApp();
   const port = server.address().port;
@@ -10,7 +19,7 @@ test("Society Lounge restores the approved hero, cards, invitations, and sticky 
       const browser = await startBrowser(width, 844);
       try {
         await browser.send("Page.navigate", { url: `http://127.0.0.1:${port}/` });
-        await pause(2200);
+        await waitForApp(browser);
         const result = await browser.evaluate(`(async () => {
           document.getElementById("authScreen")?.style.setProperty("display", "none");
           document.getElementById("mainApp")?.style.setProperty("display", "block");
@@ -37,6 +46,7 @@ test("Society Lounge restores the approved hero, cards, invitations, and sticky 
           window.showScreen("societyLounge");
           const invitationCard = document.querySelector("#societyLoungeInvitationTarget .circle-access-card");
           const invitationMoved = Boolean(document.querySelector("#societyLoungeInvitationTarget #circleInvitationInbox"));
+          const duplicateInvitationHeading = document.querySelector("#societyLoungeInvitationTarget .circle-invitation-inbox > h3");
           const scrollTopAfterOpen = window.scrollY;
           window.scrollTo({ top: 320, behavior: "instant" });
           await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
@@ -56,10 +66,13 @@ test("Society Lounge restores the approved hero, cards, invitations, and sticky 
             invitationVisible: getComputedStyle(section).display !== "none" && Boolean(invitationCard),
             invitationMoved,
             duplicateInvitationHeadingHidden:
-              getComputedStyle(document.querySelector("#societyLoungeInvitationTarget .circle-invitation-inbox > h3")).display === "none",
+              !duplicateInvitationHeading || getComputedStyle(duplicateInvitationHeading).display === "none",
             duplicateNookListHidden,
             inactiveCollectionHidden: getComputedStyle(document.getElementById("collectionScreen")).display === "none",
-            navigationFixed: getComputedStyle(document.getElementById("mainNav")).position === "fixed"
+            navigationFixed: getComputedStyle(document.getElementById("mainNav")).position === "fixed",
+            navigationBottomGap: Math.round(innerHeight - document.getElementById("mainNav").getBoundingClientRect().bottom),
+            signatureLeather: getComputedStyle(document.getElementById("mainNav"), "::before").backgroundImage.includes("alcove-cinematic-leather-v1.jpg"),
+            signatureCrest: getComputedStyle(document.getElementById("mainNav"), "::after").backgroundImage.includes("spine-society-monogram-complete.png")
           };
         })()`);
         assert.equal(result.viewport, width);
@@ -79,6 +92,9 @@ test("Society Lounge restores the approved hero, cards, invitations, and sticky 
         assert.equal(result.duplicateNookListHidden, true);
         assert.equal(result.inactiveCollectionHidden, true);
         assert.equal(result.navigationFixed, true);
+        assert.equal(result.navigationBottomGap, 0, "The Lounge dock should touch the visible viewport bottom.");
+        assert.equal(result.signatureLeather, true, "The Lounge should reuse the approved leather dock texture.");
+        assert.equal(result.signatureCrest, true, "The Lounge should reuse the approved crest and outline.");
         assert.equal(result.mastheadTopWhileScrolled, 0);
         assert.deepEqual(browser.exceptions, []);
       } finally {
@@ -97,7 +113,7 @@ test("opening a Circle from a deep scroll position resets to the room header", a
     const browser = await startBrowser(390, 844);
     try {
       await browser.send("Page.navigate", { url: `http://127.0.0.1:${port}/` });
-      await pause(2200);
+      await waitForApp(browser);
       const result = await browser.evaluate(`(async () => {
         document.getElementById("authScreen")?.style.setProperty("display", "none");
         document.getElementById("mainApp")?.style.setProperty("display", "block");
@@ -121,6 +137,7 @@ test("opening a Circle from a deep scroll position resets to the room header", a
         await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
         const page = root.querySelector(".cr-room-page");
         const masthead = document.querySelector("#clubScreen .society-circle-masthead");
+        const navigation = document.getElementById("mainNav");
         const inactiveCollectionHidden = getComputedStyle(document.getElementById("collectionScreen")).display === "none";
         const scrollTopAfterOpen = window.scrollY;
         const roomTop = Math.round(page.getBoundingClientRect().top);
@@ -138,7 +155,9 @@ test("opening a Circle from a deep scroll position resets to the room header", a
           oneNote: root.textContent.includes("1 note") && !root.textContent.includes("1 notes"),
           oneFinishedBook: root.textContent.includes("1 finished book") && !root.textContent.includes("1 finished books"),
           archiveRatingPresent: Boolean(root.querySelector(".sa-archive-rating-meta")),
-          noExcessRoomPadding: getComputedStyle(club).paddingBottom === "0px"
+          noExcessRoomPadding: getComputedStyle(club).paddingBottom === "0px",
+          navigationBottomGap: Math.round(innerHeight - navigation.getBoundingClientRect().bottom),
+          navigationFixed: getComputedStyle(navigation).position === "fixed"
         };
       })()`);
       assert.equal(result.scrollTop, 0);
@@ -148,6 +167,8 @@ test("opening a Circle from a deep scroll position resets to the room header", a
       assert.equal(result.rootVisible, true);
       assert.equal(result.inactiveCollectionHidden, true);
       assert.ok(result.roomTop >= 0 && result.roomTop < 180);
+      assert.equal(result.navigationFixed, true);
+      assert.equal(result.navigationBottomGap, 0, "The Circle dock should not keep the old upward offset.");
       assert.equal(result.mastheadTopWhileScrolled, 0);
       assert.equal(result.oneNote, true);
       assert.equal(result.oneFinishedBook, true);

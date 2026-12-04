@@ -141,9 +141,18 @@ function renderShelfMetadata(items, archive = false, indexOffset = 0) {
 
 function renderShelf(items, archive = false) {
   if (!items.length) {
-    return archive
-      ? `<div class="sa-empty-archive"><p>Every great collection begins with a single story.</p></div>`
-      : `<div class="cr-empty-society-shelf"><p>This shelf is waiting for its first possibility.</p><span>Nominate a book to begin.</span></div>`;
+    const shelvesClass = archive ? "sa-archive-shelves" : "cr-shared-shelves";
+    const shelfClass = archive ? "sa-archive-shelf" : "cr-shared-shelf";
+    const emptyClass = archive ? "sa-empty-archive" : "cr-empty-society-shelf";
+    const message = archive
+      ? `<p>Every great collection begins with a single story.</p>`
+      : `<p>This shelf is waiting for its first possibility.</p><span>Nominate a book to begin.</span>`;
+    return `<div class="${shelvesClass} ${shelvesClass}--empty">
+      <div class="${shelfClass} ${shelfClass}--empty">
+        <div class="${emptyClass}">${message}</div>
+        <img class="cr-walnut-ledge" src="assets/walnut-shelf-ledge.jpg" alt="" aria-hidden="true">
+      </div>
+    </div>`;
   }
   const rows = [];
   for (let index = 0; index < items.length; index += 6) rows.push(items.slice(index, index + 6));
@@ -170,6 +179,24 @@ function progressRow(person, bookmark, currentUid) {
 
 function memberInitials(name) {
   return String(name || "Reader").split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join("").toUpperCase();
+}
+
+function safeMemberPhoto(value) {
+  if (typeof value !== "string") return "";
+  const source = value.trim();
+  if (/^https:\/\/[^\s"'<>]+$/i.test(source) ||
+      /^data:image\/(?:png|jpe?g|webp|gif);base64,[a-z0-9+/=]+$/i.test(source)) {
+    return source;
+  }
+  return "";
+}
+
+function memberPortrait(person, small = false) {
+  const photo = person.avatar === "photo" ? safeMemberPhoto(person.avatarPhoto) : "";
+  const content = photo
+    ? `<img src="${escapeHtml(photo)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">`
+    : escapeHtml(memberInitials(person.name));
+  return `<span class="cr-portrait${small ? " is-small" : ""}" aria-hidden="true">${content}</span>`;
 }
 
 export function renderSocietyCircleExperience(state) {
@@ -209,7 +236,7 @@ export function renderSocietyCircleExperience(state) {
               <img class="cr-table-image" src="assets/society-circle-overhead-walnut-table.jpg" alt="Overhead view of a walnut round table surrounded by olive velvet chairs">
               <div class="cr-table-wash" aria-hidden="true"></div>
               ${members.slice(0, 6).map((person, index) => `<span class="cr-seat" style="left:${seats[index][0]}%;top:${seats[index][1]}%">
-                <span class="cr-portrait">${escapeHtml(memberInitials(person.name))}</span><small>${escapeHtml(person.name.split(/\s+/)[0])}</small>
+                ${memberPortrait(person)}<small>${escapeHtml(person.name.split(/\s+/)[0])}</small>
               </span>`).join("")}
               ${members.length > 6 ? `<span class="cr-seat-count">+${members.length - 6}</span>` : ""}
             </div>
@@ -218,7 +245,7 @@ export function renderSocietyCircleExperience(state) {
           <div class="cr-member-list" aria-label="Circle members">${members.map((person) => {
             const bookmark = bookmarks[person.uid];
             const percent = Number.isFinite(Number(bookmark?.percent)) ? `${Math.round(Number(bookmark.percent))}%` : "—";
-            return `<div class="cr-member-row"><span class="cr-portrait is-small">${escapeHtml(memberInitials(person.name))}</span><span>${escapeHtml(person.name)}</span><span class="cr-member-chapter">${percent}</span></div>`;
+            return `<div class="cr-member-row">${memberPortrait(person, true)}<span>${escapeHtml(person.name)}</span><span class="cr-member-chapter">${percent}</span></div>`;
           }).join("")}</div>
         </section>
 
@@ -263,7 +290,7 @@ export function renderSocietyCircleExperience(state) {
         <section class="cr-section">
           <div class="cr-section-head"><div><p class="cr-kicker">The next chapter</p><h2>Keep the pages turning</h2></div></div>
           <div class="cr-ritual-grid">
-            <article class="cr-goal-card"><p class="cr-kicker">Our reading goal</p><strong class="cr-goal-value">${Number(state.goalCount) || 0}${Number(state.goalTarget) > 0 ? `<small> / ${Number(state.goalTarget)}</small>` : ""}</strong><p class="cr-caption">${Number(state.goalTarget) > 0 ? "books towards your Circle goal" : "finished books recorded"}</p><div class="cr-progress"><span style="width:${Number(state.goalTarget) > 0 ? Math.min(100, (Number(state.goalCount) || 0) / Number(state.goalTarget) * 100) : 0}%"></span></div><button class="cr-text-button" type="button" data-action="open-legacy">Manage existing circle goals</button></article>
+            <article class="cr-goal-card"><p class="cr-kicker">Our reading goal</p><strong class="cr-goal-value">${Number(state.goalCount) || 0}${Number(state.goalTarget) > 0 ? `<small> / ${Number(state.goalTarget)}</small>` : ""}</strong><p class="cr-caption">${Number(state.goalTarget) > 0 ? "books towards your Circle goal" : "finished books recorded"}</p><div class="cr-progress"><span style="width:${Number(state.goalTarget) > 0 ? Math.min(100, (Number(state.goalCount) || 0) / Number(state.goalTarget) * 100) : 0}%"></span></div><button class="cr-text-button" type="button" data-action="open-legacy">Manage reading goal</button></article>
             <article class="cr-meeting-card"><div class="cr-meeting-top"><span aria-hidden="true">◷</span><span>NEXT GATHERING</span></div>${state.meeting ? `<div class="cr-date">${escapeHtml(state.meeting.date || "To be arranged")}</div><h3>${escapeHtml(state.meeting.title || "Circle gathering")}</h3><p>${escapeHtml(state.meeting.time || "")}</p><p class="cr-place">${escapeHtml(state.meeting.place || "")}</p><button type="button" data-action="toggle-meeting-attendance" data-meeting-id="${escapeAttr(state.meeting.id)}" aria-pressed="${Boolean(state.meeting.attending)}">${state.meeting.attending ? "I’ll be there" : "Save my seat"}</button>` : `<p class="cr-meeting-empty">No upcoming gathering yet.</p>`}${state.isOwner ? `<button class="cr-meeting-create" type="button" data-action="create-meeting">Add a gathering</button>` : ""}</article>
           </div>
           <button class="cr-tools-link" type="button" data-action="open-legacy">Open existing Circle tools</button>
