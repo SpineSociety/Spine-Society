@@ -44,7 +44,15 @@ test("Society Circle candidate fits mobile widths and keeps books on their ledge
               title: "Remembered Story " + index,
               author: "M. Author",
               ratingAverage: 4.5
-            }))
+            })),
+            isOwner: true,
+            goalYear: "2026",
+            goalCount: 1,
+            goalTarget: 12,
+            circles: [
+              { id: "circle-one", name: "The Tuesday Readers" },
+              { id: "circle-two", name: "The Thursday Readers" }
+            ]
           });
           document.documentElement.style.scrollBehavior = "auto";
           window.scrollTo(0, 500);
@@ -76,6 +84,11 @@ test("Society Circle candidate fits mobile widths and keeps books on their ledge
             overflowCount: overflowNodes.length,
             sections: root.querySelectorAll(".cr-section").length,
             shelfCount: root.querySelectorAll(".cr-shared-shelf, .sa-archive-shelf").length,
+            readerButtons: root.querySelectorAll(".cr-seat-reader").length,
+            inviteSeats: root.querySelectorAll(".cr-seat-invite").length,
+            switcher: root.querySelector('[data-action="switch-circle"]') !== null,
+            chapterField: root.querySelector('[name="chapter"]') !== null,
+            replyFields: root.querySelectorAll('[data-society-form="discussion-reply"]').length,
             shelfChecks
           };
         })()`);
@@ -84,6 +97,11 @@ test("Society Circle candidate fits mobile widths and keeps books on their ledge
         assert.ok(result.scrollWidth <= width + 1, `The document must not scroll horizontally at ${width}px.`);
         assert.equal(result.overflowCount, 0, `Room elements must stay within the viewport at ${width}px.`);
         assert.equal(result.sections, 6);
+        assert.equal(result.readerButtons, 3);
+        assert.equal(result.inviteSeats, 1);
+        assert.equal(result.switcher, true);
+        assert.equal(result.chapterField, true);
+        assert.equal(result.replyFields, 0);
         assert.equal(result.shelfCount, 3, "Eight nominations form two rows and three archive books form one.");
         assert.ok(result.shelfChecks.every(check => check.booksOnLedge),
           "Book spines should rest on top of their walnut ledges.");

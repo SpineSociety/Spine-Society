@@ -11,6 +11,8 @@ const authOrigin = "http://127.0.0.1:31998";
 const databaseHost = "127.0.0.1";
 const databasePort = 31999;
 const circleId = "v2_society_e2e_fixture";
+const secondCircleId = "v2_society_e2e_second_fixture";
+const annualGoalYear = String(new Date().getFullYear());
 const currentRead = {
   title: "A Rainy-Day Reading",
   author: "Fictional Author",
@@ -103,7 +105,10 @@ function userRecord(user, clubRole, withPhoto = false) {
         status: "Want to Read",
       },
     },
-    clubs: { [circleId]: { role: clubRole } },
+    clubs: {
+      [circleId]: { role: clubRole },
+      ...(clubRole === "owner" ? { [secondCircleId]: { role: "owner" } } : {}),
+    },
   };
 }
 
@@ -121,7 +126,10 @@ function waitForBrowser(browser, expression, label, timeoutMs = 15000) {
         activeScreen: document.querySelector(".screen.active")?.id,
         dialogOpen: document.getElementById("societyExperienceDialog")?.open,
         dialogTitle: document.getElementById("societyExperienceDialogTitle")?.textContent,
+        dialogText: document.getElementById("societyExperienceDialogContent")?.textContent?.slice(0, 500),
         circleVisible: !document.getElementById("societyCircleExperience")?.hidden,
+        readerButtons: Array.from(document.querySelectorAll('[data-action="reader-profile"]'))
+          .map(node => node.getAttribute("aria-label")),
         topThreads: Array.from(document.querySelectorAll(".cr-thread-text")).map(node => node.textContent).slice(-3)
       })`);
     } catch {}
@@ -388,9 +396,6 @@ try {
           [owner.uid]: {
             unit: "page", value: 60, total: 300, percent: 20, readKey, updatedAt: 300,
           },
-          [member.uid]: {
-            unit: "page", value: 120, total: 300, percent: 40, readKey, updatedAt: 301,
-          },
         },
         nominations: {
           "fictional-nomination-existing": {
@@ -421,6 +426,31 @@ try {
         },
       },
     });
+    await set(ref(database, `readerCirclesV2/${secondCircleId}`), {
+      schemaVersion: 2,
+      name: "The Second Fictional Circle",
+      createdAt: 101,
+      creationRequestId: "society-e2e-request-002",
+      authority: { ownerUid: owner.uid, creationRequestId: "society-e2e-request-002" },
+      access: {
+        ownerUid: owner.uid,
+        members: { [owner.uid]: { role: "owner", joinedAt: 101 } },
+      },
+      collection: {},
+      nextRead: null,
+      booksRead: {},
+      discussion: {},
+      societyRoom: {
+        bookmarks: {},
+        nominations: {},
+        votes: {},
+        selections: {},
+        nextSharedRead: null,
+        archiveNotes: {},
+        archiveDiscussions: {},
+        meetings: {},
+      },
+    });
     await set(ref(database,
       `circleInvitations/${outsider.uid}/${circleId}/fictional-invitation-001`), {
       clubId: circleId,
@@ -434,14 +464,65 @@ try {
   const ownerDb = environment.authenticatedContext(owner.uid, { email_verified: true }).database();
   assert.equal(
     await ownerBrowser.evaluate(`document.getElementById("societyLoungeCircleCount").textContent`),
-    "1",
+    "2",
     "A live, confirmed membership appears in the Lounge count.",
   );
+  await waitForBrowser(
+    ownerBrowser,
+    `document.querySelector('.cr-switch-wrap option[value="${secondCircleId}"]') !== null`,
+    "the in-room Circle selector",
+  );
+  await ownerBrowser.evaluate(`(() => {
+    const select = document.querySelector('[data-action="switch-circle"]');
+    select.value = ${JSON.stringify(secondCircleId)};
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+  })()`);
+  await waitForBrowser(
+    ownerBrowser,
+    `document.querySelector(".cr-room-heading h1")?.textContent === "The Second Fictional Circle"`,
+    "switching to the other verified Circle",
+  );
+  await ownerBrowser.evaluate(`(() => {
+    const select = document.querySelector('[data-action="switch-circle"]');
+    select.value = ${JSON.stringify(circleId)};
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+  })()`);
+  await waitForBrowser(
+    ownerBrowser,
+    `document.querySelector(".cr-room-heading h1")?.textContent === "The Rainy Chapter Circle"`,
+    "switching back to the original Circle",
+  );
+  await ownerBrowser.evaluate(`window.__inviteArgs = null;
+    window.copyCurrentClubInvite = async (...args) => { window.__inviteArgs = args; };`);
+  await click(ownerBrowser, '[data-action="invite-reader"]');
+  await waitForBrowser(ownerBrowser, `window.__inviteArgs?.[0] === ${JSON.stringify(circleId)}`,
+    "the existing Circle invite action");
+  assert.equal(await ownerBrowser.evaluate(`window.__inviteArgs[1]`), "The Rainy Chapter Circle");
+  await click(ownerBrowser, '[data-action="reader-profile"][aria-label="View Fictional Owner\'s profile"]');
+  await waitForBrowser(ownerBrowser,
+    `document.querySelector("#societyExperienceDialogTitle")?.textContent === "Fictional Owner"`,
+    "opening a Round Table member profile");
+  await click(ownerBrowser, '#societyExperienceDialog [data-action="close-dialog"]');
+  await waitForBrowser(ownerBrowser, `!document.getElementById("societyExperienceDialog").open`,
+    "closing the reader profile");
   const ownerProgress = await ownerBrowser.evaluate(
     `document.querySelector(".cr-progress-shared")?.getAttribute("aria-valuenow")`,
   );
-  assert.equal(ownerProgress, "30", "Shared progress averages participating members.");
-  await click(ownerBrowser, '[data-action="open-legacy"]');
+  assert.equal(ownerProgress, "10", "A Circle member without a bookmark contributes zero to shared progress.");
+  await click(ownerBrowser, '[data-action="open-goal"]');
+  await setField(ownerBrowser, "#societyReadingGoalTarget", "18");
+  await submit(ownerBrowser, '#societyExperienceDialog form[data-society-form="reading-goal"]');
+  const annualGoalPath = `readerCirclesV2/${circleId}/societyRoom/annualGoals/${annualGoalYear}`;
+  const savedAnnualGoal = await waitForDatabaseValue(
+    ownerDb,
+    annualGoalPath,
+    value => value?.target === 18 && value?.updatedBy === owner.uid,
+    "the annual Circle reading goal",
+  );
+  assert.equal(savedAnnualGoal.target, 18);
+  await waitForBrowser(ownerBrowser, `document.querySelector(".cr-goal-value")?.textContent.includes("18")`,
+    "the updated annual goal shown in the room");
+  await ownerBrowser.evaluate(`window.showClubRoomTab("current")`);
   await waitForBrowser(
     ownerBrowser,
     `document.getElementById("currentPanel")?.classList.contains("active") &&
@@ -463,6 +544,11 @@ try {
     `readerCirclesV2/${circleId}/featuredVolume/currentGoal`,
     value => value === "Chapters 2–6",
     "the updated Circle reading goal",
+  );
+  assert.equal(
+    (await get(ref(ownerDb, annualGoalPath))).val()?.target,
+    18,
+    "Editing a chapter goal does not overwrite the separate annual book target.",
   );
   assert.equal(
     (await get(ref(ownerDb, `readerCirclesV2/${circleId}/featuredVolume/checkins/${member.uid}`))).val()?.checkedIn,
@@ -488,7 +574,7 @@ try {
   await setField(ownerBrowser, "#societyBookmarkValue", "150");
   await setField(ownerBrowser, "#societyBookmarkTotal", "300");
   await submit(ownerBrowser, '#societyExperienceDialog form[data-society-form="bookmark"]');
-  await waitForBrowser(ownerBrowser, `document.querySelector(".cr-progress-shared")?.getAttribute("aria-valuenow") === "45"`, "shared progress after the owner's bookmark update");
+  await waitForBrowser(ownerBrowser, `document.querySelector(".cr-progress-shared")?.getAttribute("aria-valuenow") === "25"`, "shared progress after the owner's bookmark update");
   let stored = (await get(ref(ownerDb, `readerCirclesV2/${circleId}/societyRoom/bookmarks/${owner.uid}`))).val();
   assert.equal(stored.value, 150);
   assert.equal(stored.percent, 50);
@@ -498,7 +584,7 @@ try {
     ownerBrowser,
     `document.readyState === "complete" &&
      document.getElementById("mainApp")?.style.display === "block" &&
-     document.getElementById("societyLoungeCircleCount")?.textContent === "1"`,
+     document.getElementById("societyLoungeCircleCount")?.textContent === "2"`,
     "the owner's saved Circle state after a page reload",
   );
   await click(ownerBrowser, ".society-lounge-enter");
@@ -510,13 +596,19 @@ try {
   await click(ownerBrowser, `#societyLoungeCircleList [data-circle-id="${circleId}"]`);
   await waitForBrowser(
     ownerBrowser,
-    `document.querySelector(".cr-progress-shared")?.getAttribute("aria-valuenow") === "45" &&
+    `document.querySelector(".cr-progress-shared")?.getAttribute("aria-valuenow") === "25" &&
      Array.from(document.querySelectorAll(".cr-member-row"))
        .some(row => row.textContent.includes("50%"))`,
     "persisted shared and personal bookmark progress after reload",
   );
 
+  await setField(ownerBrowser, "#societyCircleDiscussionChapter", "Chapter 8");
   await setField(ownerBrowser, "#societyCircleDiscussionInput", "The first authenticated browser note.");
+  await ownerBrowser.evaluate(`(() => {
+    const checkbox = document.querySelector('.cr-note-form [name="spoiler"]');
+    checkbox.checked = true;
+    checkbox.dispatchEvent(new Event("change", { bubbles: true }));
+  })()`);
   await submit(ownerBrowser, '.cr-note-form[data-society-form="discussion"]');
   const discussions = await waitForDatabaseValue(
     ownerDb,
@@ -525,6 +617,12 @@ try {
     "the new Circle discussion",
   );
   assert.ok(Object.values(discussions).some(item => item.message === "The first authenticated browser note."));
+  const firstDiscussion = Object.values(discussions)
+    .find(item => item.message === "The first authenticated browser note.");
+  assert.equal(firstDiscussion.chapter, "Chapter 8");
+  assert.equal(firstDiscussion.spoiler, true);
+  assert.equal(firstDiscussion.bookTitle, currentRead.title);
+  assert.equal(firstDiscussion.bookId, readKey);
   await waitForBrowser(ownerBrowser, `Array.from(document.querySelectorAll(".cr-thread-text")).some(node => node.textContent.includes("authenticated browser note"))`, "the saved Circle discussion");
 
   await click(ownerBrowser, '[data-action="open-nomination"]');
@@ -545,6 +643,15 @@ try {
   assert.equal(nominationVotes?.[owner.uid], true);
 
   await click(ownerBrowser, '[data-action="draw-book"]');
+  const firstDrawTitle = await ownerBrowser.evaluate(
+    `document.querySelector("#societyExperienceDialogTitle")?.textContent`,
+  );
+  await click(ownerBrowser, '#societyExperienceDialog [data-action="draw-another"]');
+  await waitForBrowser(
+    ownerBrowser,
+    `document.querySelector("#societyExperienceDialogTitle")?.textContent !== ${JSON.stringify(firstDrawTitle)}`,
+    "drawing another eligible Society Shelf possibility",
+  );
   await click(ownerBrowser, '#societyExperienceDialog [data-action="confirm-draw"]');
   await waitForBrowser(ownerBrowser, `document.querySelector(".cr-next-read") !== null`, "the queued next shared read");
   const queuedRead = (await get(ref(ownerDb, `readerCirclesV2/${circleId}/societyRoom/nextSharedRead`))).val();
@@ -556,7 +663,7 @@ try {
   await waitForSelector(ownerBrowser, "#societyArchiveReflection", "the archive memory record");
   // Reproduce a native close queued by the prior dialog after a new one opens.
   await ownerBrowser.evaluate(`document.getElementById("societyExperienceDialog").dispatchEvent(new Event("close"))`);
-  await click(ownerBrowser, '#societyExperienceDialog [data-action="memory-rating"][data-rating="4"]');
+  await setField(ownerBrowser, "#societyArchivePersonalRating", "4.5");
   await setField(ownerBrowser, "#societyArchiveReflection", "The rain-soaked ending stayed with me.");
   await setField(ownerBrowser, "#societyArchiveFavorite", "Our conversation about the lantern.");
   await setField(ownerBrowser, "#societyArchiveMilestone", "Our first shared book.");
@@ -572,7 +679,7 @@ try {
   assert.equal(stored.favoriteMemory, "Our conversation about the lantern.");
   assert.equal(stored.milestone, "Our first shared book.");
   const archiveRatings = (await get(ref(ownerDb, `readerCirclesV2/${circleId}/finishedBookRatings/The Lantern We Remember`))).val();
-  assert.equal(archiveRatings?.[owner.uid]?.rating, 4);
+  assert.equal(archiveRatings?.[owner.uid]?.rating, 4.5);
   await setField(ownerBrowser, "#societyArchiveDiscussion", "We still talk about the lamp-lit ending.");
   await submit(ownerBrowser, '#societyExperienceDialog form[data-society-form="archive-discussion"]');
   const archiveDiscussions = await waitForDatabaseValue(
@@ -582,6 +689,7 @@ try {
     "the saved shared archive memory",
   );
   assert.ok(Object.values(archiveDiscussions || {}).some(item => item.authorUid === owner.uid));
+  await click(ownerBrowser, '#societyExperienceDialog [data-action="close-dialog"]');
 
   await click(ownerBrowser, '[data-action="create-meeting"]');
   await setField(ownerBrowser, "#societyMeetingTitle", "A Fictional E2E Gathering");
@@ -619,6 +727,51 @@ try {
     "A Circle member does not receive the owner-only meeting control.",
   );
   assert.equal(
+    await memberBrowser.evaluate(`document.querySelector(".cr-goal-value")?.textContent.includes("18")`),
+    true,
+    "Every Circle member sees the saved annual book target.",
+  );
+  await waitForBrowser(
+    memberBrowser,
+    `document.querySelector(".cr-spoiler-hidden .cr-thread-text")?.hidden === true`,
+    "a spoiler note hidden by default for another reader",
+  );
+  await click(memberBrowser, ".cr-spoiler-hidden [data-action='toggle-spoiler']");
+  await waitForBrowser(
+    memberBrowser,
+    `document.querySelector(".cr-spoiler-hidden .cr-thread-text")?.hidden === false`,
+    "revealing the spoiler note",
+  );
+  await click(memberBrowser, ".cr-spoiler-hidden [data-action='toggle-spoiler']");
+  await waitForBrowser(
+    memberBrowser,
+    `document.querySelector(".cr-spoiler-hidden .cr-thread-text")?.hidden === true`,
+    "hiding the spoiler note again",
+  );
+  const discussionPostId = await ownerBrowser.evaluate(`Array.from(
+    document.querySelectorAll(".cr-thread[data-post-id]")
+  ).find(node => node.textContent.includes("authenticated browser note"))?.dataset.postId`);
+  assert.ok(discussionPostId, "The book-specific discussion has a stable thread ID.");
+  await setField(
+    memberBrowser,
+    `.cr-reply-form[data-post-id="${discussionPostId}"] input[name="message"]`,
+    "I noticed that detail too.",
+  );
+  await submit(memberBrowser, `.cr-reply-form[data-post-id="${discussionPostId}"]`);
+  const savedReply = await waitForDatabaseValue(
+    environment.authenticatedContext(member.uid, { email_verified: true }).database(),
+    `readerCirclesV2/${circleId}/discussion/${discussionPostId}/replies`,
+    value => Object.values(value || {}).some(reply => reply.message === "I noticed that detail too."),
+    "the member’s threaded reply",
+  );
+  assert.ok(Object.values(savedReply).some(reply => reply.message === "I noticed that detail too."));
+  await waitForBrowser(
+    memberBrowser,
+    `Array.from(document.querySelectorAll(".cr-replies"))
+      .some(node => node.textContent.includes("I noticed that detail too."))`,
+    "the persisted reply shown in the discussion thread",
+  );
+  assert.equal(
     await memberBrowser.evaluate(`document.querySelector(".cr-bookmark-update")?.textContent.trim()`),
     "Update my bookmark",
     "Members receive one self-service bookmark control, not controls for other readers.",
@@ -639,7 +792,43 @@ try {
   const attendance = (await get(ref(memberDb, `readerCirclesV2/${circleId}/societyRoom/meetings/${futureMeetingId}/attendance`))).val();
   assert.equal(attendance?.[member.uid], true);
 
-  await click(ownerBrowser, '[data-action="open-legacy"]');
+  await click(memberBrowser, `[data-action="archive-record"][data-record-id="${finishedBookId}"]`);
+  await waitForSelector(memberBrowser, "#societyArchivePersonalRating", "the member's archive rating controls");
+  await setField(memberBrowser, "#societyArchivePersonalRating", "3.5");
+  await setField(memberBrowser, "#societyArchiveReflection", "The last page made me pause.");
+  await setField(memberBrowser, "#societyArchiveFavorite", "Reading together at the table.");
+  await setField(memberBrowser, "#societyArchiveMilestone", "My first Circle archive note.");
+  await submit(memberBrowser, '#societyExperienceDialog form[data-society-form="archive-reflection"]');
+  await waitForDatabaseValue(
+    memberDb,
+    `readerCirclesV2/${circleId}/finishedBookRatings/The Lantern We Remember/${member.uid}`,
+    value => value?.rating === 3.5,
+    "the member's half-star archive rating",
+  );
+  await waitForDatabaseValue(
+    memberDb,
+    `readerCirclesV2/${circleId}/societyRoom/archiveNotes/${finishedBookId}/${member.uid}`,
+    value => value?.reflection === "The last page made me pause.",
+    "the member's personal archive reflection",
+  );
+  await waitForBrowser(
+    ownerBrowser,
+    `Array.from(document.querySelectorAll(".sa-archive-rating-meta"))
+      .some(node => node.textContent.includes("4.0"))`,
+    "the immediate collective-rating refresh in the other reader's room",
+  );
+  await click(ownerBrowser, `[data-action="archive-record"][data-record-id="${finishedBookId}"]`);
+  await waitForBrowser(
+    ownerBrowser,
+    `document.querySelectorAll(".cr-archive-contribution").length === 2 &&
+     Array.from(document.querySelectorAll(".cr-archive-contribution"))
+       .some(node => node.textContent.includes("The last page made me pause."))`,
+    "both readers' reflections and memories in the Society Archives",
+  );
+  await click(ownerBrowser, '#societyExperienceDialog [data-action="close-dialog"]');
+  await click(memberBrowser, '#societyExperienceDialog [data-action="close-dialog"]');
+
+  await ownerBrowser.evaluate(`window.showClubRoomTab("current")`);
   await click(ownerBrowser, '#currentPanel button[onclick="checkInForBook()"]');
   await waitForDatabaseValue(
     ownerDb,
@@ -647,7 +836,7 @@ try {
     value => value?.checkedIn === true,
     "the owner's reading-goal check-in",
   );
-  await click(memberBrowser, '[data-action="open-legacy"]');
+  await memberBrowser.evaluate(`window.showClubRoomTab("current")`);
   await click(memberBrowser, '#currentPanel button[onclick="checkInForBook()"]');
   await waitForDatabaseValue(
     memberDb,
