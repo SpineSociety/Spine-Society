@@ -95,18 +95,13 @@ No production data, live rules, or private backup was read, exported, imported, 
 3. Do not edit the rules or click **Publish**. If the page indicates unpublished edits or you cannot distinguish the deployed version from a draft, stop and ask the project owner before proceeding.
 4. Keep the snapshot out of GitHub. It contains rules/configuration, not reader data; provide it only through a private channel or compare it locally. Do not include access tokens or credentials.
 
-### Structural comparison of the latest attached export
+### Structural comparison of the current production rules
 
-Compared the available attached export (`Firebase_rules_1796333101866.txt`, 68,543 bytes; SHA-256 `56711c5769bc3289ae8fed74a51e734d0ade29370adb44ce98f2e2379f5f78ff`) with the exact tested candidate (`rules/reader-release-1-2-society-room-candidate.json`, SHA-256 `7b554558d2872703d62e787fed8a0b8f0830e5b52d5196e5a98bcbc493f98962`). This is a structural JSON comparison; whitespace and object-key ordering are ignored. **They do not match.** There are two structural differences; all other JSON structure and values match:
+On 2026-12-03 America/Los_Angeles / 2026-12-04 UTC, the owner supplied the complete current production Rules JSON directly from Firebase Console. A structural JSON comparison against the exact tested candidate (`rules/reader-release-1-2-society-room-candidate.json`, SHA-256 `7b554558d2872703d62e787fed8a0b8f0830e5b52d5196e5a98bcbc493f98962`) found an **exact match**; formatting and object-key order do not affect the comparison. The production document includes the full `readerCirclesV2["$clubId"].societyRoom` subtree and the candidate's `nextRead[".validate"]`, including the optional `startedAt` number check and the `sourceSocietyNominationId` selection-reference check. No structural differences were found.
 
-1. `rules.readerCirclesV2["$clubId"].societyRoom` is absent from the attachment. The tested candidate has that subtree, containing `bookmarks`, `nominations`, `votes`, `selections`, `nextSharedRead`, `archiveNotes`, `archiveDiscussions`, and `meetings` (including `attendance`). The attached file contains no `societyRoom` branch.
-2. `rules.readerCirclesV2["$clubId"].nextRead[".validate"]` is the earlier expression in the attachment. It does not include the tested candidate's optional `startedAt` number check or `sourceSocietyNominationId` string/existing-selection check.
+**Release effect: Firebase rules compatibility is satisfied. No additional Firebase rules deployment is necessary.** The earlier file `Firebase_rules_1796333101866.txt` (68,543 bytes; SHA-256 `56711c5769bc3289ae8fed74a51e734d0ade29370adb44ce98f2e2379f5f78ff`) was an older snapshot and is superseded by the complete current JSON the owner supplied. Do not use that stale attachment as the production-rules baseline.
 
-**Release effect:** the attached export has root `.read` and `.write` set to `false`, and no ancestor read/write grant for these child paths in an existing Circle. With the `societyRoom` subtree missing, Circle reads and writes for those features fail closed; this is a functionality blocker, not a permission expansion. The old `nextRead` validation retains the existing member-only write rule, but lacks the candidate's shape and selection-reference validation for those optional fields; this is a data-integrity/security-hardening gap, not a widened writer audience. The rules-release requirement is **not satisfied** by this attachment.
-
-The attachment timestamp corresponds to December 3, 2026, not a newer timestamp in this workspace. Confirm that it is the export from the exact current production project and Realtime Database instance. If a different fresh export was intended, provide that file for the same structural comparison. If this is the correct current export, the candidate rules still need separate approval and deployment before the Circle persistence paths are fully available. No rules or app code were changed, and nothing was deployed.
-
-The prior comparison found about 70 additive Society Room rule entries and the `nextRead` validator extension. No Firebase config change or data migration is proposed. PR #31 itself changes no Firebase rules/configuration.
+No rules, Firebase configuration, or application code were changed, and no tests were rerun for this comparison. The Society candidate rules remain unchanged and PR #31 itself changes no Firebase rules/configuration. This finding satisfies the rules-compatibility gate; it does not authorize a merge, publish, or any future rules change.
 
 Official console guidance: [Firebase Realtime Database data export](https://firebase.google.com/docs/database/manage-data-console) (Data tab) and [Firebase Security Rules management](https://firebase.google.com/docs/rules/manage-deploy). For a rules snapshot, use the **Rules** tab, not the Data-tab JSON export.
 
@@ -133,7 +128,7 @@ Realtime Database data export does not include Firebase Authentication users, id
 
 Before any separately authorized publication, record who can recover, an acceptable recovery point/time, the pre-change web revision/rules, and an approved rollback sequence. Restore exercises must never send emails or other external notifications.
 
-The proposed Society rules remain local and unchanged. Candidate permission tests do not prove deployed rule coverage. Before any later rules deployment, compare the fresh live export against the candidate while preserving all existing roots; review the additive Society Room paths and the intentional optional queued-source validator extension on the existing `nextRead` record. Do not describe the candidate as literally append-only at every existing rule.
+The proposed Society rules remain local and unchanged; the current production Rules JSON was structurally confirmed to match them. No rules deployment is needed for this release. If production rules are changed later, take a new Rules-tab snapshot and compare it with the reviewed candidate before any separate deployment decision. The `nextRead` validator extension remains an intentional change within the candidate, not a claim that the candidate is literally append-only at every existing rule.
 
 New Circle room data is scoped under `readerCirclesV2/$circleId/societyRoom`; existing account, collection, profile, invitation, and Circle data paths are retained. No production migration is performed or authorized.
 
@@ -145,22 +140,30 @@ New Circle room data is scoped under `readerCirclesV2/$circleId/societyRoom`; ex
 | Technical verification | See results below | Complete serial suite, authenticated journey, and isolated rules checks must pass. |
 | Artwork rights | **Unresolved release gate** | Generation-time evidence/terms or permissions for the Society images, botanical derivative, and inherited Nook/shelf/binding/brand assets; retain all approved artwork unchanged. |
 | Production backup recovery | **Not demonstrated** | Private recoverable backup and isolated restore evidence, including separate Auth/configuration recovery inventory. |
-| Live rules compatibility | **Not satisfied by the attached export** | Missing Society Room rules subtree and missing optional-field validation on `nextRead`; confirm correct project/instance or authorize a separate rules deployment. |
+| Live rules compatibility | **Satisfied** | Owner-provided current production Rules JSON structurally matches the tested candidate; no additional Firebase deployment is required. |
 | Photo privacy | **Decision required** | Accept/disclose existing verified-reader-wide photo access and legacy external URLs, or authorize separate privacy work. |
-| Merge/rules deployment/publication | **Blocked pending final authorization** | Separate explicit user authorization; PR #31 stays draft. |
+| Merge/publication | **Blocked pending final authorization** | Separate explicit user authorization; PR #31 stays draft. No current Firebase rules deployment is required. |
 
 ## One owner checklist
 
-- [ ] **Rights evidence:** cover these exact files:
+- [x] **Artwork provenance investigation:** reviewed saved prompts/history, design checkpoints, provenance registers, Git history, image metadata, and copy hashes. Origins and evidence limits are recorded in `ASSET_PROVENANCE.md`; file identity does not establish commercial rights.
+- [ ] **Rights evidence:** provide/confirm the following:
   - Society art: `assets/society-lounge-victorian-room.webp`, `assets/society-lounge-intimate-english-club.jpg`, `assets/society-circle-overhead-walnut-table.jpg`, `assets/society-shelf-botanical-wallpaper-seamless.jpg`.
   - Reused shelf/binding/brand: `assets/walnut-shelf-ledge.jpg`, `assets/alcove-binding-material.jpg`, `assets/alcove-cloth-binding-v2.jpg`, `assets/alcove-cinematic-leather-v1.jpg`, `assets/spine-society-monogram-complete.png`, `public/images/library-realism/spine-society-official-emblem.png`.
   - Existing Nook/library art: `assets/nook-living-room-continuous-v1.jpg`, `assets/nook-living-room-masthead-extended.png`, `assets/nook-rainy-afternoon-raw.jpg`, `assets/nook-rainy-sanctuary-blend-final.jpg`, `assets/alcove-cinematic-cloth-v1.jpg`, `assets/alcove-cinematic-shelf-v1-trimmed.png`, `assets/alcove-cinematic-wall-v1.jpg`, `assets/alcove-wall-panel-v2.jpg`, `assets/library-architectural-walnut-v1.jpg`, `assets/nook-antique-side-table-empty.jpg`, and `assets/nook-built-in-walnut-empty.jpg`.
 
-  Evidence means the exact AI generation record and applicable generation-date terms plus confirmation of no unlicensed third-party reference inputs; the wallpaper's original source and commercial license permitting this derivative; or creator, commission, or stock-license proof for inherited art. If a right cannot be established, keep publication blocked; do not replace or modify approved artwork.
-- [ ] **Fresh rules:** the attached export did not match the tested candidate. Confirm it came from the correct current project/instance, or provide the intended fresh Rules-tab export for comparison. If the attached file is correct, separately authorize the candidate rules deployment; do not click Publish during the read-only comparison.
+  - Replit Lounge hero: the generation origin is user-reported, but the original job/prompt is not in the workspace. Provide its generation record and applicable commercial-use terms, or written confirmation from Replit for the service/account at generation time; confirm whether any third-party reference was used.
+  - Replit Round Table: its December 2, 2026 text-prompt origin and no-external-reference note are recorded in the design checkpoint and confirmed by the user. Provide/confirm the applicable commercial-use terms for that generation.
+  - ChatGPT Victorian fallback: provide the original conversation/output record to map this exact file to the generated output, the generation date/terms, and confirmation of whether any third-party reference/input was used.
+  - Botanical wallpaper: identify the original creator/source and provide ownership or license/permission covering commercial use and the seamless derivative. The supplied upload and prototype copy match byte-for-byte; that does not establish who created it.
+  - Reused shelf, binding, Nook, and Society-brand assets listed above: provide the source/creator and commercial-use license, commission, or prior written permission for each. The retained register found no matching receipt or creation log.
+  - The Victorian inspiration upload is not in the candidate. Its rights are only needed if it was used as a third-party input to the Victorian output or is later reused/distributed.
+  - Cormorant Garamond, DM Sans, Courier Prime, and Inter are covered by the recorded SIL Open Font License 1.1; no owner evidence is currently needed for those fonts. Circle portraits are inline SVG/CSS, not separate image files.
+
+- [x] **Live rules:** current production Rules JSON structurally matches the tested candidate; no additional Firebase deployment is required.
 - [ ] **Private recovery:** export and restore the database backup locally using the emulator steps above; separately confirm the owner's Auth-account/provider recovery route. Return only non-sensitive verification facts. Keep the raw backup and all Auth material on the owner's computer.
 - [ ] **Photo audience:** explicitly accept the existing verified-reader-wide photo visibility and legacy external-image behavior for this release, or pause release for separately approved privacy work.
-- [ ] **Release authorization:** after rights, recovery, and rules are resolved, separately authorize any necessary Firebase rules deployment and separately authorize marking PR #31 ready, merging, and GitHub Pages publication.
+- [ ] **Release authorization:** after artwork rights, private recovery, and the photo-privacy decision are resolved, separately authorize marking PR #31 ready, merging, and GitHub Pages publication. No Firebase rules deployment is currently needed; any future rule change still requires separate approval.
 
 Friends remain paused/deferred, and threaded replies/spoiler controls are future improvements—not checklist items or publication blockers. No data migration is planned.
 
