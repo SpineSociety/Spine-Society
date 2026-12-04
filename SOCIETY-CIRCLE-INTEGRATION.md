@@ -1,3 +1,12 @@
+# Current release checkpoint
+
+This is the historical integration assessment. For the physically approved,
+cosmetically locked Lounge/Circle candidate, final verification, draft PR #31,
+and remaining release blockers, use `SOCIETY-CIRCLE-RELEASE-READINESS.md`.
+Older references below to a pending visual review or original integration branch
+are not the current approval status. No merge, Firebase rules deployment, or
+publication is authorized.
+
 # Society Lounge integration candidate
 
 ## Scope and checkpoint

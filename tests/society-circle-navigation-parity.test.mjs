@@ -5,10 +5,11 @@ import { startBrowser, startLocalApp, pause } from "./helpers/local-browser.mjs"
 async function waitForApp(browser) {
   const started = Date.now();
   while (Date.now() - started < 15000) {
-    if (await browser.evaluate(`typeof window.showScreen === "function"`)) return;
+    if (await browser.evaluate(`typeof window.showScreen === "function" &&
+      window.__mobileLayoutTest?.authReady === true`)) return;
     await pause(100);
   }
-  throw new Error("The local application did not finish loading its screen navigation.");
+  throw new Error("The local application did not finish loading its navigation and fictional account.");
 }
 
 test("Society Lounge restores the approved hero, cards, invitations, and sticky masthead", async () => {

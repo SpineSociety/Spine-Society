@@ -175,7 +175,15 @@ async function waitForDatabaseValue(database, path, predicate, label, timeoutMs 
     if (predicate(value)) return value;
     await pause(100);
   }
-  throw new Error(`Timed out waiting for ${label} in the emulator database`);
+  const archiveState = ownerBrowser ? await ownerBrowser.evaluate(`({
+    open: document.getElementById("societyExperienceDialog")?.open,
+    reflection: document.getElementById("societyArchiveReflection")?.value,
+    favorite: document.getElementById("societyArchiveFavorite")?.value,
+    milestone: document.getElementById("societyArchiveMilestone")?.value,
+    toast: document.getElementById("toast")?.textContent,
+    activeScreen: document.querySelector(".screen.active")?.id
+  })`) : {};
+  throw new Error(`Timed out waiting for ${label} in the emulator database; fictional browser state=${JSON.stringify(archiveState)}`);
 }
 
 async function submit(browser, selector) {
@@ -546,6 +554,8 @@ try {
 
   await click(ownerBrowser, `[data-action="archive-record"][data-record-id="${finishedBookId}"]`);
   await waitForSelector(ownerBrowser, "#societyArchiveReflection", "the archive memory record");
+  // Reproduce a native close queued by the prior dialog after a new one opens.
+  await ownerBrowser.evaluate(`document.getElementById("societyExperienceDialog").dispatchEvent(new Event("close"))`);
   await click(ownerBrowser, '#societyExperienceDialog [data-action="memory-rating"][data-rating="4"]');
   await setField(ownerBrowser, "#societyArchiveReflection", "The rain-soaked ending stayed with me.");
   await setField(ownerBrowser, "#societyArchiveFavorite", "Our conversation about the lantern.");

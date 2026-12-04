@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import { existsSync } from "node:fs";
 import * as model from "../library-arrangement-model.mjs";
 import * as v4 from "../approved-v4/arrangement.mjs";
 import { hydrateArrangementV2, serializeArrangementV2 } from "../library-arrangement-v2.mjs";
@@ -31,7 +32,12 @@ function compare(scene, actual, fn, ...args) {
 }
 
 test("V4 geometry differs only by the Pages-safe import and the helper is byte-identical", async () => {
-  const source = new URL("../../../artifacts/mockup-sandbox/src/components/mockups/my-library-grand-collectors-v4/", import.meta.url);
+  const sourceCandidates = [
+    new URL("../../../artifacts/mockup-sandbox/src/components/mockups/my-library-grand-collectors-v4/", import.meta.url),
+    new URL("../../../../artifacts/mockup-sandbox/src/components/mockups/my-library-grand-collectors-v4/", import.meta.url),
+  ];
+  const source = sourceCandidates.find(candidate => existsSync(new URL("_arrangement.mjs", candidate)));
+  assert.ok(source, "The approved V4 source must be present at the repository root or its workspace sibling.");
   assert.equal(await readFile(new URL("../approved-v4/arrangement.mjs", import.meta.url), "utf8"),
     (await readFile(new URL("_arrangement.mjs", source), "utf8")).replace('from "./_approvedShelfLayout.mjs"', 'from "./approvedShelfLayout.mjs"'));
   assert.deepEqual(await readFile(new URL("../approved-v4/approvedShelfLayout.mjs", import.meta.url)),

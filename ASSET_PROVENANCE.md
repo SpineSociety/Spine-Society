@@ -2,6 +2,13 @@
 
 This register records what can be confirmed from the workspace and attached project materials. A file being present in the approved prototype or copied into this candidate is not proof of authorship or a commercial-use license. No artwork has been regenerated, altered, or cleared by this integration candidate.
 
+**Final checkpoint note:** the user has visually approved the corrected integrated
+Lounge and Reading Circle on a physical iPhone and locked the design. This register
+retains the earlier provenance evidence and unresolved permissions; the final
+checkpoint does not repeat the legal/terms audit or turn visual approval into
+commercial clearance. Preserve the approved files unchanged. Current release
+requirements and blockers are in `SOCIETY-CIRCLE-RELEASE-READINESS.md`.
+
 | Candidate asset | Known source | Generation / external-source finding | Commercial-use status |
 |---|---|---|---|
 | `assets/society-lounge-intimate-english-club.jpg` | Reused unchanged from the approved Society Lounge entry flow. The user recovered that it was generated through Replit during prototype development. | User-reported generation history; no original Replit job record is included in the candidate. | Replit's media-generation guidance says generated images are created for the user's use, but current Replit docs/Terms do not expressly establish ownership or commercial-use rights for AI-generated outputs. Confirm the terms applicable at generation time. |

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
+import { runInNewContext } from "node:vm";
 import { renderSocietyCircleExperience } from "../society-circle-experience.mjs";
 
 const minimalState = (overrides = {}) => ({
@@ -15,6 +16,33 @@ const minimalState = (overrides = {}) => ({
   goalCount: 0,
   goalTarget: 0,
   ...overrides,
+});
+
+test("a delayed dialog close cannot clear a newly opened archive record", async () => {
+  const source = await readFile(new URL("../script.js", import.meta.url), "utf8");
+  const start = source.indexOf('document.getElementById("societyExperienceDialog")?.addEventListener("close",');
+  const end = source.indexOf("\n\nwindow.returnToSocietyRoom", start);
+  assert.ok(start >= 0 && end > start);
+  let onClose;
+  const stopped = [];
+  const dialog = { open: true, addEventListener: (_event, callback) => { onClose = callback; } };
+  const record = { id: "fictional-reopened-memory" };
+  const context = {
+    document: { getElementById: () => dialog },
+    societyCirclePendingArchiveBook: record,
+    societyCirclePendingDrawId: "fictional-pending-draw",
+    circleSession: { stop: key => stopped.push(key) },
+  };
+  runInNewContext(source.slice(start, end), context);
+  onClose();
+  assert.equal(context.societyCirclePendingArchiveBook, record);
+  assert.equal(context.societyCirclePendingDrawId, "fictional-pending-draw");
+  assert.deepEqual(stopped, []);
+  dialog.open = false;
+  onClose();
+  assert.equal(context.societyCirclePendingArchiveBook, null);
+  assert.equal(context.societyCirclePendingDrawId, null);
+  assert.equal(stopped.length, 5, "A real close still detaches the archive listeners.");
 });
 
 test("empty Society Shelf and Archives retain the approved wallpaper and walnut ledges", async () => {

@@ -2880,6 +2880,9 @@ document.addEventListener("change", event => {
     : "";
 });
 document.getElementById("societyExperienceDialog")?.addEventListener("close", () => {
+  // Native close events are queued. A previous dialog can close and reopen
+  // before its event arrives; do not clear the newly opened room record.
+  if (document.getElementById("societyExperienceDialog")?.open) return;
   societyCirclePendingDrawId = null;
   societyCirclePendingArchiveBook = null;
   for (const key of [
