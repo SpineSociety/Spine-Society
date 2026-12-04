@@ -33,8 +33,16 @@ function changedPaths(before, after, path = "") {
   return paths;
 }
 
-test("candidate rules only add Society Room permissions and optional read metadata", () => {
+test("candidate rules preserve baseline and add only Circle interaction paths", () => {
   assert.deepEqual(changedPaths(baseline, candidate), [
+    "changed /rules/readerCirclesV2/$clubId/discussion/$postId/.validate",
+    "added /rules/readerCirclesV2/$clubId/discussion/$postId/bookId",
+    "added /rules/readerCirclesV2/$clubId/discussion/$postId/bookTitle",
+    "added /rules/readerCirclesV2/$clubId/discussion/$postId/chapter",
+    "added /rules/readerCirclesV2/$clubId/discussion/$postId/replies",
+    "added /rules/readerCirclesV2/$clubId/discussion/$postId/spoiler",
+    "changed /rules/readerCirclesV2/$clubId/finishedBookRatings/$bookKey/$uid/.validate",
+    "changed /rules/readerCirclesV2/$clubId/finishedBookRatings/$bookKey/$uid/rating/.validate",
     "changed /rules/readerCirclesV2/$clubId/nextRead/.validate",
     "added /rules/readerCirclesV2/$clubId/societyRoom",
   ]);
