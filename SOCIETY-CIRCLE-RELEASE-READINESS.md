@@ -2,15 +2,17 @@
 
 ## Decision summary
 
-**Visual design: FINAL AND LOCKED. Release authorization: NOT GIVEN.**
+**Visual design: FINAL AND LOCKED. Public beta release: AUTHORIZED. Commercial launch: NOT authorized by this beta approval.**
 
 The user approved the corrected integrated Society Lounge and individual Reading Circle after physical iPhone testing. No further cosmetic changes, artwork modifications, or artwork replacements are authorized. The visual baseline is the corrected candidate at `fb77b32cbafe56b6fcd17baea77f596fc17ebbbb`. This checkpoint changes no HTML, room CSS, room-rendering markup, or artwork.
 
-**Current candidate:** `agent/society-circle-followup-2026`, based on `53eb49347c6f0addf1a14d096a85b1a50d35174b`. **Draft PR #31:** https://github.com/SpineSociety/Spine-Society/pull/31. Earlier PR #30/test reports describe the predecessor and are not the current release decision. No merge, publication, production data access, Firebase configuration/rules deployment, or migration was performed for this checkpoint.
+On 2026-12-04, the user authorized merging PR #31 and publishing it through the existing official GitHub Pages site for a friends-and-family beta. The site remains public, existing email and Google account creation/sign-in remain available, and access is not restricted to invitees. The user specifically authorized preserving current profile-photo visibility and all existing account permissions. This beta authorization does not clear artwork rights, prove backup recovery, or complete the broader privacy/commercial-release audit; those remain open for later review. Do not publish through Replit, change Firebase rules/configuration, migrate data, or replace/modify approved artwork.
+
+**Release candidate:** `agent/society-circle-followup-2026`, based on `53eb49347c6f0addf1a14d096a85b1a50d35174b`. **PR #31:** https://github.com/SpineSociety/Spine-Society/pull/31. Earlier PR #30/test reports describe the predecessor and are not the current release decision. This checkpoint preserves the existing public GitHub Pages release path; it does not authorize an official commercial launch.
 
 The only application behavior correction in this checkpoint ignores an obsolete native dialog-close event if the same dialog has reopened. Otherwise that delayed event can clear the new archive record and detach its listeners. Regression coverage checks both a delayed close and normal close cleanup.
 
-**The Wheel of Stories is not started.** It is the next design phase only after this release checkpoint is finalized. Finalizing verification does not itself authorize publishing.
+**The Wheel of Stories is not started.** It is the next design phase after the beta publication is verified live.
 
 ## Society-specific asset rights
 
@@ -126,23 +128,24 @@ The simplest private recovery check keeps the raw database file on the owner's o
 
 Realtime Database data export does not include Firebase Authentication users, identity-provider settings, or recovery credentials. Record the owner's separate Auth recovery route; do not export or send credentials, refresh tokens, or account dumps to this workspace. A database-only restore is not a complete sign-in recovery test.
 
-Before any separately authorized publication, record who can recover, an acceptable recovery point/time, the pre-change web revision/rules, and an approved rollback sequence. Restore exercises must never send emails or other external notifications.
+Before a later commercial launch, record who can recover, an acceptable recovery point/time, the pre-change web revision/rules, and an approved rollback sequence. Restore exercises must never send emails or other external notifications. The user has explicitly deferred this audit for the beta; recovery is not demonstrated or marked complete.
 
 The proposed Society rules remain local and unchanged; the current production Rules JSON was structurally confirmed to match them. No rules deployment is needed for this release. If production rules are changed later, take a new Rules-tab snapshot and compare it with the reviewed candidate before any separate deployment decision. The `nextRead` validator extension remains an intentional change within the candidate, not a claim that the candidate is literally append-only at every existing rule.
 
 New Circle room data is scoped under `readerCirclesV2/$circleId/societyRoom`; existing account, collection, profile, invitation, and Circle data paths are retained. No production migration is performed or authorized.
 
-## Release blockers and decisions
+## Beta release decision and remaining commercial-release requirements
 
 | Gate | State at this checkpoint | Required evidence / decision |
 |---|---|---|
 | Visual approval | **Satisfied and locked** | User's physical iPhone approval; no cosmetic work authorized. |
 | Technical verification | See results below | Complete serial suite, authenticated journey, and isolated rules checks must pass. |
-| Artwork rights | **Unresolved release gate** | Generation-time evidence/terms or permissions for the Society images, botanical derivative, and inherited Nook/shelf/binding/brand assets; retain all approved artwork unchanged. |
-| Production backup recovery | **Not demonstrated** | Private recoverable backup and isolated restore evidence, including separate Auth/configuration recovery inventory. |
+| Public beta access | **Authorized as-is** | GitHub Pages is publicly accessible and the existing email/Google sign-up flow remains open. Friends-and-family is the intended audience, not a technical access boundary. |
+| Artwork rights | **Unresolved; deferred commercial audit** | Generation-time evidence/terms or permissions for the Society images, botanical derivative, and inherited Nook/shelf/binding/brand assets. Beta authorization is not commercial-use clearance. |
+| Production backup recovery | **Not demonstrated; deferred commercial audit** | A privately held recoverable backup and isolated restore, including separate Auth/configuration recovery inventory, remain outstanding. |
 | Live rules compatibility | **Satisfied** | Owner-provided current production Rules JSON structurally matches the tested candidate; no additional Firebase deployment is required. |
-| Photo privacy | **Decision required** | Accept/disclose existing verified-reader-wide photo access and legacy external URLs, or authorize separate privacy work. |
-| Merge/publication | **Blocked pending final authorization** | Separate explicit user authorization; PR #31 stays draft. No current Firebase rules deployment is required. |
+| Photo privacy | **Current behavior accepted for beta; audit open** | Preserve verified-reader-wide photo visibility and legacy external URL behavior. Comprehensive privacy review remains for commercial release. |
+| Merge/publication | **Authorized for beta** | Merge PR #31 and publish through the existing official GitHub Pages site. Do not publish through Replit or deploy Firebase rules. |
 
 ## One owner checklist
 
@@ -161,9 +164,10 @@ New Circle room data is scoped under `readerCirclesV2/$circleId/societyRoom`; ex
   - Cormorant Garamond, DM Sans, Courier Prime, and Inter are covered by the recorded SIL Open Font License 1.1; no owner evidence is currently needed for those fonts. Circle portraits are inline SVG/CSS, not separate image files.
 
 - [x] **Live rules:** current production Rules JSON structurally matches the tested candidate; no additional Firebase deployment is required.
-- [ ] **Private recovery:** export and restore the database backup locally using the emulator steps above; separately confirm the owner's Auth-account/provider recovery route. Return only non-sensitive verification facts. Keep the raw backup and all Auth material on the owner's computer.
-- [ ] **Photo audience:** explicitly accept the existing verified-reader-wide photo visibility and legacy external-image behavior for this release, or pause release for separately approved privacy work.
-- [ ] **Release authorization:** after artwork rights, private recovery, and the photo-privacy decision are resolved, separately authorize marking PR #31 ready, merging, and GitHub Pages publication. No Firebase rules deployment is currently needed; any future rule change still requires separate approval.
+- [ ] **Commercial artwork audit:** the exact assets and required evidence are listed above. Keep this open; do not treat beta authorization as rights clearance or modify/replace approved artwork.
+- [ ] **Commercial backup recovery:** private export/restore and separate Auth/provider recovery remain unverified and are deferred until the commercial-release audit.
+- [x] **Beta photo decision:** retain current verified-reader-wide visibility and legacy external-image behavior. This accepts the current behavior for beta only; the comprehensive privacy audit remains open.
+- [x] **Beta publication authorization:** user authorized merge and publication through the public GitHub Pages site, with existing public registration and account permissions unchanged. Do not publish through Replit or deploy Firebase rules.
 
 Friends remain paused/deferred, and threaded replies/spoiler controls are future improvements—not checklist items or publication blockers. No data migration is planned.
 
@@ -216,8 +220,8 @@ Raw local Auth Emulator logs can contain fictional verification tokens; they are
 
 ## Rollback and preservation
 
-- Before release: the candidate stays on its draft branch; rejecting it does not require any production rollback.
-- After a future separately authorized web release: reverting the web changes must not delete Circle rooms, personal library records, profile photos, bookmarks, arrangements, discussions, invitations, or historical Friends data.
+- This beta release changes the website only. No Firebase rules deployment, account migration, or production data migration is authorized or required by PR #31.
+- Reverting the web changes must not delete Circle rooms, personal library records, profile photos, bookmarks, arrangements, discussions, invitations, or historical Friends data.
 - If rules are separately approved later: preserve the fresh pre-deployment rules and privately verified backup first, and review whether reverting rules would temporarily deny access to new room records. Never delete those records as a shortcut.
 - A bulk production data restore is not a web rollback. It can overwrite writes made after backup capture and requires its own explicit approval and reconciliation plan.
-- No merge, Firebase rules deployment, publishing, or Wheel of Stories work is included in this checkpoint.
+- This beta authorization does not close the artwork, backup-recovery, or comprehensive privacy audit for a later commercial release. Begin The Wheel of Stories only after the Pages beta is verified live.
