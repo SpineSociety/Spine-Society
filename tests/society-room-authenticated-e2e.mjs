@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
@@ -30,10 +31,13 @@ const mime = {
   ".webp": "image/webp",
   ".svg": "image/svg+xml",
 };
-const require = createRequire(new URL(
-  "../../../artifacts/spine-society-phase3-integration/security-testing-rtdb-rules-2026-11-11/package.json",
-  import.meta.url,
-));
+const rulesPackage = [
+  resolve(root, "../artifacts/spine-society-phase3-integration/security-testing-rtdb-rules-2026-11-11/package.json"),
+  resolve(root, "../../artifacts/spine-society-phase3-integration/security-testing-rtdb-rules-2026-11-11/package.json"),
+  resolve(root, "../../../artifacts/spine-society-phase3-integration/security-testing-rtdb-rules-2026-11-11/package.json"),
+].find(existsSync);
+if (!rulesPackage) throw new Error("The local rules-test dependencies are not installed in this workspace.");
+const require = createRequire(rulesPackage);
 const { initializeTestEnvironment } = require("@firebase/rules-unit-testing");
 const { ref, set, get } = require("firebase/database");
 
@@ -76,12 +80,15 @@ async function createVerifiedUser(email, displayName) {
   return { uid: created.localId, email, displayName };
 }
 
-function userRecord(user, clubRole) {
+function userRecord(user, clubRole, withPhoto = false) {
   return {
     email: user.email,
     username: user.displayName.replace(/\s+/g, ""),
     displayName: user.displayName,
-    avatar: "📚",
+    avatar: withPhoto ? "photo" : "📚",
+    ...(withPhoto
+      ? { avatarPhoto: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/v1sAAAAASUVORK5CYII=" }
+      : {}),
     readerProfile: { biography: "", currentlyReadingBookId: "" },
     library: {
       "preserved-personal-book": {
@@ -142,6 +149,17 @@ async function click(browser, selector) {
   assert.equal(clicked, true, `Expected a clickable control: ${selector}`);
 }
 
+async function clickText(browser, selector, text) {
+  const clicked = await browser.evaluate(`(() => {
+    const target = [...document.querySelectorAll(${JSON.stringify(selector)})]
+      .find(node => node.textContent.trim() === ${JSON.stringify(text)});
+    if (!target) return false;
+    target.click();
+    return true;
+  })()`);
+  assert.equal(clicked, true, `Expected a control labeled: ${text}`);
+}
+
 function waitForSelector(browser, selector, label) {
   return waitForBrowser(
     browser,
@@ -157,7 +175,15 @@ async function waitForDatabaseValue(database, path, predicate, label, timeoutMs 
     if (predicate(value)) return value;
     await pause(100);
   }
-  throw new Error(`Timed out waiting for ${label} in the emulator database`);
+  const archiveState = ownerBrowser ? await ownerBrowser.evaluate(`({
+    open: document.getElementById("societyExperienceDialog")?.open,
+    reflection: document.getElementById("societyArchiveReflection")?.value,
+    favorite: document.getElementById("societyArchiveFavorite")?.value,
+    milestone: document.getElementById("societyArchiveMilestone")?.value,
+    toast: document.getElementById("toast")?.textContent,
+    activeScreen: document.querySelector(".screen.active")?.id
+  })`) : {};
+  throw new Error(`Timed out waiting for ${label} in the emulator database; fictional browser state=${JSON.stringify(archiveState)}`);
 }
 
 async function submit(browser, selector) {
@@ -296,7 +322,7 @@ try {
   await environment.withSecurityRulesDisabled(async context => {
     const database = context.database();
     await set(ref(database, `users/${owner.uid}`), userRecord(owner, "owner"));
-    await set(ref(database, `users/${member.uid}`), userRecord(member, "member"));
+    await set(ref(database, `users/${member.uid}`), userRecord(member, "member", true));
     await set(ref(database, `users/${outsider.uid}`), {
       ...userRecord(outsider, "visitor"),
       clubs: { [circleId]: { role: "forged-index-only" } },
@@ -312,6 +338,13 @@ try {
         members: {
           [owner.uid]: { role: "owner", joinedAt: 100 },
           [member.uid]: { role: "member", joinedAt: 100 },
+        },
+        requests: {
+          [outsider.uid]: {
+            status: "approved",
+            requestedAt: 309,
+            invitationId: "fictional-invitation-001",
+          },
         },
       },
       collection: {
@@ -339,7 +372,17 @@ try {
           createdAt: 250,
         },
       },
-      featuredVolume: { currentGoal: "Chapters 1–5", goalTarget: 12 },
+      featuredVolume: {
+        currentGoal: "Chapters 1–5",
+        goalTarget: 12,
+        checkins: {
+          [member.uid]: {
+            checkedIn: true,
+            checkedInAt: 150,
+            displayName: member.displayName,
+          },
+        },
+      },
       societyRoom: {
         bookmarks: {
           [owner.uid]: {
@@ -378,13 +421,61 @@ try {
         },
       },
     });
+    await set(ref(database,
+      `circleInvitations/${outsider.uid}/${circleId}/fictional-invitation-001`), {
+      clubId: circleId,
+      issuedBy: owner.uid,
+      issuedAt: 310,
+      status: "offered",
+    });
   });
 
   ownerBrowser = await openAs(owner);
+  const ownerDb = environment.authenticatedContext(owner.uid, { email_verified: true }).database();
+  assert.equal(
+    await ownerBrowser.evaluate(`document.getElementById("societyLoungeCircleCount").textContent`),
+    "1",
+    "A live, confirmed membership appears in the Lounge count.",
+  );
   const ownerProgress = await ownerBrowser.evaluate(
     `document.querySelector(".cr-progress-shared")?.getAttribute("aria-valuenow")`,
   );
   assert.equal(ownerProgress, "30", "Shared progress averages participating members.");
+  await click(ownerBrowser, '[data-action="open-legacy"]');
+  await waitForBrowser(
+    ownerBrowser,
+    `document.getElementById("currentPanel")?.classList.contains("active") &&
+     document.getElementById("societyCircleExperience")?.hidden === true`,
+    "the existing Circle goal tools",
+  );
+  await click(ownerBrowser, "#currentPanel .goal-details-btn");
+  await waitForBrowser(
+    ownerBrowser,
+    `document.getElementById("readingGoalModal")?.style.display === "flex"`,
+    "the reading goal editor",
+  );
+  await clickText(ownerBrowser, "#readingGoalModal button", "Edit Goal");
+  await setField(ownerBrowser, "#goalStartChapter", "2");
+  await setField(ownerBrowser, "#goalEndChapter", "6");
+  await clickText(ownerBrowser, "#readingGoalModal button", "Save Goal");
+  await waitForDatabaseValue(
+    ownerDb,
+    `readerCirclesV2/${circleId}/featuredVolume/currentGoal`,
+    value => value === "Chapters 2–6",
+    "the updated Circle reading goal",
+  );
+  assert.equal(
+    (await get(ref(ownerDb, `readerCirclesV2/${circleId}/featuredVolume/checkins/${member.uid}`))).val()?.checkedIn,
+    true,
+    "Editing a goal preserves each member's separate check-in.",
+  );
+  await clickText(ownerBrowser, "#readingGoalModal button", "Close");
+  await click(ownerBrowser, ".society-room-return");
+  await waitForBrowser(
+    ownerBrowser,
+    `document.getElementById("societyCircleExperience")?.hidden === false`,
+    "the Society Room after goal editing",
+  );
   assert.equal(
     await ownerBrowser.evaluate(`document.querySelector(".cr-meeting-create") !== null`),
     true,
@@ -398,10 +489,32 @@ try {
   await setField(ownerBrowser, "#societyBookmarkTotal", "300");
   await submit(ownerBrowser, '#societyExperienceDialog form[data-society-form="bookmark"]');
   await waitForBrowser(ownerBrowser, `document.querySelector(".cr-progress-shared")?.getAttribute("aria-valuenow") === "45"`, "shared progress after the owner's bookmark update");
-  const ownerDb = environment.authenticatedContext(owner.uid, { email_verified: true }).database();
   let stored = (await get(ref(ownerDb, `readerCirclesV2/${circleId}/societyRoom/bookmarks/${owner.uid}`))).val();
   assert.equal(stored.value, 150);
   assert.equal(stored.percent, 50);
+
+  await ownerBrowser.send("Page.reload", { ignoreCache: true });
+  await waitForBrowser(
+    ownerBrowser,
+    `document.readyState === "complete" &&
+     document.getElementById("mainApp")?.style.display === "block" &&
+     document.getElementById("societyLoungeCircleCount")?.textContent === "1"`,
+    "the owner's saved Circle state after a page reload",
+  );
+  await click(ownerBrowser, ".society-lounge-enter");
+  await waitForBrowser(
+    ownerBrowser,
+    `document.querySelector("#societyLoungeScreen").classList.contains("active")`,
+    "the Lounge after reload",
+  );
+  await click(ownerBrowser, `#societyLoungeCircleList [data-circle-id="${circleId}"]`);
+  await waitForBrowser(
+    ownerBrowser,
+    `document.querySelector(".cr-progress-shared")?.getAttribute("aria-valuenow") === "45" &&
+     Array.from(document.querySelectorAll(".cr-member-row"))
+       .some(row => row.textContent.includes("50%"))`,
+    "persisted shared and personal bookmark progress after reload",
+  );
 
   await setField(ownerBrowser, "#societyCircleDiscussionInput", "The first authenticated browser note.");
   await submit(ownerBrowser, '.cr-note-form[data-society-form="discussion"]');
@@ -441,6 +554,8 @@ try {
 
   await click(ownerBrowser, `[data-action="archive-record"][data-record-id="${finishedBookId}"]`);
   await waitForSelector(ownerBrowser, "#societyArchiveReflection", "the archive memory record");
+  // Reproduce a native close queued by the prior dialog after a new one opens.
+  await ownerBrowser.evaluate(`document.getElementById("societyExperienceDialog").dispatchEvent(new Event("close"))`);
   await click(ownerBrowser, '#societyExperienceDialog [data-action="memory-rating"][data-rating="4"]');
   await setField(ownerBrowser, "#societyArchiveReflection", "The rain-soaked ending stayed with me.");
   await setField(ownerBrowser, "#societyArchiveFavorite", "Our conversation about the lantern.");
@@ -486,6 +601,18 @@ try {
   assert.ok(Object.values(meetings).some(item => item.details?.title === "A Fictional E2E Gathering"));
 
   memberBrowser = await openAs(member);
+  await waitForBrowser(
+    memberBrowser,
+    `document.querySelector(".cr-seat .cr-portrait img") !== null &&
+     document.querySelector(".cr-member-row .cr-portrait img") !== null`,
+    "the member's authorized profile photo",
+  );
+  assert.equal(
+    await memberBrowser.evaluate(`document.querySelector(".cr-seat .cr-portrait img") !== null &&
+      document.querySelector(".cr-member-row .cr-portrait img") !== null`),
+    true,
+    "An authorized member profile photo appears at the Round Table and on the member card.",
+  );
   assert.equal(
     await memberBrowser.evaluate(`document.querySelector(".cr-meeting-create") === null`),
     true,
@@ -512,7 +639,94 @@ try {
   const attendance = (await get(ref(memberDb, `readerCirclesV2/${circleId}/societyRoom/meetings/${futureMeetingId}/attendance`))).val();
   assert.equal(attendance?.[member.uid], true);
 
+  await click(ownerBrowser, '[data-action="open-legacy"]');
+  await click(ownerBrowser, '#currentPanel button[onclick="checkInForBook()"]');
+  await waitForDatabaseValue(
+    ownerDb,
+    `readerCirclesV2/${circleId}/featuredVolume/checkins/${owner.uid}`,
+    value => value?.checkedIn === true,
+    "the owner's reading-goal check-in",
+  );
+  await click(memberBrowser, '[data-action="open-legacy"]');
+  await click(memberBrowser, '#currentPanel button[onclick="checkInForBook()"]');
+  await waitForDatabaseValue(
+    memberDb,
+    `readerCirclesV2/${circleId}/featuredVolume/checkins/${member.uid}`,
+    value => value?.checkedIn === true,
+    "the member's reading-goal check-in",
+  );
+  await waitForBrowser(
+    ownerBrowser,
+    `document.getElementById("finishedBookBtn")?.disabled === false`,
+    "the owner-only completion control after both check-ins",
+  );
+  await ownerBrowser.evaluate("window.confirm = () => true");
+  await click(ownerBrowser, "#finishedBookBtn");
+  const completedBooks = await waitForDatabaseValue(
+    ownerDb,
+    `readerCirclesV2/${circleId}/booksRead`,
+    value => Object.values(value || {}).some(book => book.title === currentRead.title && book.finishedBy === owner.uid),
+    "the completed current read in the Circle archive",
+  );
+  const completedBook = Object.values(completedBooks).find(book => book.title === currentRead.title);
+  assert.equal(completedBook.startedAt, currentRead.startedAt);
+  assert.ok(completedBook.finishedAt > currentRead.startedAt);
+  assert.equal(
+    (await get(ref(ownerDb, `readerCirclesV2/${circleId}/nextRead`))).val(),
+    null,
+    "Completing the current read clears it from the current-read slot.",
+  );
+  assert.equal(
+    (await get(ref(ownerDb, `readerCirclesV2/${circleId}/featuredVolume/checkins/${member.uid}`))).val()?.checkedIn,
+    true,
+    "Finishing a book does not erase another member's check-in.",
+  );
+  await click(ownerBrowser, ".society-room-return");
+  await waitForBrowser(
+    ownerBrowser,
+    `Array.from(document.querySelectorAll('[data-action="archive-record"]'))
+      .some(button => button.textContent.includes(${JSON.stringify(currentRead.title)})) &&
+     document.querySelector('[data-action="start-next-read"]') !== null`,
+    "the completed archive entry and explicit queued-read action",
+  );
+  await click(ownerBrowser, '[data-action="start-next-read"]');
+  await waitForDatabaseValue(
+    ownerDb,
+    `readerCirclesV2/${circleId}/nextRead`,
+    value => value?.title === queuedRead.title,
+    "the explicitly started queued read",
+  );
+  assert.equal(
+    (await get(ref(ownerDb, `readerCirclesV2/${circleId}/societyRoom/nextSharedRead`))).val(),
+    null,
+    "Starting the queued book consumes the queue only after explicit confirmation.",
+  );
+
+  const outsiderDb = environment.authenticatedContext(outsider.uid, { email_verified: true }).database();
+  const outsiderAvatar = (await get(ref(outsiderDb, `users/${member.uid}/avatarPhoto`))).val();
+  assert.equal(
+    typeof outsiderAvatar === "string" && outsiderAvatar.startsWith("data:image/png;base64,"),
+    true,
+    "The current verified-reader profile-photo rule makes profile photos readable outside the Circle.",
+  );
+
   outsiderBrowser = await openAs(outsider, { expectCircle: false });
+  await waitForBrowser(
+    outsiderBrowser,
+    `document.getElementById("societyLoungeInvitationCount")?.textContent === "1"`,
+    "the outsider's pending invitation count",
+  );
+  await waitForBrowser(
+    outsiderBrowser,
+    `Array.from(document.querySelectorAll("#circleInvitationInbox button"))
+      .some(button => button.textContent.trim() === "Accept & join")`,
+    "the invitation acceptance control",
+  );
+  assert.equal(
+    await outsiderBrowser.evaluate(`document.getElementById("societyLoungeInvitationCount").textContent`),
+    "1",
+    "A pending invitation is counted without granting Circle membership.",
+  );
   assert.equal(
     await outsiderBrowser.evaluate(`document.querySelector("#societyLoungeCircleList [data-circle-id]") === null`),
     true,
@@ -523,6 +737,106 @@ try {
     false,
     "A nonmember cannot open a private Circle by calling its route directly.",
   );
+  await outsiderBrowser.evaluate(`window.showScreen("societyLounge")`);
+  await waitForBrowser(
+    outsiderBrowser,
+    `Array.from(document.querySelectorAll("#circleInvitationInbox button"))
+      .some(button => button.textContent.trim() === "Accept & join")`,
+    "the invitation control after a denied direct Circle visit",
+  );
+
+  await clickText(outsiderBrowser, "#circleInvitationInbox button", "Accept & join");
+  await waitForDatabaseValue(
+    outsiderDb,
+    `readerCirclesV2/${circleId}/access/members/${outsider.uid}`,
+    value => value?.role === "member" && value?.invitationId === "fictional-invitation-001",
+    "the recipient's accepted invitation membership",
+  );
+  await waitForBrowser(
+    outsiderBrowser,
+    `document.getElementById("societyLoungeCircleCount")?.textContent === "1"`,
+    "the Circle count after invitation acceptance",
+  );
+  await click(outsiderBrowser, "#nookTab");
+  await click(outsiderBrowser, "#nookCircleToggle");
+  await clickText(outsiderBrowser, "#nookCircleDialog .nook-circle-dialog-choice", "Create a Circle");
+  await setField(outsiderBrowser, "#newClubName", "A Newly Created Fictional Circle");
+  await click(outsiderBrowser, "#nookCircleDialog #nookCircleForm .nook-circle-form-section button");
+  await waitForBrowser(
+    outsiderBrowser,
+    `document.querySelector(".cr-room-heading h1")?.textContent === "A Newly Created Fictional Circle"`,
+    "the newly created Circle",
+  );
+  const newCircleId = await outsiderBrowser.evaluate("window.currentClubId");
+  assert.match(newCircleId, /^v2_/);
+  await waitForBrowser(
+    outsiderBrowser,
+    `document.getElementById("societyLoungeCircleCount")?.textContent === "2"`,
+    "the live Circle count after creation",
+  );
+  const newCircleNominations = (await get(
+    ref(outsiderDb, `readerCirclesV2/${newCircleId}/societyRoom/nominations`),
+  )).val() || {};
+  const newCircleArchive = (await get(
+    ref(outsiderDb, `readerCirclesV2/${newCircleId}/booksRead`),
+  )).val() || {};
+  assert.equal(newCircleNominations[createdNominationId], undefined);
+  assert.equal(newCircleArchive[finishedBookId], undefined);
+
+  await click(memberBrowser, "#nookTab");
+  await click(memberBrowser, "#nookCircleToggle");
+  await clickText(memberBrowser, "#nookCircleDialog .nook-circle-dialog-choice", "Join a Circle");
+  await setField(memberBrowser, "#joinClubId", newCircleId);
+  await click(memberBrowser, "#nookCircleDialog #nookCircleForm .nook-circle-form-section:last-of-type button");
+  await waitForBrowser(
+    memberBrowser,
+    `document.querySelector("#circleAccessStatus button")?.textContent === "Request Access"`,
+    "the Circle access request action",
+  );
+  await clickText(memberBrowser, "#circleAccessStatus button", "Request Access");
+  const requesterDb = environment.authenticatedContext(member.uid, { email_verified: true }).database();
+  await waitForDatabaseValue(
+    requesterDb,
+    `readerCirclesV2/${newCircleId}/access/requests/${member.uid}`,
+    value => value?.status === "pending",
+    "the member's Circle access request",
+  );
+  await waitForBrowser(
+    outsiderBrowser,
+    `document.querySelector("#circleAccessManagement")?.textContent.includes("Approve & send invitation")`,
+    "the owner's access-request controls",
+  );
+  await clickText(outsiderBrowser, "#circleAccessManagement button", "Approve & send invitation");
+  const approvedRequest = await waitForDatabaseValue(
+    requesterDb,
+    `readerCirclesV2/${newCircleId}/access/requests/${member.uid}`,
+    value => value?.status === "approved" && typeof value.invitationId === "string",
+    "the approved Circle invitation",
+  );
+  await waitForBrowser(
+    memberBrowser,
+    `document.getElementById("societyLoungeInvitationCount")?.textContent === "1"`,
+    "the new pending invitation count",
+  );
+  await waitForBrowser(
+    memberBrowser,
+    `Array.from(document.querySelectorAll("#circleInvitationInbox button"))
+      .some(button => button.textContent.trim() === "Accept & join")`,
+    "the new invitation acceptance control",
+  );
+  await clickText(memberBrowser, "#circleInvitationInbox button", "Accept & join");
+  await waitForDatabaseValue(
+    requesterDb,
+    `readerCirclesV2/${newCircleId}/access/members/${member.uid}`,
+    value => value?.role === "member" && value?.invitationId === approvedRequest.invitationId,
+    "the member's accepted Circle membership",
+  );
+  await waitForBrowser(
+    memberBrowser,
+    `document.getElementById("societyLoungeCircleCount")?.textContent === "2"`,
+    "the live Circle count after invitation acceptance",
+  );
+
   const ownerPersonalLibrary = (await get(ref(ownerDb, `users/${owner.uid}/library`))).val();
   const ownerPersonalBookmarks = (await get(ref(ownerDb, `users/${owner.uid}/bookmarks`))).val();
   assert.equal(ownerPersonalLibrary["preserved-personal-book"].title, "A Personal Story Kept Safe");
@@ -533,7 +847,7 @@ try {
     "Existing Circle collection data remains unchanged.",
   );
 
-  console.log("Authenticated Society Circle browser E2E passed against Auth and Realtime Database emulators: verified owner/member sign-in, private Circle entry, shared progress, self-only bookmarks, discussion, nomination, voting, draw queue, archive rating/reflection/memory, owner-only meeting creation, member RSVP, and existing-data preservation.");
+  console.log("Authenticated Society Circle browser E2E passed against Auth and Realtime Database emulators: verified owner/member sign-in, private Circle entry, live Circle and invitation counts, verified-reader profile-photo visibility, create/join/invite, independent Circle data, shared progress, self-only bookmarks, goal editing, discussion, nomination/voting/draw, completion and explicit queued-read start, archive ratings/reflections/memories, owner-only meeting creation, member RSVP, outsider denial, and existing-data preservation.");
 } finally {
   await Promise.all([ownerBrowser, memberBrowser, outsiderBrowser]
     .filter(Boolean)

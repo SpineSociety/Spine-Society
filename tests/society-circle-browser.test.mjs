@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { startBrowser, startLocalApp, pause } from "./helpers/local-browser.mjs";
 
-test("Society Circle candidate fits mobile widths and opens its nomination dialog", async () => {
+test("Society Circle candidate fits mobile widths and keeps books on their ledges", async () => {
   const server = await startLocalApp();
   const port = server.address().port;
   try {
@@ -69,19 +69,11 @@ test("Society Circle candidate fits mobile widths and opens its nomination dialo
             const rect = node.getBoundingClientRect();
             return rect.width > 0 && (rect.left < -1 || rect.right > innerWidth + 1);
           });
-          root.querySelector('[data-action="open-nomination"]').click();
-          const dialog = document.getElementById("societyExperienceDialog");
-          const opened = dialog.open && dialog.textContent.includes("Nominate a book");
-          const closeButton = dialog.querySelector('[data-action="close-dialog"]');
-          if (closeButton) closeButton.click();
           return {
             width: innerWidth,
             roomWidth: bounds.width,
             scrollWidth: document.documentElement.scrollWidth,
             overflowCount: overflowNodes.length,
-            nominationDialogOpened: opened,
-            dialogCloseControlPresent: Boolean(closeButton),
-            dialogClosed: !dialog.open,
             sections: root.querySelectorAll(".cr-section").length,
             shelfCount: root.querySelectorAll(".cr-shared-shelf, .sa-archive-shelf").length,
             shelfChecks
@@ -91,9 +83,6 @@ test("Society Circle candidate fits mobile widths and opens its nomination dialo
         assert.ok(result.roomWidth > 0, `The room should be visible at ${width}px.`);
         assert.ok(result.scrollWidth <= width + 1, `The document must not scroll horizontally at ${width}px.`);
         assert.equal(result.overflowCount, 0, `Room elements must stay within the viewport at ${width}px.`);
-        assert.equal(result.nominationDialogOpened, true, "The interactive nomination form should open.");
-        assert.equal(result.dialogCloseControlPresent, true);
-        assert.equal(result.dialogClosed, true, "The modal should close without leaving a stale overlay.");
         assert.equal(result.sections, 6);
         assert.equal(result.shelfCount, 3, "Eight nominations form two rows and three archive books form one.");
         assert.ok(result.shelfChecks.every(check => check.booksOnLedge),

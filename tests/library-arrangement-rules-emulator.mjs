@@ -1,11 +1,17 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import { existsSync } from "node:fs";
 import { createRequire } from "node:module";
 
-const require = createRequire(new URL(
-  "../../../artifacts/spine-society-phase3-integration/security-testing-rtdb-rules-2026-11-11/package.json",
+const dependencies = [
+  "../../../artifacts/",
+  "../../../../artifacts/",
+].map(prefix => new URL(
+  `${prefix}spine-society-phase3-integration/security-testing-rtdb-rules-2026-11-11/package.json`,
   import.meta.url,
-));
+)).find(existsSync);
+if (!dependencies) throw new Error("The local rules-test dependencies are not installed in this workspace.");
+const require = createRequire(dependencies);
 const { initializeTestEnvironment, assertFails, assertSucceeds } =
   require("@firebase/rules-unit-testing");
 const { ref, set, get, remove, runTransaction } = require("firebase/database");

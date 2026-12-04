@@ -688,7 +688,7 @@
 #bookmarksScreen .phase3g-collection-tabs button { font: 600 13px/1.2 var(--ln-serif) !important; letter-spacing: .02em; }
 
 /* ------------------------------------ continuous carved crest navigation */
-.phone-frame:has(#nookScreen.active, #randomizerScreen.active, #stacksScreen.active, #reflectionScreen.active, #profileScreen.active, #collectionScreen.active, #bookmarksScreen.active, #clubScreen.active, #marginaliaScreen.active) #mainNav {
+.phone-frame:has(#nookScreen.active, #randomizerScreen.active, #stacksScreen.active, #reflectionScreen.active, #profileScreen.active, #collectionScreen.active, #bookmarksScreen.active, #clubScreen.active, #marginaliaScreen.active, #societyLoungeScreen.active) #mainNav {
   isolation: isolate;
   overflow: visible;
   bottom: 0;
@@ -704,7 +704,7 @@
   backdrop-filter: none !important;
   filter: none;
 }
-.phone-frame:has(#nookScreen.active, #randomizerScreen.active, #stacksScreen.active, #reflectionScreen.active, #profileScreen.active, #collectionScreen.active, #bookmarksScreen.active, #clubScreen.active, #marginaliaScreen.active) #mainNav::before {
+.phone-frame:has(#nookScreen.active, #randomizerScreen.active, #stacksScreen.active, #reflectionScreen.active, #profileScreen.active, #collectionScreen.active, #bookmarksScreen.active, #clubScreen.active, #marginaliaScreen.active, #societyLoungeScreen.active) #mainNav::before {
   position: absolute;
   z-index: -1;
   inset: 0;
@@ -723,7 +723,7 @@
   pointer-events: none;
 }
 /* gilt outline of the silhouette + official monogram seated in the crest */
-.phone-frame:has(#nookScreen.active, #randomizerScreen.active, #stacksScreen.active, #reflectionScreen.active, #profileScreen.active, #collectionScreen.active, #bookmarksScreen.active, #clubScreen.active, #marginaliaScreen.active) #mainNav::after {
+.phone-frame:has(#nookScreen.active, #randomizerScreen.active, #stacksScreen.active, #reflectionScreen.active, #profileScreen.active, #collectionScreen.active, #bookmarksScreen.active, #clubScreen.active, #marginaliaScreen.active, #societyLoungeScreen.active) #mainNav::after {
   position: absolute;
   z-index: 3;
   inset: 0;
@@ -733,7 +733,7 @@
   content: "";
   pointer-events: none;
 }
-.phone-frame:has(#nookScreen.active, #randomizerScreen.active, #stacksScreen.active, #reflectionScreen.active, #profileScreen.active, #collectionScreen.active, #bookmarksScreen.active, #clubScreen.active, #marginaliaScreen.active) #mainNav .nav-btn {
+.phone-frame:has(#nookScreen.active, #randomizerScreen.active, #stacksScreen.active, #reflectionScreen.active, #profileScreen.active, #collectionScreen.active, #bookmarksScreen.active, #clubScreen.active, #marginaliaScreen.active, #societyLoungeScreen.active) #mainNav .nav-btn {
   position: relative;
   z-index: 1;
   min-width: 0;
@@ -752,8 +752,8 @@
   letter-spacing: .035em !important;
   transition: color .17s ease, text-shadow .17s ease;
 }
-.phone-frame:has(#nookScreen.active, #randomizerScreen.active, #stacksScreen.active, #reflectionScreen.active, #profileScreen.active, #collectionScreen.active, #bookmarksScreen.active, #clubScreen.active, #marginaliaScreen.active) #mainNav .nav-btn .nav-icon { height: 18px; }
-.phone-frame:has(#nookScreen.active, #randomizerScreen.active, #stacksScreen.active, #reflectionScreen.active, #profileScreen.active, #collectionScreen.active, #bookmarksScreen.active, #clubScreen.active, #marginaliaScreen.active) #mainNav .nav-btn svg {
+.phone-frame:has(#nookScreen.active, #randomizerScreen.active, #stacksScreen.active, #reflectionScreen.active, #profileScreen.active, #collectionScreen.active, #bookmarksScreen.active, #clubScreen.active, #marginaliaScreen.active, #societyLoungeScreen.active) #mainNav .nav-btn .nav-icon { height: 18px; }
+.phone-frame:has(#nookScreen.active, #randomizerScreen.active, #stacksScreen.active, #reflectionScreen.active, #profileScreen.active, #collectionScreen.active, #bookmarksScreen.active, #clubScreen.active, #marginaliaScreen.active, #societyLoungeScreen.active) #mainNav .nav-btn svg {
   width: 17px;
   height: 17px;
   fill: none;
@@ -763,16 +763,16 @@
   stroke-linejoin: round;
   filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .55));
 }
-.phone-frame:has(#nookScreen.active, #randomizerScreen.active, #stacksScreen.active, #reflectionScreen.active, #profileScreen.active, #collectionScreen.active, #bookmarksScreen.active, #clubScreen.active, #marginaliaScreen.active) #mainNav .nav-btn:hover,
-.phone-frame:has(#nookScreen.active, #randomizerScreen.active, #stacksScreen.active, #reflectionScreen.active, #profileScreen.active, #collectionScreen.active, #bookmarksScreen.active, #clubScreen.active, #marginaliaScreen.active) #mainNav .nav-btn.active {
+.phone-frame:has(#nookScreen.active, #randomizerScreen.active, #stacksScreen.active, #reflectionScreen.active, #profileScreen.active, #collectionScreen.active, #bookmarksScreen.active, #clubScreen.active, #marginaliaScreen.active, #societyLoungeScreen.active) #mainNav .nav-btn:hover,
+.phone-frame:has(#nookScreen.active, #randomizerScreen.active, #stacksScreen.active, #reflectionScreen.active, #profileScreen.active, #collectionScreen.active, #bookmarksScreen.active, #clubScreen.active, #marginaliaScreen.active, #societyLoungeScreen.active) #mainNav .nav-btn.active {
   color: #f4dfb4 !important;
   text-shadow: 0 0 9px rgba(236, 190, 105, .42);
 }
-.phone-frame:has(#nookScreen.active, #randomizerScreen.active, #stacksScreen.active, #reflectionScreen.active, #profileScreen.active, #collectionScreen.active, #bookmarksScreen.active, #clubScreen.active, #marginaliaScreen.active) #mainNav .nav-btn.active svg {
+.phone-frame:has(#nookScreen.active, #randomizerScreen.active, #stacksScreen.active, #reflectionScreen.active, #profileScreen.active, #collectionScreen.active, #bookmarksScreen.active, #clubScreen.active, #marginaliaScreen.active, #societyLoungeScreen.active) #mainNav .nav-btn.active svg {
   stroke: #f0c779;
   filter: drop-shadow(0 0 5px rgba(232, 177, 84, .65));
 }
-.phone-frame:has(#nookScreen.active, #randomizerScreen.active, #stacksScreen.active, #reflectionScreen.active, #profileScreen.active, #collectionScreen.active, #bookmarksScreen.active, #clubScreen.active, #marginaliaScreen.active) #mainNav .nav-btn.active::after {
+.phone-frame:has(#nookScreen.active, #randomizerScreen.active, #stacksScreen.active, #reflectionScreen.active, #profileScreen.active, #collectionScreen.active, #bookmarksScreen.active, #clubScreen.active, #marginaliaScreen.active, #societyLoungeScreen.active) #mainNav .nav-btn.active::after {
   position: absolute;
   right: calc(50% - 12px);
   bottom: 1px;
@@ -783,7 +783,7 @@
   box-shadow: 0 0 7px rgba(223, 171, 82, .56);
   content: "";
 }
-.phone-frame:has(#nookScreen.active, #randomizerScreen.active, #stacksScreen.active, #reflectionScreen.active, #profileScreen.active, #collectionScreen.active, #bookmarksScreen.active, #clubScreen.active, #marginaliaScreen.active) #mainNav .nav-btn:focus-visible {
+.phone-frame:has(#nookScreen.active, #randomizerScreen.active, #stacksScreen.active, #reflectionScreen.active, #profileScreen.active, #collectionScreen.active, #bookmarksScreen.active, #clubScreen.active, #marginaliaScreen.active, #societyLoungeScreen.active) #mainNav .nav-btn:focus-visible {
   outline: 2px solid #ecd09a;
   outline-offset: -2px;
 }
@@ -791,7 +791,7 @@
 /* ------------------------------------------------------------- mobile */
 @media (max-width: 760px) {
   #mainApp[style*="block"] > #nookScreen.living-nook.active { padding: 0 16px 22px !important; }
-  .phone-frame:has(#nookScreen.active, #randomizerScreen.active, #stacksScreen.active, #reflectionScreen.active, #profileScreen.active, #collectionScreen.active, #bookmarksScreen.active, #clubScreen.active, #marginaliaScreen.active) #mainNav {
+  .phone-frame:has(#nookScreen.active, #randomizerScreen.active, #stacksScreen.active, #reflectionScreen.active, #profileScreen.active, #collectionScreen.active, #bookmarksScreen.active, #clubScreen.active, #marginaliaScreen.active, #societyLoungeScreen.active) #mainNav {
     margin: 0 auto !important;
   }
 }
@@ -802,8 +802,8 @@
   #nookScreen .nook-current-reading-details h3 { font-size: 19px; }
 }
 @media (max-width: 360px) {
-  .phone-frame:has(#nookScreen.active, #randomizerScreen.active, #stacksScreen.active, #reflectionScreen.active, #profileScreen.active, #collectionScreen.active, #bookmarksScreen.active, #clubScreen.active, #marginaliaScreen.active) #mainNav { padding-inline: 5px !important; }
-  .phone-frame:has(#nookScreen.active, #randomizerScreen.active, #stacksScreen.active, #reflectionScreen.active, #profileScreen.active, #collectionScreen.active, #bookmarksScreen.active, #clubScreen.active, #marginaliaScreen.active) #mainNav .nav-btn { font-size: 10px !important; }
+  .phone-frame:has(#nookScreen.active, #randomizerScreen.active, #stacksScreen.active, #reflectionScreen.active, #profileScreen.active, #collectionScreen.active, #bookmarksScreen.active, #clubScreen.active, #marginaliaScreen.active, #societyLoungeScreen.active) #mainNav { padding-inline: 5px !important; }
+  .phone-frame:has(#nookScreen.active, #randomizerScreen.active, #stacksScreen.active, #reflectionScreen.active, #profileScreen.active, #collectionScreen.active, #bookmarksScreen.active, #clubScreen.active, #marginaliaScreen.active, #societyLoungeScreen.active) #mainNav .nav-btn { font-size: 10px !important; }
   #nookScreen #clubList { grid-template-columns: minmax(0, 1fr); }
 }
 @media (prefers-reduced-motion: reduce) {

@@ -25,6 +25,14 @@ for (const width of [375, 390]) {
         const before = getComputedStyle(nav, '::before');
         const after = getComputedStyle(nav, '::after');
         const rect = nav.getBoundingClientRect();
+        const mastheads = [...document.querySelectorAll(
+          '#libraryV4Masthead, .living-nook-masthead, .society-section-masthead'
+        )].filter(node => node.getBoundingClientRect().width > 0 &&
+          node.getBoundingClientRect().height > 0).map(node => ({
+            id: node.id,
+            position: getComputedStyle(node).position,
+            top: node.getBoundingClientRect().top,
+          }));
         return {
           position: getComputedStyle(nav).position,
           bottom: getComputedStyle(nav).bottom,
@@ -36,6 +44,7 @@ for (const width of [375, 390]) {
           leatherMask: before.maskImage,
           crest: after.backgroundImage,
           outlineMask: after.backgroundImage,
+          mastheads,
         };
       })()`);
 
@@ -62,6 +71,16 @@ for (const width of [375, 390]) {
         assert.match(dock.leather, /alcove-cinematic-leather-v1/);
         assert.notEqual(dock.leatherMask, "none");
         assert.match(dock.crest, /spine-society-monogram-complete/);
+        assert.ok(dock.mastheads.length <= 1, "Room transitions must not leave duplicate mastheads visible.");
+        for (const masthead of dock.mastheads) {
+          // The existing Library header is a stationary flex sibling outside
+          // its scrolling screen, not a position:fixed element.
+          if (masthead.id !== "libraryV4Masthead") {
+            assert.ok(["fixed", "sticky"].includes(masthead.position));
+          }
+          assert.ok(masthead.top >= -1 && masthead.top < 70,
+            `The existing room masthead must remain at the viewport top: ${JSON.stringify(masthead)}`);
+        }
       };
       assertDock(baseline);
 
@@ -83,7 +102,7 @@ for (const width of [375, 390]) {
         await assertResizesWithViewport();
       }
 
-      for (const subpage of ["club", "marginalia"]) {
+      for (const subpage of ["societyLounge", "club", "marginalia"]) {
         await browser.evaluate(`window.showScreen(${JSON.stringify(subpage)})`);
         assert.equal(await browser.evaluate(
           `document.getElementById(${JSON.stringify(`${subpage}Screen`)}).classList.contains('active')`), true);
@@ -94,9 +113,24 @@ for (const width of [375, 390]) {
       await browser.evaluate("document.getElementById('nookTab').click()");
       await browser.evaluate("document.querySelector('[data-library-view=\"collection\"]').click()");
       assertDock(await readDock());
+      assert.equal((await readDock()).mastheads.length, 1, "My Collection shows its stationary masthead.");
+      const assertLibraryMastheadStationary = async () => {
+        const before = (await readDock()).mastheads[0];
+        await browser.evaluate(`(() => {
+          const screen = document.getElementById("collectionScreen");
+          screen.scrollTop += 200;
+          const shelves = screen.querySelector(".personal-shelf-viewport");
+          if (shelves) shelves.scrollTop += 150;
+        })()`);
+        const after = (await readDock()).mastheads[0];
+        assert.equal(after.top, before.top, "Library content scroll must not move the external masthead.");
+      };
+      await assertLibraryMastheadStationary();
       await assertResizesWithViewport();
       await browser.evaluate("document.querySelector('[data-library-view=\"bookmarks\"]').click()");
       assertDock(await readDock());
+      assert.equal((await readDock()).mastheads.length, 1, "Dog-Eared Pages keeps the shared Library masthead.");
+      await assertLibraryMastheadStationary();
       await assertResizesWithViewport();
       assert.equal(browser.exceptions.length, 0, JSON.stringify(browser.exceptions));
     } finally {
