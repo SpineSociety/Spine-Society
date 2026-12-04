@@ -1,0 +1,25 @@
+{
+  "database": {
+    "rules": "rules/reader-release-1-2-society-room-candidate.json"
+  },
+  "emulators": {
+    "hub": {
+      "host": "127.0.0.1"
+    },
+    "auth": {
+      "host": "127.0.0.1",
+      "port": 31998
+    },
+    "database": {
+      "host": "127.0.0.1",
+      "port": 31999
+    },
+    "logging": {
+      "host": "127.0.0.1"
+    },
+    "ui": {
+      "enabled": false
+    },
+    "singleProjectMode": true
+  }
+}
