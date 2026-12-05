@@ -176,6 +176,22 @@ function waitForSelector(browser, selector, label) {
   );
 }
 
+function waitForVisibleSocietyDialog(browser, selector, label) {
+  return waitForBrowser(
+    browser,
+    `(() => {
+      const dialog = document.getElementById("societyExperienceDialog");
+      const field = dialog?.querySelector(${JSON.stringify(selector)});
+      const dialogRect = dialog?.getBoundingClientRect();
+      const fieldRect = field?.getBoundingClientRect();
+      return Boolean(dialog?.open && getComputedStyle(dialog).display !== "none" &&
+        dialogRect?.width > 0 && dialogRect?.height > 0 &&
+        fieldRect?.width > 0 && fieldRect?.height > 0);
+    })()`,
+    label,
+  );
+}
+
 async function waitForDatabaseValue(database, path, predicate, label, timeoutMs = 10000) {
   const started = Date.now();
   while (Date.now() - started < timeoutMs) {
@@ -569,7 +585,11 @@ try {
   );
 
   await click(ownerBrowser, '[data-action="open-bookmark"]');
-  await waitForSelector(ownerBrowser, '#societyExperienceDialog form[data-society-form="bookmark"]', "the bookmark editor");
+  await waitForVisibleSocietyDialog(
+    ownerBrowser,
+    'form[data-society-form="bookmark"] #societyBookmarkValue',
+    "the visible bookmark editor",
+  );
   await setField(ownerBrowser, "#societyBookmarkUnit", "page");
   await setField(ownerBrowser, "#societyBookmarkValue", "150");
   await setField(ownerBrowser, "#societyBookmarkTotal", "300");
@@ -626,6 +646,11 @@ try {
   await waitForBrowser(ownerBrowser, `Array.from(document.querySelectorAll(".cr-thread-text")).some(node => node.textContent.includes("authenticated browser note"))`, "the saved Circle discussion");
 
   await click(ownerBrowser, '[data-action="open-nomination"]');
+  await waitForVisibleSocietyDialog(
+    ownerBrowser,
+    "form[data-society-form=\"nomination\"] #societyNominationTitle",
+    "the visible Society Shelf nomination form",
+  );
   await setField(ownerBrowser, "#societyNominationTitle", "A Fictional Garden of Stars");
   await setField(ownerBrowser, "#societyNominationAuthor", "N. Imaginative");
   await setField(ownerBrowser, "#societyNominationNote", "A browser-tested nomination.");
@@ -660,7 +685,11 @@ try {
   assert.equal(stillCurrentRead.title, currentRead.title, "Drawing does not replace the current read.");
 
   await click(ownerBrowser, `[data-action="archive-record"][data-record-id="${finishedBookId}"]`);
-  await waitForSelector(ownerBrowser, "#societyArchiveReflection", "the archive memory record");
+  await waitForVisibleSocietyDialog(
+    ownerBrowser,
+    "#societyArchiveReflection",
+    "the visible archive memory record",
+  );
   // Reproduce a native close queued by the prior dialog after a new one opens.
   await ownerBrowser.evaluate(`document.getElementById("societyExperienceDialog").dispatchEvent(new Event("close"))`);
   await setField(ownerBrowser, "#societyArchivePersonalRating", "4.5");

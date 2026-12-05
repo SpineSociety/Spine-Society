@@ -301,9 +301,18 @@ function clearCircleDisplays() {
   for (const id of ["membersModal", "circleSettingsModal", "readingGoalModal",
     "finishedBookModal", "addCollectionBookModal", "societyExperienceDialog"]) {
     const modal = document.getElementById(id);
+    if (modal?.tagName === "DIALOG") {
+      if (modal.open && typeof modal.close === "function") {
+        closedModal = true;
+        modal.close();
+      }
+      // Native dialogs are hidden by their closed state. An inline
+      // display:none survives showModal() and leaves the dialog invisible.
+      modal.style.removeProperty("display");
+      continue;
+    }
     if (modal?.style.display === "flex") closedModal = true;
     if (modal) modal.style.display = "none";
-    if (modal?.open && typeof modal.close === "function") modal.close();
   }
   // A circle book may also be open in the shared book/edit modal.
   if (typeof bookBeingEditedType !== "undefined" && bookBeingEditedType === "collection") {
@@ -2364,17 +2373,25 @@ function listenToSocietyCircleExperience(clubId) {
   });
 }
 
-function openSocietyExperienceDialog(content) {
+function presentSocietyExperienceDialog() {
   const dialog = document.getElementById("societyExperienceDialog");
-  const target = document.getElementById("societyExperienceDialogContent");
-  if (!dialog || !target) return;
-  target.innerHTML = content;
-  if (typeof dialog.showModal === "function") dialog.showModal();
+  if (!dialog) return;
+  dialog.style.removeProperty("display");
+  if (typeof dialog.showModal === "function") {
+    if (!dialog.open) dialog.showModal();
+  }
   else {
     dialog.setAttribute("open", "");
     dialog.setAttribute("role", "dialog");
     dialog.setAttribute("aria-modal", "true");
   }
+}
+
+function openSocietyExperienceDialog(content) {
+  const target = document.getElementById("societyExperienceDialogContent");
+  if (!target) return;
+  target.innerHTML = content;
+  presentSocietyExperienceDialog();
 }
 
 function closeSocietyExperienceDialog() {
@@ -2595,9 +2612,7 @@ function openSocietyArchiveRecord(book) {
   societyCirclePendingArchiveBook = book;
   societyCircleExperienceState.archiveDiscussions ||= {};
   renderSocietyArchiveRecord(book);
-  const dialog = document.getElementById("societyExperienceDialog");
-  if (dialog && !dialog.open && typeof dialog.showModal === "function") dialog.showModal();
-  else if (dialog && !dialog.open) dialog.setAttribute("open", "");
+  presentSocietyExperienceDialog();
   const clubId = societyCircleExperienceState.clubId;
   listenCircle("society-archive-notes", clubId, `societyRoom/archiveNotes/${book.id}`, snapshot => {
     societyCircleExperienceState.archiveNotes[book.id] = snapshot.val() || {};
