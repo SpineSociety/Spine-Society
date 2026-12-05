@@ -213,7 +213,9 @@ export function renderSocietyCircleExperience(state) {
   const notes = state.discussions || [];
   const selectedNext = state.selectedNext || null;
   const seats = [
-    [50, 11], [78, 27], [84, 62], [50, 88], [16, 62], [22, 27],
+    // Centers of the six chair cushions in the approved overhead artwork,
+    // ordered clockwise from the top chair.
+    [50, 14], [80, 30], [80, 70], [50, 87], [20, 70], [20, 31],
   ];
 
   return `<div class="society-circle-integration">

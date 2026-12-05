@@ -466,7 +466,8 @@
   align-items: center;
   flex-direction: column;
   gap: 1px;
-  transform: translate(-50%, -50%);
+  /* The anchor is the avatar center; keep its label below the circle. */
+  transform: translate(-50%, -19.5px);
 }
 
 .society-circle-integration button.cr-seat-reader,
