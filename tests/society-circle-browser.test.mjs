@@ -148,7 +148,7 @@ test("Society Circle candidate fits mobile widths and keeps books on their ledge
           "Book spines should rest on top of their walnut ledges.");
         assert.ok(result.shelfChecks.every(check => check.metadataBelowLedge),
           "Vote counts and ratings should appear beneath the shelf ledges.");
-        const artworkSeats = [[50, 14], [80, 30], [80, 70], [50, 87], [20, 70], [20, 31]];
+        const artworkSeats = [[50, 14], [80, 30], [80, 67], [50, 87], [20, 70], [20, 31]];
         for (const seatCase of result.seatCases) {
           assert.equal(seatCase.readerCount, seatCase.count);
           assert.equal(seatCase.inviteCount, seatCase.count < 6 ? 1 : 0);

@@ -215,7 +215,7 @@ export function renderSocietyCircleExperience(state) {
   const seats = [
     // Centers of the six chair cushions in the approved overhead artwork,
     // ordered clockwise from the top chair.
-    [50, 14], [80, 30], [80, 70], [50, 87], [20, 70], [20, 31],
+    [50, 14], [80, 30], [80, 67], [50, 87], [20, 70], [20, 31],
   ];
 
   return `<div class="society-circle-integration">
