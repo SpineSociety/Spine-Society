@@ -36,9 +36,12 @@ function changedPaths(before, after, path = "") {
 test("candidate rules preserve baseline and add only Circle interaction paths", () => {
   assert.deepEqual(changedPaths(baseline, candidate), [
     "changed /rules/readerCirclesV2/$clubId/discussion/$postId/.validate",
+    "changed /rules/readerCirclesV2/$clubId/discussion/$postId/.write",
     "added /rules/readerCirclesV2/$clubId/discussion/$postId/bookId",
     "added /rules/readerCirclesV2/$clubId/discussion/$postId/bookTitle",
     "added /rules/readerCirclesV2/$clubId/discussion/$postId/chapter",
+    "added /rules/readerCirclesV2/$clubId/discussion/$postId/editedAt/.write",
+    "added /rules/readerCirclesV2/$clubId/discussion/$postId/message/.write",
     "added /rules/readerCirclesV2/$clubId/discussion/$postId/replies",
     "added /rules/readerCirclesV2/$clubId/discussion/$postId/spoiler",
     "changed /rules/readerCirclesV2/$clubId/finishedBookRatings/$bookKey/$uid/.validate",

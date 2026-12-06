@@ -537,12 +537,13 @@
         "discussion": {
           ".read": "auth != null && auth.token.email_verified === true && root.child('readerCirclesV2').child($clubId).child('access').child('members').child(auth.uid).exists()",
           "$postId": {
-            ".write": "auth != null && auth.token.email_verified === true && root.child('readerCirclesV2').child($clubId).child('access').child('members').child(auth.uid).child('role').val().matches(/^(owner|member)$/) && ((!data.exists() && newData.exists() && newData.child('authorId').val() === auth.uid) || (data.exists() && (root.child('readerCirclesV2').child($clubId).child('access').child('ownerUid').val() === auth.uid || data.child('authorId').val() === auth.uid)))",
+            ".write": "auth != null && auth.token.email_verified === true && root.child('readerCirclesV2').child($clubId).child('access').child('members').child(auth.uid).child('role').val().matches(/^(owner|member)$/) && ((!data.exists() && newData.exists() && newData.child('authorId').val() === auth.uid) || (data.exists() && (root.child('readerCirclesV2').child($clubId).child('access').child('ownerUid').val() === auth.uid || data.child('authorId').val() === auth.uid) && !data.child('replies').exists() && !newData.child('replies').exists()))",
             ".validate": "newData.hasChildren(['message','authorId','createdAt']) && newData.child('message').isString() && newData.child('message').val().length > 0 && newData.child('message').val().length <= 5000 && newData.child('authorId').isString() && newData.child('createdAt').isNumber() && (!newData.child('chapter').exists() || (newData.child('chapter').isString() && newData.child('chapter').val().length <= 80)) && (!newData.child('spoiler').exists() || newData.child('spoiler').isBoolean()) && (!newData.child('bookId').exists() || (newData.child('bookId').isString() && newData.child('bookId').val().length <= 320)) && (!newData.child('bookTitle').exists() || (newData.child('bookTitle').isString() && newData.child('bookTitle').val().length <= 240))",
             "$other": {
               ".validate": false
             },
             "message": {
+              ".write": "auth != null && auth.token.email_verified === true && newData.isString() && newData.val().length > 0 && newData.val().length <= 5000 && root.child('readerCirclesV2').child($clubId).child('access').child('members').child(auth.uid).child('role').val().matches(/^(owner|member)$/) && (root.child('readerCirclesV2').child($clubId).child('access').child('ownerUid').val() === auth.uid || data.parent().child('authorId').val() === auth.uid)",
               ".validate": "newData.isString() && newData.val().length <= 5000"
             },
             "authorId": {
@@ -561,6 +562,7 @@
               ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= now"
             },
             "editedAt": {
+              ".write": "auth != null && auth.token.email_verified === true && newData.isNumber() && newData.val() >= 0 && newData.val() <= now && root.child('readerCirclesV2').child($clubId).child('access').child('members').child(auth.uid).child('role').val().matches(/^(owner|member)$/) && (root.child('readerCirclesV2').child($clubId).child('access').child('ownerUid').val() === auth.uid || data.parent().child('authorId').val() === auth.uid)",
               ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= now"
             },
             "chapter": {
