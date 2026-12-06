@@ -27,6 +27,7 @@ const environment = await initializeTestEnvironment({
 
 const clubId = "v2_society_room_fixture";
 const otherClubId = "v2_other_circle_fixture";
+const emptyClubId = "v2_empty_society_room_fixture";
 const ownerUid = "fictional-circle-owner";
 const readerUid = "fictional-circle-reader";
 const secondReaderUid = "fictional-circle-reader-two";
@@ -75,6 +76,20 @@ try {
   await environment.withSecurityRulesDisabled(async context => {
     await set(ref(context.database(), clubPath(clubId)), initialCircle(ownerUid, readerUid, secondReaderUid));
     await set(ref(context.database(), clubPath(otherClubId)), initialCircle(secondReaderUid, outsiderUid));
+    await set(ref(context.database(), clubPath(emptyClubId)), {
+      schemaVersion: 2,
+      name: "Fictional New Empty Circle",
+      createdAt: 101,
+      creationRequestId: "fictional-empty-request-01",
+      authority: { ownerUid, creationRequestId: "fictional-empty-request-01" },
+      access: {
+        ownerUid,
+        members: {
+          [ownerUid]: { role: "owner", joinedAt: 101 },
+          [readerUid]: { role: "member", joinedAt: 102 },
+        },
+      },
+    });
     await set(ref(context.database(), `users/${readerUid}/library`), {
       preservedBook: { title: "Existing Personal Book", author: "Fictional Author" },
     });
@@ -105,6 +120,28 @@ try {
     "A member of another Circle cannot read this Circle’s private room.");
 
   const goalPath = `${roomPath}/annualGoals/2026`;
+  const annualGoalsPath = `${roomPath}/annualGoals`;
+  const absentGoalPath = `${roomPath}/annualGoals/${new Date().getFullYear()}`;
+  const emptyRoomAnnualGoalPath =
+    `${clubPath(emptyClubId)}/societyRoom/annualGoals/${new Date().getFullYear()}`;
+  const absentMemberGoal = await get(ref(db(readerUid), absentGoalPath));
+  assert.equal(absentMemberGoal.exists(), false,
+    "An authorized Circle member can read an absent annual goal as empty data.");
+  await assertSucceeds(get(ref(db(ownerUid), annualGoalsPath)),
+    "The checked-in rule grants Circle owners parent collection reads.");
+  await assertSucceeds(get(ref(db(readerUid), annualGoalsPath)),
+    "The checked-in rule grants Circle members parent collection reads.");
+  await assertFails(get(ref(db(outsiderUid), annualGoalsPath)),
+    "An outsider cannot read the annual-goal collection.");
+  const emptyOwnerGoal = await get(ref(db(ownerUid), emptyRoomAnnualGoalPath));
+  assert.equal(emptyOwnerGoal.exists(), false,
+    "An owner can read an absent goal in a newly created Circle with no societyRoom node.");
+  const emptyMemberGoal = await get(ref(db(readerUid), emptyRoomAnnualGoalPath));
+  assert.equal(emptyMemberGoal.exists(), false,
+    "A member can read an absent goal in a newly created Circle with no societyRoom node.");
+  await assertFails(get(ref(db(outsiderUid), emptyRoomAnnualGoalPath)),
+    "An unauthorized reader cannot read an absent goal in a newly created Circle.");
+
   const annualGoal = {
     target: 18,
     updatedBy: readerUid,
@@ -114,6 +151,8 @@ try {
     "A Circle member can set the annual reading goal.");
   await assertSucceeds(get(ref(db(secondReaderUid), goalPath)),
     "The annual target is shared with the other Circle member.");
+  assert.equal((await get(ref(db(ownerUid), goalPath))).val()?.target, annualGoal.target,
+    "The Circle owner can read an existing annual goal.");
   await assertFails(get(ref(db(outsiderUid), goalPath)),
     "An outsider cannot read the Circle annual goal.");
   await assertFails(set(ref(db(outsiderUid), goalPath), {

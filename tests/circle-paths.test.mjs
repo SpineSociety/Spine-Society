@@ -11,6 +11,8 @@ test("verified V2 Circle membership is recognized only for canonical member role
   assert.equal(isVersionedCircleId("v2_fictional-circle"), true);
   assert.equal(routeCircleDatabasePath("clubs/v2_fictional-circle/access/members/reader"),
     "readerCirclesV2/v2_fictional-circle/access/members/reader");
+  assert.equal(routeCircleDatabasePath("clubs/v2_fictional-circle/societyRoom/annualGoals/2026"),
+    "readerCirclesV2/v2_fictional-circle/societyRoom/annualGoals/2026");
   assert.equal(classifyCircleMembershipRead({
     exists: true,
     role: "owner",
