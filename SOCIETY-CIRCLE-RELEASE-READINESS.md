@@ -1,16 +1,18 @@
 # Final Society Lounge release checkpoint
 
-## Post-publication annual-goal read incident — 2026-12-06
+## Physical iPhone acceptance after PR #36 — 2026-12-06
 
-**Production annual-goal read: UNRESOLVED.** This incident is separate from the earlier rules-compatibility check and must not be marked resolved by the application-side correction alone.
+**Circle entry and visual acceptance: PASSED, user-confirmed.** On the official published website, the user's existing Circle opened on a physical iPhone. The user's profile photo and membership appeared, and the approved sections rendered. The stationary navigation, masthead, artwork, and overall design were preserved. This acceptance covers Circle entry and visual preservation only; it does not mark annual-goal access or all Circle functionality as verified.
 
-The physical-iPhone diagnostic reported `PERMISSION_DENIED` for the current-year read under `readerCirclesV2/{circleId}/societyRoom/annualGoals/{year}`. The application requests that individual year record; it does not read the entire `annualGoals` collection. The supplied production export and tested candidate have identical `annualGoals` rule subtrees: the member-scoped `.read` is on the collection parent and applies to child year records. The local emulator allowed owner/member reads of both existing and absent year records and denied outsider reads. The production denial itself has not been reproduced locally, so its Firebase-side cause remains unknown.
+## Annual-goal permission issue — UNRESOLVED
 
-The confirmed application cause of the Circle exit was that a failed secondary listener was handled like a failed membership check. The focused candidate keeps the Circle open when the annual goal is unavailable, shows a retry action instead of presenting unavailable data as an empty goal, and preserves the existing default goal controls when Firebase successfully reports that no annual record exists. Other optional Society Room and archive listeners used the same fatal path; the candidate treats those as nonfatal too. The live `society-room-members` listener remains access-critical so membership revocation is not silently accepted.
+The annual reading goal still shows the temporary unavailable message after PR #36. The previously reported production `PERMISSION_DENIED` for `readerCirclesV2/{circleId}/societyRoom/annualGoals/{year}` therefore remains unresolved. The application requests the individual year record, not the entire `annualGoals` collection. The supplied production export and tested candidate have identical `annualGoals` rule subtrees; local emulator checks allowed owner/member reads of existing and absent year records and denied outsider reads. The production denial has not been reproduced locally, so its Firebase-side cause remains unknown.
 
-The temporary privacy-safe diagnostics remain in the official GitHub Pages application, disabled by default and activated only with `?circleDiagnostics=1`. Keep them until the owner passes the physical-iPhone acceptance test. They report only an allowlisted operation, error code, and static path pattern; do not add personal identifiers, tokens, Circle IDs, or reader data.
+The application-side correction keeps the Circle open when this optional read fails and presents an unavailable state with retry rather than treating the goal as empty. It does not resolve the underlying Firebase permission denial. The live `society-room-members` listener remains access-critical, and production memberships, rules, and data are unchanged.
 
-The correction is a draft review candidate only. No production Firebase rules/data, reader records, design, artwork, merge, or publication is changed by this work. The unresolved production `annualGoals` denial remains a separate open item pending a successful physical-iPhone retest and, if still denied, further production-side diagnosis.
+The temporary privacy-safe diagnostics remain in the official GitHub Pages application, disabled by default and activated only with `?circleDiagnostics=1`. Keep them opt-in until the annual-goal permission issue is resolved and the remaining functional verification is completed. They report only an allowlisted operation, error code, and static path pattern; do not add personal identifiers, tokens, Circle IDs, or reader data.
+
+PR #36 was merged and published through the official GitHub Pages site at commit `3c044c1d77bbc732373aa2730ad325942a544ee5`. No Firebase rules, production data, reader records, approved design, or artwork were changed. The iPhone acceptance does not clear the separate commercial-release requirements.
 
 ## Decision summary
 
@@ -22,9 +24,9 @@ On 2026-12-04, the user authorized merging PR #31 and publishing it through the 
 
 **Release candidate:** `agent/society-circle-followup-2026`, based on `53eb49347c6f0addf1a14d096a85b1a50d35174b`. **PR #31:** https://github.com/SpineSociety/Spine-Society/pull/31. Earlier PR #30/test reports describe the predecessor and are not the current release decision. This checkpoint preserves the existing public GitHub Pages release path; it does not authorize an official commercial launch.
 
-The only application behavior correction in this checkpoint ignores an obsolete native dialog-close event if the same dialog has reopened. Otherwise that delayed event can clear the new archive record and detach its listeners. Regression coverage checks both a delayed close and normal close cleanup.
+PR #36's focused application correction makes secondary Society Room and archive reads nonfatal to Circle entry while retaining the access-critical membership listener. It preserves the approved visual design and leaves the production annual-goal denial unresolved.
 
-**The Wheel of Stories is not started.** It is the next design phase after the beta publication is verified live.
+**The Wheel of Stories is not started by this checkpoint.** This record documents the Circle acceptance and unresolved annual-goal issue only.
 
 ## Society-specific asset rights
 
@@ -151,13 +153,13 @@ New Circle room data is scoped under `readerCirclesV2/$circleId/societyRoom`; ex
 | Gate | State at this checkpoint | Required evidence / decision |
 |---|---|---|
 | Visual approval | **Satisfied and locked** | User's physical iPhone approval; no cosmetic work authorized. |
-| Technical verification | See results below | Complete serial suite, authenticated journey, and isolated rules checks must pass. |
+| Technical verification | **Circle entry and visual acceptance passed on iPhone; annual goal unresolved** | The user confirmed access, profile photo, membership, approved sections, navigation, masthead, artwork, and design. Remaining functional verification is separate and still required before commercial release. |
 | Public beta access | **Authorized as-is** | GitHub Pages is publicly accessible and the existing email/Google sign-up flow remains open. Friends-and-family is the intended audience, not a technical access boundary. |
 | Artwork rights | **Unresolved; deferred commercial audit** | Generation-time evidence/terms or permissions for the Society images, botanical derivative, and inherited Nook/shelf/binding/brand assets. Beta authorization is not commercial-use clearance. |
 | Production backup recovery | **Not demonstrated; deferred commercial audit** | A privately held recoverable backup and isolated restore, including separate Auth/configuration recovery inventory, remain outstanding. |
 | Live rules compatibility | **Satisfied** | Owner-provided current production Rules JSON structurally matches the tested candidate; no additional Firebase deployment is required. |
 | Photo privacy | **Current behavior accepted for beta; audit open** | Preserve verified-reader-wide photo visibility and legacy external URL behavior. Comprehensive privacy review remains for commercial release. |
-| Merge/publication | **Authorized for beta** | Merge PR #31 and publish through the existing official GitHub Pages site. Do not publish through Replit or deploy Firebase rules. |
+| Merge/publication | **Completed for beta** | PRs #31, #32, and #36 are merged and the official GitHub Pages site is live. Do not publish through Replit or deploy Firebase rules. |
 
 ## One owner checklist
 
@@ -176,10 +178,13 @@ New Circle room data is scoped under `readerCirclesV2/$circleId/societyRoom`; ex
   - Cormorant Garamond, DM Sans, Courier Prime, and Inter are covered by the recorded SIL Open Font License 1.1; no owner evidence is currently needed for those fonts. Circle portraits are inline SVG/CSS, not separate image files.
 
 - [x] **Live rules:** current production Rules JSON structurally matches the tested candidate; no additional Firebase deployment is required.
+- [x] **Physical iPhone Circle entry and visual acceptance:** existing Circle access, profile photo, membership, approved sections, navigation, masthead, artwork, and overall design confirmed by the user after PR #36.
+- [ ] **Annual-goal permission:** production `PERMISSION_DENIED` remains unresolved. Keep the unavailable state and opt-in diagnostics; investigate separately without changing Firebase rules or production data without authorization.
+- [ ] **Remaining Circle functionality:** verify separately before commercial release; the physical iPhone acceptance above does not mark every interaction as tested.
 - [ ] **Commercial artwork audit:** the exact assets and required evidence are listed above. Keep this open; do not treat beta authorization as rights clearance or modify/replace approved artwork.
 - [ ] **Commercial backup recovery:** private export/restore and separate Auth/provider recovery remain unverified and are deferred until the commercial-release audit.
 - [x] **Beta photo decision:** retain current verified-reader-wide visibility and legacy external-image behavior. This accepts the current behavior for beta only; the comprehensive privacy audit remains open.
-- [x] **Beta publication authorization:** user authorized merge and publication through the public GitHub Pages site, with existing public registration and account permissions unchanged. Do not publish through Replit or deploy Firebase rules.
+- [x] **Beta publication and iPhone acceptance:** PRs #31, #32, and #36 were published through the public GitHub Pages site, and the user confirmed physical iPhone Circle entry and visual preservation. Existing public registration and account permissions remain unchanged. Do not publish through Replit or deploy Firebase rules.
 
 Friends remain paused/deferred, and threaded replies/spoiler controls are future improvements—not checklist items or publication blockers. No data migration is planned.
 
