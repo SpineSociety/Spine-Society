@@ -15,13 +15,14 @@ const require = createRequire(dependencies);
 const { initializeTestEnvironment, assertFails, assertSucceeds } =
   require("@firebase/rules-unit-testing");
 const { ref, set, get, update, remove } = require("firebase/database");
+const databasePort = Number(process.env.SOCIETY_RULES_EMULATOR_PORT || 9125);
 const rules = await readFile(
   new URL("../rules/reader-release-1-2-society-room-candidate.json", import.meta.url),
   "utf8",
 );
 const environment = await initializeTestEnvironment({
   projectId: "demo-spine-society-society-room",
-  database: { host: "127.0.0.1", port: 9125, rules },
+  database: { host: "127.0.0.1", port: databasePort, rules },
 });
 
 const clubId = "v2_society_room_fixture";
@@ -103,6 +104,50 @@ try {
   await assertFails(get(ref(db(outsiderUid), `${clubPath(otherClubId)}/societyRoom`)),
     "A member of another Circle cannot read this Circle’s private room.");
 
+  const goalPath = `${roomPath}/annualGoals/2026`;
+  const annualGoal = {
+    target: 18,
+    updatedBy: readerUid,
+    updatedAt: Date.now(),
+  };
+  await assertSucceeds(set(ref(db(readerUid), goalPath), annualGoal),
+    "A Circle member can set the annual reading goal.");
+  await assertSucceeds(get(ref(db(secondReaderUid), goalPath)),
+    "The annual target is shared with the other Circle member.");
+  await assertFails(get(ref(db(outsiderUid), goalPath)),
+    "An outsider cannot read the Circle annual goal.");
+  await assertFails(set(ref(db(outsiderUid), goalPath), {
+    ...annualGoal, updatedBy: outsiderUid,
+  }), "An outsider cannot edit the Circle annual goal.");
+  await assertFails(set(ref(db(readerUid, false), goalPath), annualGoal),
+    "An unverified member cannot edit the Circle annual goal.");
+  await assertFails(set(ref(db(readerUid), `${roomPath}/annualGoals/1999`), annualGoal),
+    "Annual goals are restricted to supported calendar years.");
+  await assertFails(set(ref(db(readerUid), goalPath), { ...annualGoal, target: 0 }),
+    "Annual targets must be between 1 and 100.");
+  await assertFails(set(ref(db(readerUid), goalPath), { ...annualGoal, updatedBy: secondReaderUid }),
+    "A member cannot attribute an update to another reader.");
+  await assertFails(set(ref(db(readerUid), goalPath), { ...annualGoal, extra: true }),
+    "Annual goal records reject unknown fields.");
+  await assertFails(remove(ref(db(readerUid), goalPath)),
+    "The annual goal cannot be deleted through this UI path.");
+
+  const archiveRatingPath = `${clubPath(clubId)}/finishedBookRatings/Fictional Archive Title/${readerUid}`;
+  const archiveRating = {
+    userId: readerUid,
+    name: "Reader One",
+    rating: 4.5,
+    createdAt: Date.now(),
+  };
+  await assertSucceeds(set(ref(db(readerUid), archiveRatingPath), archiveRating),
+    "A Circle member can save a half-star rating.");
+  await assertFails(set(ref(db(readerUid), archiveRatingPath), {
+    ...archiveRating, rating: 4.25,
+  }), "Archive ratings accept half-star increments only.");
+  await assertFails(set(ref(db(secondReaderUid),
+    `${clubPath(clubId)}/finishedBookRatings/Fictional Archive Title/${readerUid}`), archiveRating),
+  "A reader cannot edit another member's archive rating.");
+
   await assertSucceeds(set(ref(db(readerUid), `${roomPath}/bookmarks/${readerUid}`), bookmark),
     "A reader can save their own bookmark.");
   await assertFails(set(ref(db(readerUid), `${roomPath}/bookmarks/${secondReaderUid}`), bookmark),
@@ -129,6 +174,49 @@ try {
   await assertFails(set(ref(db(outsiderUid), `${roomPath}/nominations/outsider-nomination`), {
     ...nomination, nominatedBy: outsiderUid,
   }), "Nonmembers cannot nominate books.");
+
+  const discussionId = "fictional-thread-0001";
+  const newDiscussion = {
+    message: "The hidden garden changed how I read the opening.",
+    authorId: readerUid,
+    authorAlias: "Reader One",
+    chapter: "Chapter 8",
+    spoiler: true,
+    bookId: "fictional-current-book",
+    bookTitle: "A Fictional Current Read",
+    createdAt: Date.now(),
+  };
+  await assertSucceeds(set(ref(db(readerUid), `${clubPath(clubId)}/discussion/${discussionId}`), newDiscussion),
+    "A member can add book and chapter context and mark spoilers.");
+  const replyId = "fictional-reply-0001";
+  const reply = {
+    message: "I noticed that passage too.",
+    authorId: secondReaderUid,
+    authorAlias: "Reader Two",
+    createdAt: Date.now(),
+  };
+  await assertSucceeds(set(ref(db(secondReaderUid),
+    `${clubPath(clubId)}/discussion/${discussionId}/replies/${replyId}`), reply),
+  "A Circle member can reply in the thread.");
+  await assertFails(set(ref(db(outsiderUid),
+    `${clubPath(clubId)}/discussion/${discussionId}/replies/forged`), {
+    ...reply, authorId: outsiderUid,
+  }), "A nonmember cannot reply to Circle discussion.");
+  await assertFails(set(ref(db(secondReaderUid),
+    `${clubPath(clubId)}/discussion/${discussionId}/replies/forged-author`), {
+    ...reply, authorId: readerUid,
+  }), "A reader cannot forge a reply author.");
+  await assertFails(set(ref(db(readerUid),
+    `${clubPath(clubId)}/discussion/${discussionId}/replies/${replyId}/message`),
+  "Edited by another reader"), "A reader cannot edit another member's reply.");
+  await assertFails(set(ref(db(readerUid), `${clubPath(clubId)}/discussion/invalid-thread`), {
+    ...newDiscussion,
+    chapter: "x".repeat(81),
+  }), "Discussion chapter context is length-limited.");
+  const readDiscussion = (await get(ref(db(readerUid),
+    `${clubPath(clubId)}/discussion/${discussionId}`))).val();
+  assert.equal(readDiscussion.spoiler, true);
+  assert.equal(readDiscussion.replies[replyId].message, reply.message);
 
   const ownVote = ref(db(readerUid), `${roomPath}/votes/${nominationId}/${readerUid}`);
   await assertSucceeds(set(ownVote, true));
@@ -246,6 +334,10 @@ try {
     "existing-note": {
       message: "A preserved Circle discussion.",
       authorId: readerUid,
+    },
+    [discussionId]: {
+      ...newDiscussion,
+      replies: { [replyId]: reply },
     },
   });
   assert.equal(roomRef.toString().includes(clubId), true);

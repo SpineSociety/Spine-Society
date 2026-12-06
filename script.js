@@ -2,6 +2,7 @@ import { filterLibraryBooks, countLibraryBookStatuses } from "./library-view-sta
 import {
   filterCircleBookmarks,
   getCircleReadKey,
+  memberPortrait,
   normalizeCircleBookmark,
   renderSocietyCircleExperience,
   renderSocietyLoungeCircleCards
@@ -144,6 +145,7 @@ let circleRitualListenerState = null;
 let societyCircleExperienceState = null;
 let societyCirclePendingDrawId = null;
 let societyCirclePendingArchiveBook = null;
+let societyCircleAvailable = [];
 let bookmarksUnsubscribe = null;
 let bookmarksSessionToken = 0;
 let avatarCropper = null;
@@ -299,9 +301,18 @@ function clearCircleDisplays() {
   for (const id of ["membersModal", "circleSettingsModal", "readingGoalModal",
     "finishedBookModal", "addCollectionBookModal", "societyExperienceDialog"]) {
     const modal = document.getElementById(id);
+    if (modal?.tagName === "DIALOG") {
+      if (modal.open && typeof modal.close === "function") {
+        closedModal = true;
+        modal.close();
+      }
+      // Native dialogs are hidden by their closed state. An inline
+      // display:none survives showModal() and leaves the dialog invisible.
+      modal.style.removeProperty("display");
+      continue;
+    }
     if (modal?.style.display === "flex") closedModal = true;
     if (modal) modal.style.display = "none";
-    if (modal?.open && typeof modal.close === "function") modal.close();
   }
   // A circle book may also be open in the shared book/edit modal.
   if (typeof bookBeingEditedType !== "undefined" && bookBeingEditedType === "collection") {
@@ -1362,6 +1373,7 @@ function listenToUserClubs() {
     if (!count || !list || !isCurrent()) return;
 
     if (clubIds.length === 0) {
+      societyCircleAvailable = [];
       count.textContent = "0 circles";
       list.innerHTML = `<p class="status">Your shelves are waiting for their first reading circle.</p>`;
       if (loungeCount) loungeCount.textContent = "0";
@@ -1419,6 +1431,7 @@ function listenToUserClubs() {
 
     if (!isCurrent()) return;
     if (membershipAccessIncomplete) {
+      societyCircleAvailable = loungeCards;
       if (count) count.textContent = "Circle count unavailable";
       if (list) {
         list.innerHTML = `${cards.join("")}<p class="society-lounge-data-status">Some circle memberships could not be verified. The displayed count is incomplete.</p>`;
@@ -1433,6 +1446,7 @@ function listenToUserClubs() {
       return;
     }
     if (pendingSetupCount > 0 && cards.length === 0) {
+      societyCircleAvailable = [];
       if (count) count.textContent = "0 circles";
       if (list) list.innerHTML = `<p class="status">Your new circle is being prepared. It will appear when its membership is confirmed.</p>`;
       if (loungeCount) loungeCount.textContent = "0";
@@ -1446,6 +1460,7 @@ function listenToUserClubs() {
       : `<p class="status">Your shelves are waiting for their first reading circle.</p>`;
     if (loungeCount) loungeCount.textContent = String(cards.length);
     if (loungeCountLabel) loungeCountLabel.textContent = `${cards.length} circle${cards.length === 1 ? "" : "s"}`;
+    societyCircleAvailable = loungeCards;
     if (loungeList) loungeList.innerHTML = renderSocietyLoungeCircleCards(loungeCards);
   });
 }
@@ -2186,7 +2201,17 @@ function getSocietyExperienceState() {
     hasVoted: Boolean(state.votes?.[id]?.[currentUid]),
     selected: Boolean(state.selections?.[id])
   }));
-  const archiveBooks = (state.archiveBooks || []).map(book => ({ ...book }));
+  const archiveBooks = (state.archiveBooks || []).map(book => {
+    const ratings = Object.values(state.finishedBookRatings?.[book.title] || {})
+      .map(item => Number(item?.rating))
+      .filter(rating => Number.isFinite(rating) && rating >= 1 && rating <= 5);
+    return {
+      ...book,
+      ratingAverage: ratings.length
+        ? Math.round(ratings.reduce((total, rating) => total + rating, 0) / ratings.length * 10) / 10
+        : null
+    };
+  });
   const activeMeeting = Object.entries(state.meetings || {})
     .filter(([, meeting]) => meeting?.details)
     .sort(([, a], [, b]) => Number(a.details.startsAt) - Number(b.details.startsAt))
@@ -2199,16 +2224,23 @@ function getSocietyExperienceState() {
     place: activeMeeting[1].details.place,
     attending: Boolean(activeMeeting[1].attendance?.[currentUid])
   } : null;
+  const goalYear = String(new Date().getFullYear());
+  const goalCount = archiveBooks.filter(book => {
+    const finishedAt = Number(book.finishedAt);
+    return Number.isFinite(finishedAt) && new Date(finishedAt).getFullYear() === Number(goalYear);
+  }).length;
   return {
     ...state,
     currentUid,
+    circles: societyCircleAvailable,
     bookmarks,
     isOwner: currentClubOwner === currentUid,
-    nominations: nominations.filter(book => !book.selected),
+    nominations,
     archiveBooks,
     meeting,
-    goalCount: archiveBooks.length,
-    goalTarget: Number(state.featuredVolume?.goalTarget) || 0,
+    goalYear,
+    goalCount,
+    goalTarget: Number(state.annualGoal?.target ?? state.featuredVolume?.goalTarget) || 12,
     chapterGoal: state.featuredVolume?.currentGoal || "Choose a chapter together",
     selectedNext: state.nextSharedRead
   };
@@ -2239,7 +2271,10 @@ function listenToSocietyCircleExperience(clubId) {
     archiveNotes: {},
     discussions: [],
     meetings: {},
-    featuredVolume: {}
+    featuredVolume: {},
+    annualGoal: null,
+    archiveRatings: {},
+    finishedBookRatings: {}
   };
   renderSocietyCircleRoom();
 
@@ -2313,6 +2348,10 @@ function listenToSocietyCircleExperience(clubId) {
     societyCircleExperienceState.archiveBooks = withRatings;
     renderSocietyCircleRoom();
   });
+  listenCircle("society-room-finished-ratings", clubId, "finishedBookRatings", snapshot => {
+    societyCircleExperienceState.finishedBookRatings = snapshot.val() || {};
+    renderSocietyCircleRoom();
+  });
   listenCircle("society-room-discussion", clubId, "discussion", snapshot => {
     societyCircleExperienceState.discussions = Object.entries(snapshot.val() || {})
       .map(([id, value]) => ({ id, ...value }))
@@ -2323,23 +2362,36 @@ function listenToSocietyCircleExperience(clubId) {
     societyCircleExperienceState.featuredVolume = snapshot.val() || {};
     renderSocietyCircleRoom();
   });
+  const goalYear = String(new Date().getFullYear());
+  listenCircle("society-room-annual-goal", clubId, `societyRoom/annualGoals/${goalYear}`, snapshot => {
+    societyCircleExperienceState.annualGoal = snapshot.val() || null;
+    renderSocietyCircleRoom();
+  });
   listenCircle("society-room-meetings", clubId, "societyRoom/meetings", snapshot => {
     societyCircleExperienceState.meetings = snapshot.val() || {};
     renderSocietyCircleRoom();
   });
 }
 
-function openSocietyExperienceDialog(content) {
+function presentSocietyExperienceDialog() {
   const dialog = document.getElementById("societyExperienceDialog");
-  const target = document.getElementById("societyExperienceDialogContent");
-  if (!dialog || !target) return;
-  target.innerHTML = content;
-  if (typeof dialog.showModal === "function") dialog.showModal();
+  if (!dialog) return;
+  dialog.style.removeProperty("display");
+  if (typeof dialog.showModal === "function") {
+    if (!dialog.open) dialog.showModal();
+  }
   else {
     dialog.setAttribute("open", "");
     dialog.setAttribute("role", "dialog");
     dialog.setAttribute("aria-modal", "true");
   }
+}
+
+function openSocietyExperienceDialog(content) {
+  const target = document.getElementById("societyExperienceDialogContent");
+  if (!target) return;
+  target.innerHTML = content;
+  presentSocietyExperienceDialog();
 }
 
 function closeSocietyExperienceDialog() {
@@ -2393,6 +2445,52 @@ function showSocietyBookmarkEditor() {
     </form>`);
 }
 
+function openSocietyReaderProfile(readerUid) {
+  const state = getSocietyExperienceState();
+  const reader = state?.members?.find(member => member.uid === readerUid);
+  if (!reader) return;
+  const bookmark = state.bookmarks?.[readerUid];
+  const progress = Number.isFinite(Number(bookmark?.percent))
+    ? `${Math.round(Number(bookmark.percent))}%`
+    : "0%";
+  openSocietyExperienceDialog(`
+    <button class="dialog-close" type="button" data-action="close-dialog" aria-label="Close">×</button>
+    <p class="cr-kicker">A reader at the Round Table</p>
+    <h2 id="societyExperienceDialogTitle">${escapeHTML(reader.name || "Reader")}</h2>
+    <div class="cr-reader-profile">${memberPortrait(reader)}<div><strong>${escapeHTML(reader.role === "owner" ? "Circle Owner" : "Circle Member")}</strong><span>${escapeHTML(progress)} through the current shared read</span></div></div>
+    <p class="cr-caption">This Circle profile uses the reader’s existing public display name and avatar. Only the reader can change their bookmark.</p>
+    <div class="dialog-actions"><button type="button" class="dialog-cancel" data-action="close-dialog">Close profile</button></div>`);
+}
+
+function showSocietyGoalForm() {
+  const state = getSocietyExperienceState();
+  if (!state) return;
+  openSocietyExperienceDialog(`
+    <button class="dialog-close" type="button" data-action="close-dialog" aria-label="Close">×</button>
+    <p class="cr-kicker">A promise made together</p>
+    <h2 id="societyExperienceDialogTitle">Manage the ${escapeHTML(state.goalYear)} reading goal</h2>
+    <p>The finished-book count is calculated from this Circle’s archive. Set the shared target below.</p>
+    <form data-society-form="reading-goal">
+      <label for="societyReadingGoalTarget">Books to read together this year</label>
+      <input id="societyReadingGoalTarget" name="target" type="number" min="1" max="100" step="1" required value="${Number(state.goalTarget) || 12}">
+      <div class="dialog-actions"><button type="submit">Save Circle goal</button><button type="button" class="dialog-cancel" data-action="close-dialog">Cancel</button></div>
+    </form>`);
+}
+
+async function adjustSocietyGoal(delta) {
+  const state = getSocietyExperienceState();
+  if (!state || !Number.isInteger(delta)) return;
+  await runCircleOperation(async operation => {
+    const goalPath = `clubs/${operation.clubId}/societyRoom/annualGoals/${state.goalYear}`;
+    const result = await circleStep(operation, () => runTransaction(ref(database, goalPath), current => {
+      const previous = Number(current?.target ?? state.goalTarget) || 12;
+      const target = Math.max(1, Math.min(100, previous + delta));
+      return { target, updatedBy: operation.uid, updatedAt: Date.now() };
+    }));
+    if (result.committed) showToast("The Circle reading goal has been updated.");
+  });
+}
+
 function showSocietyNominationForm() {
   openSocietyExperienceDialog(`
     <button class="dialog-close" type="button" data-action="close-dialog" aria-label="Close">×</button>
@@ -2415,6 +2513,7 @@ function openSocietyNominationRecord(nominationId) {
   if (!nomination) return;
   const votes = Object.keys(state.votes?.[nominationId] || {}).length;
   const hasVoted = Boolean(state.votes?.[nominationId]?.[state.currentUid]);
+  const selected = Boolean(state.selections?.[nominationId]);
   openSocietyExperienceDialog(`
     <button class="dialog-close" type="button" data-action="close-dialog" aria-label="Close">×</button>
     <p class="cr-kicker">Literary nomination record</p>
@@ -2422,7 +2521,7 @@ function openSocietyNominationRecord(nominationId) {
     <p>by ${escapeHTML(nomination.author)}</p>
     <div class="society-record-meta"><span>Nominated by</span><strong>${escapeHTML(nomination.nominatedByName || "A circle member")}</strong><span>${votes} vote${votes === 1 ? "" : "s"}</span></div>
     ${nomination.note ? `<blockquote>${escapeHTML(nomination.note)}</blockquote>` : ""}
-    <div class="dialog-actions"><button type="button" data-action="toggle-vote" data-record-id="${escapeAttr(nominationId)}" aria-pressed="${hasVoted}">${hasVoted ? "Withdraw my vote" : "Cast my vote"}</button><button type="button" class="dialog-cancel" data-action="close-dialog">Close record</button></div>`);
+    <div class="dialog-actions"><button type="button" data-action="toggle-vote" data-record-id="${escapeAttr(nominationId)}" aria-pressed="${hasVoted}"${selected ? " disabled" : ""}>${selected ? "Chosen as next shared read" : hasVoted ? "Withdraw my vote" : "Cast my vote"}</button><button type="button" class="dialog-cancel" data-action="close-dialog">Close record</button></div>`);
 }
 
 function formatSocietyArchiveDate(value) {
@@ -2439,8 +2538,21 @@ function societyArchiveDiscussionMarkup(book) {
   const previousDiscussions = (state?.discussions || []).filter(note =>
     note?.bookId === book.id || note?.bookTitle === book.title
   );
-  return `${previousDiscussions.map(note => `<article><strong>${escapeHTML(note.authorAlias || "Reader")}</strong><p>${escapeHTML(note.message || "")}</p></article>`).join("") || `<p class="cr-empty-note">No earlier discussion was linked to this title.</p>`}
+  return `${previousDiscussions.map(note => `<article><strong>${escapeHTML(note.authorAlias || "Reader")}${note.chapter ? ` · ${escapeHTML(note.chapter)}` : ""}</strong><p>${escapeHTML(note.message || "")}</p>${Object.values(note.replies || {}).map(reply => `<p class="cr-archive-reply"><strong>${escapeHTML(reply.authorAlias || "Reader")}:</strong> ${escapeHTML(reply.message || "")}</p>`).join("")}</article>`).join("") || `<p class="cr-empty-note">No earlier discussion was linked to this title.</p>`}
     ${relatedDiscussions.map(note => `<article><strong>${escapeHTML(note.authorName || "Reader")}</strong><p>${escapeHTML(note.message || "")}</p></article>`).join("")}`;
+}
+
+function societyArchiveMemberContributionsMarkup(book) {
+  const state = societyCircleExperienceState;
+  const notes = state?.archiveNotes?.[book.id] || {};
+  const ratings = state?.finishedBookRatings?.[book.title] || state?.archiveRatings || {};
+  const contributions = (state?.members || []).map(member => {
+    const note = notes[member.uid] || {};
+    const rating = Number(ratings[member.uid]?.rating);
+    const hasRating = Number.isFinite(rating) && rating >= 1 && rating <= 5;
+    return `<article class="cr-archive-contribution"><div><strong>${escapeHTML(member.name || "Reader")}</strong><span>${hasRating ? `★ ${rating.toFixed(1)} / 5` : "No rating yet"}</span></div><p>${escapeHTML(note.reflection || "A reflection still waiting to be written.")}</p>${note.favoriteMemory ? `<p class="cr-archive-memory"><strong>Favorite memory:</strong> ${escapeHTML(note.favoriteMemory)}</p>` : ""}${note.milestone ? `<p class="cr-archive-memory"><strong>Milestone:</strong> ${escapeHTML(note.milestone)}</p>` : ""}</article>`;
+  });
+  return contributions.join("") || `<p class="cr-empty-note">Member reflections will appear here.</p>`;
 }
 
 function renderSocietyArchiveRecord(book) {
@@ -2448,8 +2560,11 @@ function renderSocietyArchiveRecord(book) {
   if (!state || !book) return;
   const uid = auth.currentUser?.uid;
   const personalNote = state.archiveNotes?.[book.id]?.[uid] || {};
-  const personalRating = Number(state.archiveRatings?.[uid]?.rating) || 0;
+  const personalRating = Number(state.finishedBookRatings?.[book.title]?.[uid]?.rating ??
+    state.archiveRatings?.[uid]?.rating) || 5;
   const cover = safeImageSource(book.image);
+  const ratingOptions = Array.from({ length: 9 }, (_, index) => 5 - index * 0.5)
+    .map(rating => `<option value="${rating}"${rating === personalRating ? " selected" : ""}>${rating.toFixed(1)} out of 5</option>`).join("");
   const content = `
     <button class="dialog-close" type="button" data-action="close-dialog" aria-label="Close">×</button>
     <p class="cr-kicker">The Society Archives · A circle memory</p>
@@ -2459,14 +2574,12 @@ function renderSocietyArchiveRecord(book) {
     </div>
     <section class="cr-memory-section">
       <p class="cr-kicker">The circle’s impression</p><h3>Collective rating</h3>
-      <div class="cr-memory-stars" data-rating-group="collective" aria-label="Rate this book from one to five stars">${[1, 2, 3, 4, 5].map(rating => `<button type="button" data-action="archive-rate" data-rating="${rating}" aria-label="Rate ${rating} stars">★</button>`).join("")}</div>
       <p id="finishedBookRatingSummary" class="cr-caption">Loading circle rating…</p>
     </section>
     <section class="cr-memory-section">
       <p class="cr-kicker">Your own pages</p><h3>Personal rating & reflection</h3>
-      <div class="cr-memory-stars" data-rating-group="personal" aria-label="Choose your personal rating">${[1, 2, 3, 4, 5].map(rating => `<button type="button" class="${rating <= personalRating ? "is-selected" : ""}" data-action="memory-rating" data-rating="${rating}" aria-label="Choose ${rating} stars">★</button>`).join("")}</div>
       <form data-society-form="archive-reflection">
-        <input type="hidden" name="rating" id="societyArchivePersonalRating" value="">
+        <label class="cr-kicker" for="societyArchivePersonalRating">Your rating</label><select id="societyArchivePersonalRating" name="rating">${ratingOptions}</select>
         <label class="cr-kicker" for="societyArchiveReflection">Your reflection</label>
         <textarea id="societyArchiveReflection" name="reflection" maxlength="1200" placeholder="What stayed with you?">${escapeHTML(personalNote.reflection || "")}</textarea>
         <label class="cr-kicker" for="societyArchiveFavorite">A favorite shared memory</label>
@@ -2487,7 +2600,8 @@ function renderSocietyArchiveRecord(book) {
     </section>
     <section class="cr-memory-section">
       <p class="cr-kicker">Reader reflections</p><h3>Individual reviews</h3>
-      <div id="finishedBookReviewsList"><p class="cr-empty-note">Loading reader reflections…</p></div>
+      <div id="societyArchiveMemberContributions">${societyArchiveMemberContributionsMarkup(book)}</div>
+      <div id="finishedBookReviewsList"></div>
     </section>`;
   const target = document.getElementById("societyExperienceDialogContent");
   if (target) target.innerHTML = content;
@@ -2498,9 +2612,7 @@ function openSocietyArchiveRecord(book) {
   societyCirclePendingArchiveBook = book;
   societyCircleExperienceState.archiveDiscussions ||= {};
   renderSocietyArchiveRecord(book);
-  const dialog = document.getElementById("societyExperienceDialog");
-  if (dialog && !dialog.open && typeof dialog.showModal === "function") dialog.showModal();
-  else if (dialog && !dialog.open) dialog.setAttribute("open", "");
+  presentSocietyExperienceDialog();
   const clubId = societyCircleExperienceState.clubId;
   listenCircle("society-archive-notes", clubId, `societyRoom/archiveNotes/${book.id}`, snapshot => {
     societyCircleExperienceState.archiveNotes[book.id] = snapshot.val() || {};
@@ -2513,6 +2625,8 @@ function openSocietyArchiveRecord(book) {
       const input = document.getElementById(id);
       if (input && document.activeElement !== input) input.value = note[field] || "";
     }
+    const contributions = document.getElementById("societyArchiveMemberContributions");
+    if (contributions) contributions.innerHTML = societyArchiveMemberContributionsMarkup(book);
   });
   listenCircle("society-archive-discussions", clubId, `societyRoom/archiveDiscussions/${book.id}`, snapshot => {
     societyCircleExperienceState.archiveDiscussions[book.id] = snapshot.val() || {};
@@ -2521,6 +2635,8 @@ function openSocietyArchiveRecord(book) {
   });
   listenCircle("society-archive-ratings", clubId, `finishedBookRatings/${book.title}`, snapshot => {
     societyCircleExperienceState.archiveRatings = snapshot.val() || {};
+    societyCircleExperienceState.finishedBookRatings ||= {};
+    societyCircleExperienceState.finishedBookRatings[book.title] = societyCircleExperienceState.archiveRatings;
     const summary = Object.values(societyCircleExperienceState.archiveRatings)
       .map(item => Number(item?.rating))
       .filter(rating => Number.isFinite(rating) && rating >= 1 && rating <= 5);
@@ -2530,9 +2646,18 @@ function openSocietyArchiveRecord(book) {
         ? `Circle rating: ${(summary.reduce((sum, rating) => sum + rating, 0) / summary.length).toFixed(1)} ★ · ${summary.length} reader${summary.length === 1 ? "" : "s"}`
         : "No ratings yet.";
     }
-    const rating = Number(societyCircleExperienceState.archiveRatings?.[auth.currentUser?.uid]?.rating) || 0;
-    document.querySelectorAll('#societyExperienceDialog [data-rating-group="personal"] button')
-      .forEach(button => button.classList.toggle("is-selected", Number(button.dataset.rating) <= rating));
+    const rating = Number(societyCircleExperienceState.archiveRatings?.[auth.currentUser?.uid]?.rating) || 5;
+    const ratingSelect = document.getElementById("societyArchivePersonalRating");
+    if (ratingSelect && document.activeElement !== ratingSelect) ratingSelect.value = String(rating);
+    const contributions = document.getElementById("societyArchiveMemberContributions");
+    if (contributions) contributions.innerHTML = societyArchiveMemberContributionsMarkup(book);
+    const average = summary.length
+      ? Math.round(summary.reduce((sum, item) => sum + item, 0) / summary.length * 10) / 10
+      : null;
+    societyCircleExperienceState.archiveBooks = (societyCircleExperienceState.archiveBooks || []).map(item =>
+      item.id === book.id ? { ...item, ratingAverage: average } : item
+    );
+    renderSocietyCircleRoom();
   });
   window.loadFinishedBookReviews(book);
 }
@@ -2544,10 +2669,13 @@ function showSocietyDrawResult(nominationId) {
     .find(book => book.id === nominationId);
   if (!nomination || state.selections?.[nominationId] || state.nextSharedRead) return;
   societyCirclePendingDrawId = nominationId;
+  const rerollAvailable = (state.nominations || []).some(book =>
+    !book.selected && book.id !== nominationId
+  );
   openSocietyExperienceDialog(`
     <button class="dialog-close" type="button" data-action="close-dialog" aria-label="Close">×</button>
     <div class="cr-draw-result"><p class="cr-kicker">The draw has spoken</p><div class="cr-record-cover"><span>THE SPINE SOCIETY</span><strong>${escapeHTML(nomination.title)}</strong><i>${escapeHTML(nomination.author)}</i></div><h2 id="societyExperienceDialogTitle">${escapeHTML(nomination.title)}</h2><p>by ${escapeHTML(nomination.author)}</p><p class="cr-draw-disclaimer">Confirming this book queues it for the next shared read. Your current read will remain unchanged.</p>
-    <div class="dialog-actions"><button type="button" data-action="confirm-draw">Confirm for next shared read</button><button type="button" class="dialog-cancel" data-action="close-dialog">Draw again later</button></div></div>`);
+    <div class="dialog-actions"><button type="button" data-action="confirm-draw">Confirm for next shared read</button>${rerollAvailable ? `<button type="button" class="dialog-cancel" data-action="draw-another">Draw another possibility</button>` : ""}<button type="button" class="dialog-cancel" data-action="close-dialog">Draw again later</button></div></div>`);
 }
 
 function showSocietyMeetingForm() {
@@ -2584,8 +2712,41 @@ async function handleSocietyExperienceClick(event) {
     showScreen("societyLounge");
     return;
   }
+  if (action === "reader-profile") {
+    openSocietyReaderProfile(target.dataset.readerId);
+    return;
+  }
+  if (action === "invite-reader") {
+    const state = getSocietyExperienceState();
+    if (!state?.isOwner || typeof window.copyCurrentClubInvite !== "function") {
+      showToast("Only the Circle Owner can share its invitation link.", "error");
+      return;
+    }
+    await window.copyCurrentClubInvite(state.clubId, state.circleName);
+    return;
+  }
   if (action === "open-legacy") {
     showClubRoomTab("current");
+    return;
+  }
+  if (action === "open-goal") {
+    showSocietyGoalForm();
+    return;
+  }
+  if (action === "goal-step") {
+    await adjustSocietyGoal(Number(target.dataset.delta));
+    return;
+  }
+  if (action === "toggle-spoiler") {
+    const wrapper = target.closest(".cr-spoiler-hidden");
+    const message = wrapper?.querySelector(".cr-thread-text");
+    const placeholder = wrapper?.querySelector(".cr-spoiler-placeholder");
+    if (message && placeholder) {
+      const reveal = message.hidden;
+      message.hidden = !reveal;
+      placeholder.hidden = reveal;
+      target.textContent = reveal ? "Hide spoiler" : "Open spoiler";
+    }
     return;
   }
   if (action === "open-bookmark") {
@@ -2605,18 +2766,6 @@ async function handleSocietyExperienceClick(event) {
     if (book) openSocietyArchiveRecord(book);
     return;
   }
-  if (action === "archive-rate" || action === "memory-rating") {
-    const rating = Number(target.dataset.rating);
-    if (!societyCirclePendingArchiveBook || !Number.isInteger(rating) || rating < 1 || rating > 5) return;
-    if (action === "archive-rate") {
-      await window.saveFinishedBookRating(societyCirclePendingArchiveBook, rating);
-    } else {
-      const hidden = document.getElementById("societyArchivePersonalRating");
-      if (hidden) hidden.value = String(rating);
-      await window.saveFinishedBookRating(societyCirclePendingArchiveBook, rating);
-    }
-    return;
-  }
   if (action === "draw-book") {
     const state = getSocietyExperienceState();
     const candidates = state?.nominations?.filter(book =>
@@ -2629,6 +2778,15 @@ async function handleSocietyExperienceClick(event) {
     showSocietyDrawResult(candidates[Math.floor(Math.random() * candidates.length)].id);
     return;
   }
+  if (action === "draw-another") {
+    const state = getSocietyExperienceState();
+    const candidates = state?.nominations?.filter(book =>
+      !book.selected && book.id !== societyCirclePendingDrawId
+    ) || [];
+    if (!candidates.length) return;
+    showSocietyDrawResult(candidates[Math.floor(Math.random() * candidates.length)].id);
+    return;
+  }
   if (action === "create-meeting") {
     showSocietyMeetingForm();
     return;
@@ -2636,6 +2794,10 @@ async function handleSocietyExperienceClick(event) {
   if (action === "toggle-vote") {
     const nominationId = target.dataset.recordId;
     const state = getSocietyExperienceState();
+    if (state?.selections?.[nominationId]) {
+      showToast("This book has already been chosen as the next shared read.", "info");
+      return;
+    }
     const hasVoted = Boolean(state?.votes?.[nominationId]?.[state.currentUid]);
     await runCircleOperation(async operation => {
       const votePath = `clubs/${operation.clubId}/societyRoom/votes/${nominationId}/${operation.uid}`;
@@ -2714,6 +2876,8 @@ async function submitSocietyExperienceForm(event) {
   if (form.dataset.societyForm === "discussion") {
     const message = String(data.message || "").trim();
     if (!message) return;
+    const chapter = String(data.chapter || "").trim().slice(0, 80);
+    const currentRead = societyCircleExperienceState?.nextRead;
     await runCircleOperation(async operation => {
       const profile = await circleStep(operation, () => readPublicProfile(operation.uid));
       const post = push(ref(database, `clubs/${operation.clubId}/discussion`));
@@ -2721,10 +2885,36 @@ async function submitSocietyExperienceForm(event) {
         message: message.slice(0, 420),
         authorId: operation.uid,
         authorAlias: publicDisplayName(profile.displayName || profile.username || "Reader"),
-        createdAt: Date.now()
+        createdAt: Date.now(),
+        ...(chapter ? { chapter } : {}),
+        spoiler: data.spoiler === "true",
+        ...(currentRead?.title ? {
+          bookId: getCircleReadKey(currentRead),
+          bookTitle: String(currentRead.title).slice(0, 240)
+        } : {})
       }));
       form.reset();
       showToast("Your note has been added.");
+    });
+    return;
+  }
+
+  if (form.dataset.societyForm === "discussion-reply") {
+    const message = String(data.message || "").trim();
+    const postId = form.dataset.postId;
+    if (!message || !/^[A-Za-z0-9_-]{1,128}$/.test(postId || "")) return;
+    await runCircleOperation(async operation => {
+      const profile = await circleStep(operation, () => readPublicProfile(operation.uid));
+      const reply = push(ref(database,
+        `clubs/${operation.clubId}/discussion/${postId}/replies`));
+      await circleStep(operation, () => set(reply, {
+        message: message.slice(0, 420),
+        authorId: operation.uid,
+        authorAlias: publicDisplayName(profile.displayName || profile.username || "Reader"),
+        createdAt: Date.now()
+      }));
+      form.reset();
+      showToast("Your reply has been added.");
     });
     return;
   }
@@ -2814,21 +3004,54 @@ async function submitSocietyExperienceForm(event) {
     return;
   }
 
+  if (form.dataset.societyForm === "reading-goal") {
+    const target = Number(data.target);
+    const state = getSocietyExperienceState();
+    if (!state || !Number.isInteger(target) || target < 1 || target > 100) {
+      showToast("Choose a yearly target from 1 to 100 books.", "error");
+      return;
+    }
+    await runCircleOperation(async operation => {
+      await circleStep(operation, () => set(ref(database,
+        `clubs/${operation.clubId}/societyRoom/annualGoals/${state.goalYear}`), {
+        target,
+        updatedBy: operation.uid,
+        updatedAt: Date.now()
+      }));
+      closeSocietyExperienceDialog();
+      showToast("The Circle reading goal has been saved.");
+    });
+    return;
+  }
+
   if (form.dataset.societyForm === "archive-reflection") {
     const book = societyCirclePendingArchiveBook;
     if (!book?.id) return;
+    const rating = Number(data.rating);
+    if (!Number.isFinite(rating) || rating < 1 || rating > 5 || Math.round(rating * 2) !== rating * 2) {
+      showToast("Choose a half-star rating from 1 to 5.", "error");
+      return;
+    }
     const reflection = String(data.reflection || "").trim();
     const favoriteMemory = String(data.favoriteMemory || "").trim();
     const milestone = String(data.milestone || "").trim();
     await runCircleOperation(async operation => {
-      await circleStep(operation, () => set(ref(database,
-        `clubs/${operation.clubId}/societyRoom/archiveNotes/${book.id}/${operation.uid}`), {
+      const profile = await circleStep(operation, () => readPublicProfile(operation.uid));
+      await circleStep(operation, () => update(ref(database, `clubs/${operation.clubId}`), {
+        [`societyRoom/archiveNotes/${book.id}/${operation.uid}`]: {
           reflection: reflection.slice(0, 1200),
           favoriteMemory: favoriteMemory.slice(0, 800),
           milestone: milestone.slice(0, 300),
           updatedAt: Date.now()
-        }));
-      showToast("Your memory has been saved.");
+        },
+        [`finishedBookRatings/${book.title}/${operation.uid}`]: {
+          userId: operation.uid,
+          name: publicDisplayName(profile.displayName || profile.username || "Reader"),
+          rating,
+          createdAt: Date.now()
+        }
+      }));
+      showToast("Your reflection and rating have been saved.");
     });
     return;
   }
@@ -2865,7 +3088,17 @@ document.addEventListener("submit", event => {
   }
 });
 document.addEventListener("change", event => {
-  if (!(event.target instanceof HTMLSelectElement) || event.target.id !== "societyBookmarkUnit") return;
+  if (!(event.target instanceof HTMLSelectElement)) return;
+  if (event.target.dataset.action === "switch-circle") {
+    const circleId = event.target.value;
+    if (!societyCircleAvailable.some(circle => circle.id === circleId)) {
+      showToast("That Circle is not available to this account.", "error");
+      return;
+    }
+    window.openClubRoom(circleId);
+    return;
+  }
+  if (event.target.id !== "societyBookmarkUnit") return;
   const totalInput = document.getElementById("societyBookmarkTotal");
   const state = getSocietyExperienceState();
   if (!totalInput || !state?.nextRead) return;

@@ -6,9 +6,11 @@ const spineBands = ["fine", "double", "raised", "triple"];
 const spineOrnaments = ["floral", "diamond", "crest", "rosette", "none"];
 const ornamentMarks = { floral: "❧", diamond: "◇", crest: "✦", rosette: "✥", none: "" };
 
-export function calculateSharedProgress(bookmarks) {
-  const participants = Object.values(bookmarks || {})
-    .map((bookmark) => bookmark?.percent)
+export function calculateSharedProgress(bookmarks, memberIds = null) {
+  const values = memberIds
+    ? memberIds.map(uid => bookmarks?.[uid]?.percent ?? 0)
+    : Object.values(bookmarks || {}).map(bookmark => bookmark?.percent);
+  const participants = values
     .filter((value) => value !== null && value !== undefined && String(value).trim() !== "")
     .map(Number)
     .filter((percent) => Number.isFinite(percent) && percent >= 0 && percent <= 100);
@@ -103,7 +105,7 @@ function renderSpine(book, index, { archive = false } = {}) {
     <div class="${archive ? "sa-archive-book" : "cr-shelf-book-wrap"}"
       style="--book-width:${variant.width}px;--book-height:${variant.height}px">
       <button type="button"
-        class="cr-spine-book cr-spine-tone-${variant.tone} cr-spine-material-${variant.material} cr-spine-band--${variant.band}${archive ? " sa-archive-spine" : ""}"
+        class="cr-spine-book cr-spine-tone-${variant.tone} cr-spine-material-${variant.material} cr-spine-band--${variant.band}${archive ? " sa-archive-spine" : ""}${book.selected ? " is-next-read" : ""}"
         style="height:${variant.height}px;width:${variant.width}px;--cr-book-tone:${variant.color};--book-height:${variant.height}px"
         data-action="${archive ? "archive-record" : "nomination-record"}"
         data-record-id="${escapeAttr(book.id)}"
@@ -131,9 +133,9 @@ function renderShelfMetadata(items, archive = false, indexOffset = 0) {
       }
       return `<button type="button" class="cr-shelf-vote-meta${book.hasVoted ? " is-voted" : ""}"
         style="width:${variant.width}px" data-action="toggle-vote" data-record-id="${escapeAttr(book.id)}"
-        aria-pressed="${Boolean(book.hasVoted)}"
-        aria-label="${Number(book.votes) || 0} votes${book.hasVoted ? ", including yours" : ""}">
-        <span aria-hidden="true">♧</span><span>${Number(book.votes) || 0}</span>
+        aria-pressed="${Boolean(book.hasVoted)}"${book.selected ? " disabled" : ""}
+        aria-label="${book.selected ? "Chosen as the next shared read" : `${Number(book.votes) || 0} votes${book.hasVoted ? ", including yours" : ""}`}">
+        <span aria-hidden="true">${book.selected ? "✓" : "♧"}</span><span>${book.selected ? "Next" : Number(book.votes) || 0}</span>
       </button>`;
     }).join("")}
   </div>`;
@@ -191,7 +193,7 @@ function safeMemberPhoto(value) {
   return "";
 }
 
-function memberPortrait(person, small = false) {
+export function memberPortrait(person, small = false) {
   const photo = person.avatar === "photo" ? safeMemberPhoto(person.avatarPhoto) : "";
   const content = photo
     ? `<img src="${escapeHtml(photo)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">`
@@ -202,7 +204,7 @@ function memberPortrait(person, small = false) {
 export function renderSocietyCircleExperience(state) {
   const members = state.members || [];
   const bookmarks = state.bookmarks || {};
-  const shared = calculateSharedProgress(bookmarks);
+  const shared = calculateSharedProgress(bookmarks, members.map(person => person.uid));
   const nominations = state.nominations || [];
   const archives = state.archiveBooks || [];
   const currentBook = state.nextRead || null;
@@ -211,7 +213,9 @@ export function renderSocietyCircleExperience(state) {
   const notes = state.discussions || [];
   const selectedNext = state.selectedNext || null;
   const seats = [
-    [50, 11], [78, 27], [84, 62], [50, 88], [16, 62], [22, 27],
+    // Centers of the six chair cushions in the approved overhead artwork,
+    // ordered clockwise from the top chair.
+    [50, 14], [80, 30], [80, 67], [50, 87], [20, 70], [20, 31],
   ];
 
   return `<div class="society-circle-integration">
@@ -219,6 +223,7 @@ export function renderSocietyCircleExperience(state) {
       <div class="cr-content">
         <div class="cr-room-top">
           <button class="cr-back" type="button" data-action="back-lounge">← Back to Society Lounge</button>
+          ${state.circles?.length > 1 ? `<label class="cr-switch-wrap"><span class="sr-only">Switch circle</span><select aria-label="Switch Circle" data-action="switch-circle">${state.circles.map(circle => `<option value="${escapeAttr(circle.id)}"${circle.id === state.clubId ? " selected" : ""}>${escapeHtml(circle.name)}</option>`).join("")}</select></label>` : ""}
           <span class="cr-room-private"><span aria-hidden="true">●</span> PRIVATE ROOM</span>
         </div>
         <header class="cr-room-heading">
@@ -235,17 +240,18 @@ export function renderSocietyCircleExperience(state) {
             <div class="cr-table-scene">
               <img class="cr-table-image" src="assets/society-circle-overhead-walnut-table.jpg" alt="Overhead view of a walnut round table surrounded by olive velvet chairs">
               <div class="cr-table-wash" aria-hidden="true"></div>
-              ${members.slice(0, 6).map((person, index) => `<span class="cr-seat" style="left:${seats[index][0]}%;top:${seats[index][1]}%">
+              ${members.slice(0, 6).map((person, index) => `<button type="button" class="cr-seat cr-seat-reader" data-action="reader-profile" data-reader-id="${escapeAttr(person.uid)}" style="left:${seats[index][0]}%;top:${seats[index][1]}%" aria-label="View ${escapeAttr(person.name)}'s profile">
                 ${memberPortrait(person)}<small>${escapeHtml(person.name.split(/\s+/)[0])}</small>
-              </span>`).join("")}
+              </button>`).join("")}
+              ${state.isOwner && members.length < 6 ? `<button type="button" class="cr-seat cr-seat-invite" data-action="invite-reader" style="left:${seats[members.length][0]}%;top:${seats[members.length][1]}%" aria-label="Invite a reader to this Circle"><span aria-hidden="true">＋</span><small>Invite a reader</small></button>` : ""}
               ${members.length > 6 ? `<span class="cr-seat-count">+${members.length - 6}</span>` : ""}
             </div>
             <p class="cr-table-caption">A place for every reader <i></i> A story for every pace</p>
           </div>
           <div class="cr-member-list" aria-label="Circle members">${members.map((person) => {
             const bookmark = bookmarks[person.uid];
-            const percent = Number.isFinite(Number(bookmark?.percent)) ? `${Math.round(Number(bookmark.percent))}%` : "—";
-            return `<div class="cr-member-row">${memberPortrait(person, true)}<span>${escapeHtml(person.name)}</span><span class="cr-member-chapter">${percent}</span></div>`;
+            const percent = Number.isFinite(Number(bookmark?.percent)) ? `${Math.round(Number(bookmark.percent))}%` : "0%";
+            return `<button type="button" class="cr-member-row" data-action="reader-profile" data-reader-id="${escapeAttr(person.uid)}" aria-label="View ${escapeAttr(person.name)}'s profile">${memberPortrait(person, true)}<span>${escapeHtml(person.name)}</span><span class="cr-member-chapter">${percent}</span></button>`;
           }).join("")}</div>
         </section>
 
@@ -268,8 +274,8 @@ export function renderSocietyCircleExperience(state) {
         <section class="cr-section">
           <div class="cr-section-head"><div><p class="cr-kicker">A little room for thought</p><h2>The discussion</h2></div><span class="cr-caption">${notes.length} note${notes.length === 1 ? "" : "s"}</span></div>
           <div class="cr-prompt"><span class="cr-prompt-mark" aria-hidden="true">“</span><p>What detail has stayed with you after you put the book down?</p><small>SHARE WITHOUT SPOILERS</small></div>
-          <div class="cr-thread-list">${notes.length ? notes.map((note) => `<article class="cr-thread"><div class="cr-thread-meta"><span class="cr-thread-author">${escapeHtml(note.authorAlias || "Reader")}</span><span>${escapeHtml(note.progress || "A note")}</span></div><p class="cr-thread-text">${escapeHtml(note.message)}</p></article>`).join("") : `<p class="cr-empty-note">The first reflection is waiting to be left.</p>`}</div>
-          <form class="cr-note-form" data-society-form="discussion"><label class="cr-kicker" for="societyCircleDiscussionInput">Leave a thought for the circle</label><textarea id="societyCircleDiscussionInput" name="message" maxlength="420" required placeholder="A sentence, a question, a small noticing…"></textarea><button class="cr-button" type="submit">Add to the discussion</button></form>
+          <div class="cr-thread-list">${notes.length ? notes.map((note) => `<article class="cr-thread" data-post-id="${escapeAttr(note.id)}"><div class="cr-thread-meta"><span class="cr-thread-author">${escapeHtml(note.authorAlias || "Reader")}</span><span>${escapeHtml(note.chapter || note.progress || "A note")}</span></div>${note.spoiler ? `<div class="cr-spoiler-hidden"><p class="cr-spoiler-placeholder">Sealed for readers who haven’t reached this page.</p><button type="button" class="cr-text-button" data-action="toggle-spoiler">Open spoiler</button><p class="cr-thread-text" hidden>${escapeHtml(note.message)}</p></div>` : `<p class="cr-thread-text">${escapeHtml(note.message)}</p>`}${(note.replies && typeof note.replies === "object") ? `<div class="cr-replies">${Object.entries(note.replies).sort(([, a], [, b]) => Number(a.createdAt) - Number(b.createdAt)).map(([, reply]) => `<p><strong>${escapeHtml(reply.authorAlias || "Reader")}:</strong> ${escapeHtml(reply.message || "")}</p>`).join("")}</div>` : ""}<form class="cr-reply-form" data-society-form="discussion-reply" data-post-id="${escapeAttr(note.id)}"><label class="sr-only" for="reply-${escapeAttr(note.id)}">Reply to ${escapeHtml(note.authorAlias || "reader")}</label><input id="reply-${escapeAttr(note.id)}" name="message" maxlength="420" required placeholder="Leave a kind reply…"><button type="submit" aria-label="Send reply">Reply</button></form></article>`).join("") : `<p class="cr-empty-note">The first reflection is waiting to be left.</p>`}</div>
+          <form class="cr-note-form" data-society-form="discussion"><label class="cr-kicker" for="societyCircleDiscussionChapter">Chapter or reading point</label><input id="societyCircleDiscussionChapter" name="chapter" maxlength="80" placeholder="For example, Chapter 8"><label class="cr-kicker" for="societyCircleDiscussionInput">Leave a thought for the circle</label><textarea id="societyCircleDiscussionInput" name="message" maxlength="420" required placeholder="A sentence, a question, a small noticing…"></textarea><label class="cr-spoiler-toggle"><input type="checkbox" name="spoiler" value="true"><span>Mark this note as a spoiler</span></label><button class="cr-button" type="submit">Add to the discussion</button></form>
         </section>
 
         <section class="cr-section" id="society-shelf">
@@ -284,10 +290,9 @@ export function renderSocietyCircleExperience(state) {
         <section class="cr-section">
           <div class="cr-section-head"><div><p class="cr-kicker">The next chapter</p><h2>A promise made together</h2></div></div>
           <div class="cr-ritual-grid">
-            <article class="cr-goal-card"><p class="cr-kicker">Our reading goal</p><strong class="cr-goal-value">${Number(state.goalCount) || 0}${Number(state.goalTarget) > 0 ? `<small> / ${Number(state.goalTarget)}</small>` : ""}</strong><p class="cr-caption">${Number(state.goalTarget) > 0 ? "books towards your Circle goal" : "finished books recorded"}</p><div class="cr-progress"><span style="width:${Number(state.goalTarget) > 0 ? Math.min(100, (Number(state.goalCount) || 0) / Number(state.goalTarget) * 100) : 0}%"></span></div><button class="cr-text-button" type="button" data-action="open-legacy">Manage reading goal</button></article>
+            <article class="cr-goal-card"><p class="cr-kicker">Our reading goal</p><strong class="cr-goal-value">${Number(state.goalCount) || 0}${Number(state.goalTarget) > 0 ? `<small> / ${Number(state.goalTarget)}</small>` : ""}</strong><p class="cr-caption">${Number(state.goalTarget) > 0 ? `books towards your ${escapeHtml(state.goalYear || "")} Circle goal` : "finished books recorded"}</p><div class="cr-progress"><span style="width:${Number(state.goalTarget) > 0 ? Math.min(100, (Number(state.goalCount) || 0) / Number(state.goalTarget) * 100) : 0}%"></span></div><div class="cr-goal-controls"><span>A shared promise, not a race</span><div><button type="button" data-action="goal-step" data-delta="-1" aria-label="Lower annual reading goal"${Number(state.goalTarget) <= 1 ? " disabled" : ""}>−</button><button type="button" data-action="goal-step" data-delta="1" aria-label="Raise annual reading goal"${Number(state.goalTarget) >= 100 ? " disabled" : ""}>+</button></div></div><button class="cr-text-button" type="button" data-action="open-goal">Manage reading goal</button></article>
             <article class="cr-meeting-card"><div class="cr-meeting-top"><span aria-hidden="true">◷</span><span>NEXT GATHERING</span></div>${state.meeting ? `<div class="cr-date">${escapeHtml(state.meeting.date || "To be arranged")}</div><h3>${escapeHtml(state.meeting.title || "Circle gathering")}</h3><p>${escapeHtml(state.meeting.time || "")}</p><p class="cr-place">${escapeHtml(state.meeting.place || "")}</p><button type="button" data-action="toggle-meeting-attendance" data-meeting-id="${escapeAttr(state.meeting.id)}" aria-pressed="${Boolean(state.meeting.attending)}">${state.meeting.attending ? "I’ll be there" : "Save my seat"}</button>` : `<p class="cr-meeting-empty">No upcoming gathering yet.</p>`}${state.isOwner ? `<button class="cr-meeting-create" type="button" data-action="create-meeting">Add a gathering</button>` : ""}</article>
           </div>
-          <button class="cr-tools-link" type="button" data-action="open-legacy">Open existing Circle tools</button>
         </section>
         <section class="cr-section sa-archive-anchor" id="society-archives">
           <div class="cr-section-head"><div><p class="cr-kicker">Stories we have carried</p><h2>The Society Archives</h2></div><span class="cr-caption">${archives.length} finished book${archives.length === 1 ? "" : "s"}</span></div>

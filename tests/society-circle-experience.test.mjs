@@ -20,6 +20,12 @@ test("shared progress averages only valid participating reader percentages", () 
   assert.deepEqual(calculateSharedProgress({}), { percent: 0, participants: 0 });
 });
 
+test("shared progress includes Circle members who have not submitted a bookmark", () => {
+  assert.deepEqual(calculateSharedProgress({
+    readerA: { percent: 60 },
+  }, ["readerA", "readerB", "readerC"]), { percent: 20, participants: 3 });
+});
+
 test("bookmark progress is scoped to the current Circle read", () => {
   const currentRead = {
     title: "A Fictional Read",
@@ -66,8 +72,23 @@ test("circle experience renders independent shelf rows, records, and only self-e
       "reader-one": { unit: "percentage", value: 30, total: 100, percent: 30 },
       "reader-two": { unit: "page", value: 120, total: 300, percent: 40 },
     },
+    circles: [
+      { id: "circle-one", name: "First Fictional Circle" },
+      { id: "circle-two", name: "Second Fictional Circle" },
+    ],
+    isOwner: true,
+    goalYear: "2026",
+    goalCount: 2,
+    goalTarget: 12,
     nextRead: { title: "A Fictional Book", author: "An Author" },
-    discussions: [{ authorAlias: "Reader", message: "A single note." }],
+    discussions: [{
+      id: "note-1",
+      authorAlias: "Reader",
+      message: "A single note.",
+      chapter: "Chapter 4",
+      spoiler: true,
+      replies: { "reply-1": { authorAlias: "Mina", message: "A thoughtful reply.", createdAt: 1 } },
+    }],
     nominations: Array.from({ length: 7 }, (_, index) => ({
       id: `nom-${index}`,
       title: `Fictional Title ${index}`,
@@ -84,6 +105,14 @@ test("circle experience renders independent shelf rows, records, and only self-e
   assert.match(html, /archive-record/);
   assert.match(html, /data-action="nomination-record"/);
   assert.match(html, /data-action="toggle-vote"/);
+  assert.match(html, /data-action="reader-profile"/);
+  assert.match(html, /data-action="invite-reader"/);
+  assert.match(html, /data-action="switch-circle"/);
+  assert.match(html, /data-action="open-goal"/);
+  assert.match(html, /data-society-form="discussion-reply"/);
+  assert.match(html, /Open spoiler/);
+  assert.match(html, /A thoughtful reply/);
+  assert.match(html, /books towards your 2026 Circle goal/);
   assert.match(html, /Every reader, at their own pace\./);
   assert.match(html, /Some stories end\. The memories remain\./);
   assert.match(html, />1 note</);
