@@ -5,6 +5,7 @@ import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { extname, resolve, sep } from "node:path";
 import { pause, root, startBrowser } from "./helpers/local-browser.mjs";
+import { readCircleWithVerifiedTokenRefresh } from "../circle-auth-read.mjs";
 
 const projectId = "demo-spine-society-circle-e2e";
 const authOrigin = "http://127.0.0.1:31998";
@@ -12,6 +13,7 @@ const databaseHost = "127.0.0.1";
 const databasePort = 31999;
 const circleId = "v2_society_e2e_fixture";
 const secondCircleId = "v2_society_e2e_second_fixture";
+const minimalCircleId = "v2_society_e2e_minimal_fixture";
 const annualGoalYear = String(new Date().getFullYear());
 const currentRead = {
   title: "A Rainy-Day Reading",
@@ -467,6 +469,17 @@ try {
         meetings: {},
       },
     });
+    await set(ref(database, `readerCirclesV2/${minimalCircleId}`), {
+      schemaVersion: 2,
+      name: "A Fictional New Circle",
+      createdAt: 102,
+      creationRequestId: "society-e2e-request-003",
+      authority: { ownerUid: owner.uid, creationRequestId: "society-e2e-request-003" },
+      access: {
+        ownerUid: owner.uid,
+        members: { [owner.uid]: { role: "owner", joinedAt: 102 } },
+      },
+    });
     await set(ref(database,
       `circleInvitations/${outsider.uid}/${circleId}/fictional-invitation-001`), {
       clubId: circleId,
@@ -478,6 +491,33 @@ try {
 
   ownerBrowser = await openAs(owner);
   const ownerDb = environment.authenticatedContext(owner.uid, { email_verified: true }).database();
+  const unverifiedClaimDb = environment.authenticatedContext(owner.uid, {
+    email_verified: false,
+  }).database();
+  await assert.rejects(
+    get(ref(unverifiedClaimDb,
+      `readerCirclesV2/${secondCircleId}/access/members/${owner.uid}`)),
+    /permission denied/i,
+    "A valid V2 owner record is still protected by the email_verified token claim.",
+  );
+  const verifiedMembership = await get(ref(ownerDb,
+    `readerCirclesV2/${secondCircleId}/access/members/${owner.uid}`));
+  assert.equal(verifiedMembership.val()?.role, "owner");
+  let tokenReadCount = 0;
+  let tokenRefreshCount = 0;
+  const recoveredMembership = await readCircleWithVerifiedTokenRefresh({
+    user: { uid: owner.uid },
+    isCurrentUser: uid => uid === owner.uid,
+    refreshAuth: async () => { tokenRefreshCount++; return true; },
+    read: async () => get(ref(
+      tokenReadCount++ === 0 ? unverifiedClaimDb : ownerDb,
+      `readerCirclesV2/${secondCircleId}/access/members/${owner.uid}`,
+    )),
+  });
+  assert.equal(recoveredMembership.val()?.role, "owner",
+    "A refreshed verified claim restores the allowed read without changing Circle records.");
+  assert.equal(tokenReadCount, 2);
+  assert.equal(tokenRefreshCount, 1);
   assert.equal(
     await ownerBrowser.evaluate(`document.getElementById("societyLoungeCircleCount").textContent`),
     "2",
@@ -507,6 +547,41 @@ try {
     ownerBrowser,
     `document.querySelector(".cr-room-heading h1")?.textContent === "The Rainy Chapter Circle"`,
     "switching back to the original Circle",
+  );
+  const readMinimalFixtureWithoutRules = () => environment.withSecurityRulesDisabled(
+    async context => (await get(ref(context.database(),
+      `readerCirclesV2/${minimalCircleId}`))).val(),
+  );
+  const minimalBefore = await readMinimalFixtureWithoutRules();
+  const minimalOpened = await ownerBrowser.evaluate(
+    `(async () => await window.openClubRoom(${JSON.stringify(minimalCircleId)}))()`,
+  );
+  assert.equal(minimalOpened, true,
+    "An owner can open a schemaVersion 2 Circle with no reading-activity nodes.");
+  await waitForBrowser(
+    ownerBrowser,
+    `document.querySelector(".cr-room-heading h1")?.textContent === "A Fictional New Circle"`,
+    "opening a new empty Circle",
+  );
+  await pause(900);
+  assert.equal(
+    await ownerBrowser.evaluate(`document.querySelector(".screen.active")?.id`),
+    "clubScreen",
+    "Empty optional activity paths do not evict the owner from the Circle.",
+  );
+  assert.doesNotMatch(
+    await ownerBrowser.evaluate(`document.getElementById("toast")?.textContent || ""`),
+    /not available to this account/i,
+  );
+  assert.deepEqual(await readMinimalFixtureWithoutRules(), minimalBefore,
+    "Opening an empty Circle does not write or initialize its records.");
+  await ownerBrowser.evaluate(
+    `(async () => await window.openClubRoom(${JSON.stringify(circleId)}))()`,
+  );
+  await waitForBrowser(
+    ownerBrowser,
+    `document.querySelector(".cr-room-heading h1")?.textContent === "The Rainy Chapter Circle"`,
+    "returning from the empty Circle",
   );
   await ownerBrowser.evaluate(`window.__inviteArgs = null;
     window.copyCurrentClubInvite = async (...args) => { window.__inviteArgs = args; };`);
@@ -1065,7 +1140,7 @@ try {
     "Existing Circle collection data remains unchanged.",
   );
 
-  console.log("Authenticated Society Circle browser E2E passed against Auth and Realtime Database emulators: verified owner/member sign-in, private Circle entry, live Circle and invitation counts, verified-reader profile-photo visibility, create/join/invite, independent Circle data, shared progress, self-only bookmarks, goal editing, discussion, nomination/voting/draw, completion and explicit queued-read start, archive ratings/reflections/memories, owner-only meeting creation, member RSVP, outsider denial, and existing-data preservation.");
+  console.log("Authenticated Society Circle browser E2E passed against Auth and Realtime Database emulators: verified owner/member sign-in and token refresh, V2 rule-denial behavior, minimal empty-Circle access without writes, live Circle and invitation counts, verified-reader profile-photo visibility, create/join/invite, independent Circle data, shared progress, self-only bookmarks, goal editing, discussion, nomination/voting/draw, completion and explicit queued-read start, archive ratings/reflections/memories, owner-only meeting creation, member RSVP, outsider denial, and existing-data preservation.");
 } finally {
   await Promise.all([ownerBrowser, memberBrowser, outsiderBrowser]
     .filter(Boolean)

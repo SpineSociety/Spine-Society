@@ -65,7 +65,13 @@ const records = {
   },
 };
 export const auth = {
-  currentUser: { uid, email: "fictional@example.invalid", emailVerified: true },
+  currentUser: {
+    uid,
+    email: "fictional@example.invalid",
+    emailVerified: true,
+    async reload() {},
+    async getIdToken() { return "fictional-mobile-layout-token"; },
+  },
 };
 window.__mobileLayoutTest = { uid, count, bookmarkCount, writes: [], authReady: false };
 const subscriptions = new Set();

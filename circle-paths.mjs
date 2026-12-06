@@ -8,6 +8,13 @@ export function isVersionedCircleId(circleId) {
   return typeof circleId === "string" && CIRCLE_ID_PATTERN.test(circleId);
 }
 
+export function classifyCircleMembershipRead({exists = false, role = null, error = null}) {
+  if (error) return "read-failed";
+  if (!exists) return "not-member";
+  if (role !== "owner" && role !== "member") return "unrecognized-membership";
+  return "member";
+}
+
 export function isVerifiedV2CircleOwner({
   circleId, uid, emailVerified, ownerUid, membershipRole
 }) {
