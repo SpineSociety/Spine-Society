@@ -345,12 +345,106 @@ function clearCircleDisplays() {
   if (screen) screen.classList.remove("active");
 }
 
-function circleDiagnostic(operation, error) {
-  // Never log raw errors, paths, UIDs, contact details or database values.
-  console.error({
-    operation,
-    category:isFriendshipPermissionDenied(error) ? "permission-denied" : "unexpected"
-  });
+const CIRCLE_DIAGNOSTICS_ENABLED =
+  new URLSearchParams(window.location.search).get("circleDiagnostics") === "1";
+const CIRCLE_DIAGNOSTIC_PATHS = {
+  "access-requests":"readerCirclesV2/{circleId}/access/requests",
+  "society-room-members":"readerCirclesV2/{circleId}/access/members",
+  "society-room-next-read":"readerCirclesV2/{circleId}/nextRead",
+  "society-room-bookmarks":"readerCirclesV2/{circleId}/societyRoom/bookmarks",
+  "society-room-nominations":"readerCirclesV2/{circleId}/societyRoom/nominations",
+  "society-room-votes":"readerCirclesV2/{circleId}/societyRoom/votes",
+  "society-room-selections":"readerCirclesV2/{circleId}/societyRoom/selections",
+  "society-room-next-shared":"readerCirclesV2/{circleId}/societyRoom/nextSharedRead",
+  "society-room-books-read":"readerCirclesV2/{circleId}/booksRead",
+  "society-room-finished-ratings":"readerCirclesV2/{circleId}/finishedBookRatings",
+  "society-room-discussion":"readerCirclesV2/{circleId}/discussion",
+  "society-room-featured-volume":"readerCirclesV2/{circleId}/featuredVolume",
+  "society-room-annual-goal":"readerCirclesV2/{circleId}/societyRoom/annualGoals/{year}",
+  "society-room-meetings":"readerCirclesV2/{circleId}/societyRoom/meetings",
+  "society-archive-notes":"readerCirclesV2/{circleId}/societyRoom/archiveNotes/{bookId}",
+  "society-archive-discussions":"readerCirclesV2/{circleId}/societyRoom/archiveDiscussions/{bookId}",
+  "society-archive-ratings":"readerCirclesV2/{circleId}/finishedBookRatings/{bookKey}",
+  "collection":"readerCirclesV2/{circleId}/collection",
+  "next-read":"readerCirclesV2/{circleId}/nextRead",
+  "books-read":"readerCirclesV2/{circleId}/booksRead",
+  "members":"readerCirclesV2/{circleId}/access/members",
+  "discussion":"readerCirclesV2/{circleId}/discussion",
+  "ritual-suggestions":"readerCirclesV2/{circleId}/rituals/suggestions",
+  "ritual-prompt":"readerCirclesV2/{circleId}/rituals/prompts/{ritualId}",
+  "ritual-responses":"readerCirclesV2/{circleId}/rituals/responses/{ritualId}",
+  "ritual-active":"readerCirclesV2/{circleId}/rituals/activeRitualId",
+  "featured-progress":"readerCirclesV2/{circleId}/featuredVolume",
+  "progress-members":"readerCirclesV2/{circleId}/access/members",
+  "finished-reviews":"readerCirclesV2/{circleId}/finishedBookReviews/{bookKey}",
+  "finished-ratings":"readerCirclesV2/{circleId}/finishedBookRatings/{bookKey}",
+  "account-clubs":"users/{currentUid}/clubs",
+  "circle-invitations":"circleInvitations/{currentUid}"
+};
+const circleDiagnosticByError = new WeakMap();
+
+function circleDiagnosticPathForKey(key) {
+  if (typeof key === "string" && key.startsWith("access-invitation-")) {
+    return "circleInvitations/{recipientUid}/{circleId}/{invitationId}";
+  }
+  return CIRCLE_DIAGNOSTIC_PATHS[key] || "readerCirclesV2/{circleId}/{listener}";
+}
+
+function circleDiagnosticOperation(operation) {
+  if (operation === "circle-open-read" || operation === "circle-open" ||
+      operation === "circle-access-check") return operation;
+  if (typeof operation === "string" && operation.startsWith("access-invitation-")) {
+    return "circle-invitation-read";
+  }
+  return Object.prototype.hasOwnProperty.call(CIRCLE_DIAGNOSTIC_PATHS, operation)
+    ? operation : "circle-listener";
+}
+
+function circleDiagnostic(operation, error, pathPattern = "readerCirclesV2/{circleId}/{record}") {
+  if (!CIRCLE_DIAGNOSTICS_ENABLED) return null;
+
+  // Firebase error codes are allowlisted; never expose raw errors, identifiers,
+  // contact details, database values, tokens, or actual database paths.
+  const rawCode = typeof error?.code === "string"
+    ? error.code.split(":")[0].trim().toLowerCase()
+    : "";
+  const knownCodes = {
+    permission_denied:"PERMISSION_DENIED",
+    "database/permission-denied":"PERMISSION_DENIED",
+    network_error:"NETWORK_ERROR",
+    disconnected:"DISCONNECTED",
+    expired_token:"EXPIRED_TOKEN",
+    invalid_token:"INVALID_TOKEN",
+    "auth/invalid-user-token":"INVALID_USER_TOKEN",
+    "auth/user-token-expired":"USER_TOKEN_EXPIRED",
+    "auth/network-request-failed":"AUTH_NETWORK_ERROR",
+    user_denied:"USER_DENIED"
+  };
+  const diagnostic = {
+    operation:circleDiagnosticOperation(operation),
+    pathPattern,
+    code:knownCodes[rawCode] || "OTHER"
+  };
+  if (error && (typeof error === "object" || typeof error === "function")) {
+    circleDiagnosticByError.set(error, diagnostic);
+  }
+  console.error("Circle diagnostic", diagnostic);
+  return diagnostic;
+}
+
+async function readCircleOpeningPath(databaseRef, pathPattern) {
+  try {
+    return await get(databaseRef);
+  } catch (error) {
+    if (CIRCLE_DIAGNOSTICS_ENABLED &&
+        error && (typeof error === "object" || typeof error === "function")) {
+      circleDiagnosticByError.set(error, {
+        operation:"circle-open-read",
+        pathPattern
+      });
+    }
+    throw error;
+  }
 }
 
 const circleAuthRefreshes = new Map();
@@ -386,7 +480,12 @@ function claimCircleAuthRecovery(owner, key) {
   return true;
 }
 
-function circleUnavailable(view, error) {
+function circleUnavailable(
+  view,
+  error,
+  diagnosticOperation = "circle-access-check",
+  diagnosticPathPattern = "readerCirclesV2/{circleId}/{membership-or-header}"
+) {
   if (!circleSession.isViewCurrent(view)) return;
   if (circleLeaveState?.submitted && circleLeaveState.view === view &&
       isCircleLeaveCurrent(circleLeaveState)) {
@@ -396,9 +495,25 @@ function circleUnavailable(view, error) {
   circleSession.closeCircle(view);
   const membershipReadState = classifyCircleMembershipRead({error});
   if (membershipReadState === "read-failed") {
-    circleDiagnostic("circle-access-check", error);
+    let diagnostic = null;
+    if (CIRCLE_DIAGNOSTICS_ENABLED) {
+      const saved = error && circleDiagnosticByError.get(error);
+      diagnostic = saved?.code
+        ? saved
+        : circleDiagnostic(
+          saved?.operation || diagnosticOperation,
+          error,
+          saved?.pathPattern || diagnosticPathPattern
+        );
+    }
     showScreen("societyLounge");
-    showToast("We couldn't verify this Circle right now. Your membership and saved history have not been removed. Try opening it again from the Society Lounge.", "error");
+    const message = "We couldn't verify this Circle right now. Your membership and saved history have not been removed. Try opening it again from the Society Lounge.";
+    showToast(
+      diagnostic
+        ? `${message} Diagnostic: ${diagnostic.code} at ${diagnostic.pathPattern}.`
+        : message,
+      "error"
+    );
     return;
   }
   showScreen("nook");
@@ -423,7 +538,9 @@ const circleSession = createCircleSession({
       return;
     }
     if (owner.session && recoverCircleRitualRead(error, {owner, key, valid})) return;
-    if (owner.session) circleUnavailable(owner, error);
+    if (owner.session) {
+      circleUnavailable(owner, error, key || "circle-open", circleDiagnosticPathForKey(key));
+    }
     else if (isFriendshipPermissionDenied(error) &&
         ["account-clubs", "circle-invitations"].includes(key) &&
         claimCircleAuthRecovery(owner, key)) {
@@ -3238,8 +3355,9 @@ window.openClub = async function (clubId) {
       refreshAuth: refreshVerifiedCircleUser,
       read: async () => {
         // Opening is read-only. The self-membership check cannot create membership.
-        const membershipSnapshot = await get(
-          ref(database, `clubs/${clubId}/access/members/${user.uid}`)
+        const membershipSnapshot = await readCircleOpeningPath(
+          ref(database, `clubs/${clubId}/access/members/${user.uid}`),
+          "readerCirclesV2/{circleId}/access/members/{currentUid}"
         );
         if (!circleSession.isViewCurrent(view)) return { kind:"stale" };
         const membership = membershipSnapshot.val();
@@ -3251,8 +3369,14 @@ window.openClub = async function (clubId) {
         if (membershipResult !== "member") return { kind:membershipResult };
 
         const [nameSnapshot, ownerSnapshot] = await Promise.all([
-          get(ref(database, `clubs/${clubId}/name`)),
-          get(ref(database, `clubs/${clubId}/access/ownerUid`))
+          readCircleOpeningPath(
+            ref(database, `clubs/${clubId}/name`),
+            "readerCirclesV2/{circleId}/name"
+          ),
+          readCircleOpeningPath(
+            ref(database, `clubs/${clubId}/access/ownerUid`),
+            "readerCirclesV2/{circleId}/access/ownerUid"
+          )
         ]);
         if (!circleSession.isViewCurrent(view)) return { kind:"stale" };
         if (!nameSnapshot.exists() || !ownerSnapshot.exists()) {
