@@ -1,5 +1,17 @@
 # Final Society Lounge release checkpoint
 
+## Post-publication annual-goal read incident — 2026-12-06
+
+**Production annual-goal read: UNRESOLVED.** This incident is separate from the earlier rules-compatibility check and must not be marked resolved by the application-side correction alone.
+
+The physical-iPhone diagnostic reported `PERMISSION_DENIED` for the current-year read under `readerCirclesV2/{circleId}/societyRoom/annualGoals/{year}`. The application requests that individual year record; it does not read the entire `annualGoals` collection. The supplied production export and tested candidate have identical `annualGoals` rule subtrees: the member-scoped `.read` is on the collection parent and applies to child year records. The local emulator allowed owner/member reads of both existing and absent year records and denied outsider reads. The production denial itself has not been reproduced locally, so its Firebase-side cause remains unknown.
+
+The confirmed application cause of the Circle exit was that a failed secondary listener was handled like a failed membership check. The focused candidate keeps the Circle open when the annual goal is unavailable, shows a retry action instead of presenting unavailable data as an empty goal, and preserves the existing default goal controls when Firebase successfully reports that no annual record exists. Other optional Society Room and archive listeners used the same fatal path; the candidate treats those as nonfatal too. The live `society-room-members` listener remains access-critical so membership revocation is not silently accepted.
+
+The temporary privacy-safe diagnostics remain in the official GitHub Pages application, disabled by default and activated only with `?circleDiagnostics=1`. Keep them until the owner passes the physical-iPhone acceptance test. They report only an allowlisted operation, error code, and static path pattern; do not add personal identifiers, tokens, Circle IDs, or reader data.
+
+The correction is a draft review candidate only. No production Firebase rules/data, reader records, design, artwork, merge, or publication is changed by this work. The unresolved production `annualGoals` denial remains a separate open item pending a successful physical-iPhone retest and, if still denied, further production-side diagnosis.
+
 ## Decision summary
 
 **Visual design: FINAL AND LOCKED. Public beta release: AUTHORIZED. Commercial launch: NOT authorized by this beta approval.**

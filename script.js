@@ -57,6 +57,7 @@ import {
 } from "./discovery-room.mjs";
 import { createFriendshipSession, isFriendshipPermissionDenied, friendshipDiagnostic } from "./friendship-session.mjs";
 import { createCircleSession, circleStep, CIRCLE_SESSION_ENDED } from "./circle-session.mjs";
+import { markOptionalCircleListenerUnavailable } from "./circle-listener-policy.mjs";
 import {
   classifyCircleMembershipRead,
   isVerifiedV2CircleOwner,
@@ -449,6 +450,7 @@ async function readCircleOpeningPath(databaseRef, pathPattern) {
 
 const circleAuthRefreshes = new Map();
 const circleAuthRecoveryAttempts = new WeakMap();
+const circleOptionalReadNotices = new WeakSet();
 function refreshVerifiedCircleUser(user) {
   if (!user?.uid || auth.currentUser?.uid !== user.uid) return Promise.resolve(false);
   const pending = circleAuthRefreshes.get(user.uid);
@@ -544,6 +546,19 @@ const circleSession = createCircleSession({
       return;
     }
     if (owner.session && recoverCircleRitualRead(error, {owner, key, valid})) return;
+    if (owner.session && markOptionalCircleListenerUnavailable({
+      key,
+      state: societyCircleExperienceState,
+      circleId: owner.clubId,
+      onUnavailable: renderSocietyCircleRoom,
+    })) {
+      if (key !== "society-room-annual-goal" && !circleOptionalReadNotices.has(owner)) {
+        circleOptionalReadNotices.add(owner);
+        showToast("Some Circle details are temporarily unavailable. Your Circle access remains intact.", "error");
+      }
+      circleDiagnostic(key, error, circleDiagnosticPathForKey(key));
+      return;
+    }
     if (owner.session) {
       circleUnavailable(owner, error, key || "circle-open", circleDiagnosticPathForKey(key));
     }
@@ -2446,6 +2461,7 @@ function getSocietyExperienceState() {
     meeting,
     goalYear,
     goalCount,
+    annualGoalStatus: state.annualGoalStatus || "loading",
     goalTarget: Number(state.annualGoal?.target ?? state.featuredVolume?.goalTarget) || 12,
     chapterGoal: state.featuredVolume?.currentGoal || "Choose a chapter together",
     selectedNext: state.nextSharedRead
@@ -2479,6 +2495,7 @@ function listenToSocietyCircleExperience(clubId) {
     meetings: {},
     featuredVolume: {},
     annualGoal: null,
+    annualGoalStatus: "loading",
     archiveRatings: {},
     finishedBookRatings: {}
   };
@@ -2569,12 +2586,21 @@ function listenToSocietyCircleExperience(clubId) {
     renderSocietyCircleRoom();
   });
   const goalYear = String(new Date().getFullYear());
-  listenCircle("society-room-annual-goal", clubId, `societyRoom/annualGoals/${goalYear}`, snapshot => {
-    societyCircleExperienceState.annualGoal = snapshot.val() || null;
-    renderSocietyCircleRoom();
-  });
+  listenForSocietyAnnualGoal(clubId, goalYear);
   listenCircle("society-room-meetings", clubId, "societyRoom/meetings", snapshot => {
     societyCircleExperienceState.meetings = snapshot.val() || {};
+    renderSocietyCircleRoom();
+  });
+}
+
+function listenForSocietyAnnualGoal(clubId, goalYear = String(new Date().getFullYear())) {
+  const state = societyCircleExperienceState;
+  if (!state || state.clubId !== clubId) return;
+  state.annualGoalStatus = "loading";
+  listenCircle("society-room-annual-goal", clubId, `societyRoom/annualGoals/${goalYear}`, snapshot => {
+    const goal = snapshot.val();
+    state.annualGoal = snapshot.exists() && goal && typeof goal === "object" ? goal : null;
+    state.annualGoalStatus = state.annualGoal ? "available" : "empty";
     renderSocietyCircleRoom();
   });
 }
@@ -2937,6 +2963,13 @@ async function handleSocietyExperienceClick(event) {
   }
   if (action === "open-goal") {
     showSocietyGoalForm();
+    return;
+  }
+  if (action === "retry-annual-goal") {
+    const state = societyCircleExperienceState;
+    if (!state || !circleSession.isActive(circleSession.view)) return;
+    listenForSocietyAnnualGoal(state.clubId);
+    renderSocietyCircleRoom();
     return;
   }
   if (action === "goal-step") {

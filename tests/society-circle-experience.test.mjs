@@ -128,3 +128,38 @@ test("Society Lounge circle cards escape names and preserve circle identifiers",
   assert.match(html, /&lt;Novel Club&gt;/);
   assert.match(html, /3 readers/);
 });
+
+test("an unavailable annual goal is distinct from an empty goal and can be retried", () => {
+  const html = renderSocietyCircleExperience({
+    circleName: "Fictional Circle",
+    members: [],
+    annualGoalStatus: "unavailable",
+    goalYear: "2026",
+    goalCount: 0,
+    goalTarget: 12,
+  });
+
+  assert.match(html, /The shared annual goal is temporarily unavailable/);
+  assert.match(html, /Circle access is unaffected/);
+  assert.match(html, /data-action="retry-annual-goal"/);
+  assert.doesNotMatch(html, /books towards your 2026 Circle goal/);
+  assert.doesNotMatch(html, /data-action="goal-step"/);
+  assert.doesNotMatch(html, /data-action="open-goal"/);
+});
+
+test("an absent annual goal keeps the existing default goal controls", () => {
+  const html = renderSocietyCircleExperience({
+    circleName: "Fictional Circle",
+    members: [],
+    annualGoalStatus: "empty",
+    goalYear: "2026",
+    goalCount: 0,
+    goalTarget: 12,
+  });
+
+  assert.match(html, /0<small> \/ 12<\/small>/);
+  assert.match(html, /books towards your 2026 Circle goal/);
+  assert.match(html, /data-action="goal-step"/);
+  assert.match(html, /data-action="open-goal"/);
+  assert.doesNotMatch(html, /temporarily unavailable/);
+});
