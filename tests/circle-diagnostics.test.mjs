@@ -83,3 +83,14 @@ test("opening read failures retain only a fixed path pattern until reported", as
   );
   assert.equal(logs.length, 0);
 });
+
+test("iPhone toast includes the safe operation and code long enough to capture", () => {
+  assert.match(
+    source,
+    /Diagnostic: \$\{diagnostic\.operation\} \| \$\{diagnostic\.code\} \| \$\{diagnostic\.pathPattern\}/
+  );
+  assert.match(
+    source,
+    /document\.getElementById\("toast"\)\?\.classList\.remove\("show"\)[\s\S]{0,80}30000/
+  );
+});
