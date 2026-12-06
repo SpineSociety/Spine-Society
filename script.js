@@ -510,10 +510,16 @@ function circleUnavailable(
     const message = "We couldn't verify this Circle right now. Your membership and saved history have not been removed. Try opening it again from the Society Lounge.";
     showToast(
       diagnostic
-        ? `${message} Diagnostic: ${diagnostic.code} at ${diagnostic.pathPattern}.`
+        ? `${message} Diagnostic: ${diagnostic.operation} | ${diagnostic.code} | ${diagnostic.pathPattern}.`
         : message,
       "error"
     );
+    if (diagnostic) {
+      clearTimeout(window.toastTimeout);
+      window.toastTimeout = setTimeout(() => {
+        document.getElementById("toast")?.classList.remove("show");
+      }, 30000);
+    }
     return;
   }
   showScreen("nook");
