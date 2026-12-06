@@ -58,9 +58,11 @@ import {
 import { createFriendshipSession, isFriendshipPermissionDenied, friendshipDiagnostic } from "./friendship-session.mjs";
 import { createCircleSession, circleStep, CIRCLE_SESSION_ENDED } from "./circle-session.mjs";
 import {
+  classifyCircleMembershipRead,
   isVerifiedV2CircleOwner,
   routeCircleDatabasePath
 } from "./circle-paths.mjs";
+import { readCircleWithVerifiedTokenRefresh } from "./circle-auth-read.mjs";
 const productionFirebaseConfig = {
   apiKey: "AIzaSyBd88e6kcNUTytSkLy14uQq5-fQti4dawE",
   authDomain: "spine-society-b2a3c.firebaseapp.com",
@@ -351,8 +353,40 @@ function circleDiagnostic(operation, error) {
   });
 }
 
+const circleAuthRefreshes = new Map();
+const circleAuthRecoveryAttempts = new WeakMap();
+function refreshVerifiedCircleUser(user) {
+  if (!user?.uid || auth.currentUser?.uid !== user.uid) return Promise.resolve(false);
+  const pending = circleAuthRefreshes.get(user.uid);
+  if (pending) return pending;
+  const refresh = (async () => {
+    await user.reload();
+    let refreshedUser = auth.currentUser;
+    if (refreshedUser?.uid !== user.uid || refreshedUser.emailVerified !== true) return false;
+    await refreshedUser.getIdToken(true);
+    refreshedUser = auth.currentUser;
+    return refreshedUser?.uid === user.uid && refreshedUser.emailVerified === true;
+  })();
+  circleAuthRefreshes.set(user.uid, refresh);
+  refresh.then(
+    () => { if (circleAuthRefreshes.get(user.uid) === refresh) circleAuthRefreshes.delete(user.uid); },
+    () => { if (circleAuthRefreshes.get(user.uid) === refresh) circleAuthRefreshes.delete(user.uid); }
+  );
+  return refresh;
+}
+
+function claimCircleAuthRecovery(owner, key) {
+  let attempts = circleAuthRecoveryAttempts.get(owner);
+  if (!attempts) {
+    attempts = new Set();
+    circleAuthRecoveryAttempts.set(owner, attempts);
+  }
+  if (attempts.has(key)) return false;
+  attempts.add(key);
+  return true;
+}
+
 function circleUnavailable(view, error) {
-  if (error && !isFriendshipPermissionDenied(error)) circleDiagnostic("circle-access", error);
   if (!circleSession.isViewCurrent(view)) return;
   if (circleLeaveState?.submitted && circleLeaveState.view === view &&
       isCircleLeaveCurrent(circleLeaveState)) {
@@ -360,8 +394,22 @@ function circleUnavailable(view, error) {
     return;
   }
   circleSession.closeCircle(view);
+  const membershipReadState = classifyCircleMembershipRead({error});
+  if (membershipReadState === "read-failed") {
+    circleDiagnostic("circle-access-check", error);
+    showScreen("societyLounge");
+    showToast("We couldn't verify this Circle right now. Your membership and saved history have not been removed. Try opening it again from the Society Lounge.", "error");
+    return;
+  }
   showScreen("nook");
   showToast("This circle is not available to this account.", "error");
+}
+
+function circleRecordsNeedRecovery(view) {
+  if (!circleSession.isViewCurrent(view)) return;
+  circleSession.closeCircle(view);
+  showScreen("societyLounge");
+  showToast("This Circle's records use an unsupported format. Nothing was changed; a safe recovery is needed before it can reopen.", "error");
 }
 
 const circleSession = createCircleSession({
@@ -376,6 +424,19 @@ const circleSession = createCircleSession({
     }
     if (owner.session && recoverCircleRitualRead(error, {owner, key, valid})) return;
     if (owner.session) circleUnavailable(owner, error);
+    else if (isFriendshipPermissionDenied(error) &&
+        ["account-clubs", "circle-invitations"].includes(key) &&
+        claimCircleAuthRecovery(owner, key)) {
+      const user = auth.currentUser;
+      refreshVerifiedCircleUser(user).then(refreshed => {
+        if (!refreshed || !circleSession.isCurrent(owner)) {
+          markCircleListUnavailable(key);
+          return;
+        }
+        if (key === "account-clubs") listenToUserClubs();
+        else listenForCircleInvitations(owner);
+      }).catch(() => markCircleListUnavailable(key));
+    }
     else {
       if (key === "account-clubs" || key === "circle-invitations") {
         markCircleListUnavailable(key);
@@ -406,7 +467,12 @@ async function runCircleOperation(action, accountOnly = false) {
       if (!isFriendshipPermissionDenied(error)) circleDiagnostic("obsolete-circle-operation", error);
       return;
     }
-    if (operation.view && !accountOnly) circleUnavailable(operation.view, error);
+    if (operation.view && !accountOnly) {
+      if (!isFriendshipPermissionDenied(error)) circleDiagnostic("circle-operation", error);
+      if (circleSession.isViewCurrent(operation.view)) {
+        showToast("This Circle action could not be completed. Check the current state before retrying.", "error");
+      }
+    }
     else {
       if (!isFriendshipPermissionDenied(error)) circleDiagnostic("circle-operation", error);
       showToast("This circle operation could not be completed.", "error");
@@ -1390,19 +1456,36 @@ function listenToUserClubs() {
       // before reading any circle metadata; a forged index grants no authority.
       if (!/^[A-Za-z0-9_-]{1,128}$/.test(clubId)) continue;
       try {
-        const membership = await get(ref(database, `clubs/${clubId}/access/members/${uid}`));
-        if (!isCurrent()) return;
-        const role = membership.val()?.role;
-        if (!membership.exists() || !["owner", "member"].includes(role)) continue;
-
-        const [nameSnapshot, membersSnapshot] = await Promise.all([
-          get(ref(database, `clubs/${clubId}/name`)),
-          get(ref(database, `clubs/${clubId}/access/members`))
-        ]);
-        if (!isCurrent()) return;
-        if (!nameSnapshot.exists()) continue;
-        const memberCount = Object.keys(membersSnapshot.val() || {}).length;
-        loungeCards.push({ id: clubId, name: nameSnapshot.val(), memberCount });
+        const circle = await readCircleWithVerifiedTokenRefresh({
+          user,
+          isCurrentUser: activeUid => activeUid === uid && isCurrent() &&
+            auth.currentUser?.uid === uid && circleSession.isCurrent(account),
+          refreshAuth: refreshVerifiedCircleUser,
+          read: async () => {
+            const membership = await get(
+              ref(database, `clubs/${clubId}/access/members/${uid}`)
+            );
+            if (!isCurrent()) return { kind:"stale" };
+            const role = membership.val()?.role;
+            if (!membership.exists() || !["owner", "member"].includes(role)) {
+              return { kind:"not-member" };
+            }
+            const [nameSnapshot, membersSnapshot] = await Promise.all([
+              get(ref(database, `clubs/${clubId}/name`)),
+              get(ref(database, `clubs/${clubId}/access/members`))
+            ]);
+            if (!isCurrent()) return { kind:"stale" };
+            if (!nameSnapshot.exists()) return { kind:"missing-name" };
+            return {
+              kind:"verified",
+              name:nameSnapshot.val(),
+              memberCount:Object.keys(membersSnapshot.val() || {}).length
+            };
+          }
+        });
+        if (!isCurrent() || circle?.kind === "stale") return;
+        if (circle?.kind !== "verified") continue;
+        loungeCards.push({ id: clubId, name: circle.name, memberCount:circle.memberCount });
         cards.push(`
           <section
             class="nook-circle-card"
@@ -1412,9 +1495,9 @@ function listenToUserClubs() {
             tabindex="0"
           >
             <div class="nook-circle-card-copy">
-              <h3>${escapeHTML(nameSnapshot.val())}</h3>
+              <h3>${escapeHTML(circle.name)}</h3>
               <div class="nook-circle-card-meta">
-                👥 ${memberCount} reader${memberCount === 1 ? "" : "s"}
+                👥 ${circle.memberCount} reader${circle.memberCount === 1 ? "" : "s"}
               </div>
             </div>
             <span class="nook-circle-card-arrow" aria-hidden="true">→</span>
@@ -3148,30 +3231,53 @@ window.openClub = async function (clubId) {
   if (!view) return false;
 
   try {
-    // Opening is read-only. This self-membership check cannot create membership.
-    const membershipSnapshot = await get(
-      ref(database, `clubs/${clubId}/access/members/${user.uid}`)
-    );
-    const membership = membershipSnapshot.val();
-    membershipRole = membership?.role || null;
-    if (!circleSession.isViewCurrent(view)) return false;
-    if (!membershipSnapshot.exists() || !["owner", "member"].includes(membership?.role)) {
+    const header = await readCircleWithVerifiedTokenRefresh({
+      user,
+      isCurrentUser: uid => auth.currentUser?.uid === uid &&
+        currentUser?.uid === uid && circleSession.isViewCurrent(view),
+      refreshAuth: refreshVerifiedCircleUser,
+      read: async () => {
+        // Opening is read-only. The self-membership check cannot create membership.
+        const membershipSnapshot = await get(
+          ref(database, `clubs/${clubId}/access/members/${user.uid}`)
+        );
+        if (!circleSession.isViewCurrent(view)) return { kind:"stale" };
+        const membership = membershipSnapshot.val();
+        membershipRole = membership?.role || null;
+        const membershipResult = classifyCircleMembershipRead({
+          exists:membershipSnapshot.exists(),
+          role:membershipRole
+        });
+        if (membershipResult !== "member") return { kind:membershipResult };
+
+        const [nameSnapshot, ownerSnapshot] = await Promise.all([
+          get(ref(database, `clubs/${clubId}/name`)),
+          get(ref(database, `clubs/${clubId}/access/ownerUid`))
+        ]);
+        if (!circleSession.isViewCurrent(view)) return { kind:"stale" };
+        if (!nameSnapshot.exists() || !ownerSnapshot.exists()) {
+          return { kind:"missing-metadata" };
+        }
+        return {
+          kind:"ready",
+          clubName:nameSnapshot.val(),
+          ownerUid:ownerSnapshot.val(),
+          membershipRole
+        };
+      }
+    });
+    if (!circleSession.isViewCurrent(view) || header?.kind === "stale") return false;
+    if (header?.kind === "not-member") {
       circleUnavailable(view);
       return false;
     }
-
-    const [nameSnapshot, ownerSnapshot] = await Promise.all([
-      get(ref(database, `clubs/${clubId}/name`)),
-      get(ref(database, `clubs/${clubId}/access/ownerUid`))
-    ]);
-    if (!circleSession.isViewCurrent(view)) return false;
-    if (!nameSnapshot.exists() || !ownerSnapshot.exists()) {
-      circleUnavailable(view);
+    if (header?.kind !== "ready") {
+      circleRecordsNeedRecovery(view);
       return false;
     }
-
-    clubName = nameSnapshot.val();
-    ownerUid = ownerSnapshot.val();
+    membershipRole = header.membershipRole;
+    clubName = header.clubName;
+    ownerUid = header.ownerUid;
     window.currentClubId = clubId;
     window.currentClubName = clubName;
     currentClubOwner = ownerUid;
@@ -6689,6 +6795,12 @@ onAuthStateChanged(auth, async (user) => {
   }
 
   try {
+  const signedInUid = user.uid;
+  await refreshVerifiedCircleUser(user);
+  if (auth.currentUser?.uid !== signedInUid) return;
+  user = auth.currentUser;
+  circleSession.begin(user);
+
   if (!user.emailVerified) {
   currentUser = null;
   window.currentClubId = null;
