@@ -9,6 +9,10 @@ const baseline = path => execFileSync("git", ["show", `392409ffad1cc836a2aa9b191
 });
 const current = path => readFile(new URL(path, root), "utf8");
 const segment = (source, from, to) => source.slice(source.indexOf(from), source.indexOf(to, source.indexOf(from)));
+const stripCircleDiagnostics = source => source
+  .replace(/^\s*if \(!isFriendshipPermissionDenied\(error\)\) circleDiagnostic\([^;\n]*\);\n/gm, "")
+  .replace(/^\s*if \(!isFriendshipPermissionDenied\(error\)\) \{\n\s*circleDiagnostic\([^;]*;\n\s*\}\n/gm, "")
+  .replace(/^\s*circleDiagnostic\([^;\n]*\);\n/gm, "");
 
 test("shared dock changes leave Nook and Reader behavior unchanged outside the mobile inset", async () => {
   for (const path of [
@@ -78,7 +82,11 @@ test("the approved Nook and main navigation remain unchanged beyond its Society 
       assert.ok(start >= 0, `Missing existing handler ${marker}`);
       return source.slice(start, source.indexOf("\n};", start) + 3);
     };
-    assert.equal(extract(script), extract(oldScript), `${marker} changed`);
+    assert.equal(
+      stripCircleDiagnostics(extract(script)),
+      stripCircleDiagnostics(extract(oldScript)),
+      `${marker} changed outside temporary Circle diagnostics`,
+    );
   }
   const openBookModal = source => {
     const start = source.indexOf("window.openBookModal =");

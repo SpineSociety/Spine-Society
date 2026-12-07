@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 
 const require = createRequire(
@@ -12,11 +13,14 @@ const { initializeTestEnvironment, assertFails, assertSucceeds } =
 const { ref, set, update, remove, get } = require("firebase/database");
 
 const projectId = "demo-spine-society-society-room";
-const databaseURL = `https://${projectId}-default-rtdb.firebaseio.com`;
 const port = Number(process.env.SOCIETY_RULES_EMULATOR_PORT || 31999);
+const rules = await readFile(
+  new URL("../rules/reader-release-1-2-society-room-candidate.json", import.meta.url),
+  "utf8",
+);
 const environment = await initializeTestEnvironment({
   projectId,
-  database: { host: "127.0.0.1", port },
+  database: { host: "127.0.0.1", port, rules },
 });
 
 const circleId = "v2_reply_authorization_fixture";
@@ -29,7 +33,7 @@ const postRef = uid => ref(databaseFor(uid), postPath);
 const replyRef = (uid, replyId = "reply-by-member") =>
   ref(databaseFor(uid), `${postPath}/replies/${replyId}`);
 const databaseFor = uid =>
-  environment.authenticatedContext(uid, { email_verified: true }).database(databaseURL);
+  environment.authenticatedContext(uid, { email_verified: true }).database();
 
 const reply = {
   message: "An original fictional reply.",
@@ -47,7 +51,7 @@ const post = {
 
 try {
   await environment.withSecurityRulesDisabled(async context => {
-    await set(ref(context.database(databaseURL), `readerCirclesV2/${circleId}`), {
+    await set(ref(context.database(), `readerCirclesV2/${circleId}`), {
       schemaVersion: 2,
       name: "Fictional Circle",
       createdAt: Date.now(),
