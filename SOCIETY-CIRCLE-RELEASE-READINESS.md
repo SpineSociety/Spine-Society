@@ -2,13 +2,15 @@
 
 ## Physical iPhone acceptance after consolidated rules deployment — 2026-12-06
 
-**Functional and visual acceptance: PASSED, user-confirmed.** After manually deploying the consolidated Firebase rules, the user tested the official website on a physical iPhone and confirmed the existing Circle works. Tested features include annual reading goals, shared reading progress, discussions, spoiler controls, threaded replies, ratings, and gathering RSVP. The user also confirmed the Society Lounge and Reading Circle designs are officially approved and locked. This records the user's acceptance; it does not replace the requested independent structural comparison of the live Rules-tab export.
+**Functional and visual acceptance: PASSED, user-confirmed.** After manually deploying the consolidated Firebase rules, the user tested the official website on a physical iPhone and confirmed the existing Circle works. Tested features include annual reading goals, shared reading progress, discussions, spoiler controls, threaded replies, ratings, and gathering RSVP. The user also confirmed the Society Lounge and Reading Circle designs are officially approved and locked. The fresh Rules-tab export was subsequently compared structurally below.
 
-## Post-deployment Firebase rules comparison — awaiting export
+## Post-deployment Firebase rules comparison — verified match
 
-The user reports manually deploying the approved consolidated candidate and successful feature testing. The workspace has no connected Firebase production reader, so an independent comparison requires a fresh Rules-tab JSON export from the deployed database. Until that export is compared with the approved candidate, the exact production match remains **pending verification**; no claim of a verified match is made here.
+The fresh Rules-tab export provided after deployment was parsed and compared structurally with the approved consolidated candidate. The JSON trees match exactly: both have the same `rules` root and all 385 rule values, with **zero differing paths, keys, or values**. The export is 90,024 bytes and the candidate is 90,023 bytes; the one-byte file-size difference does not change the parsed JSON.
 
+Production export SHA-256: `a7a4cc0812dc6bfb8af5333605897833682e70030bcdb17b1de22b714a2a8caa`.
 Approved consolidated candidate SHA-256: `c0a270fa2a99321cfa29fee425271b9222118f9040f7579a85f4b40f4cdcc45d`.
+**Result:** the user-reported deployed production rules match the approved candidate. No additional Firebase deployment is required.
 
 The application keeps optional Circle reads nonfatal, distinguishes an unavailable annual goal from an empty goal, and offers retry. Membership verification remains access-critical, and the token-refresh retry remains in place.
 
@@ -16,11 +18,10 @@ This closeout removes the temporary privacy-safe Circle diagnostics and their `?
 
 ### Closeout regression results — 2026-12-06
 
-- **Circle unit and browser checks:** 25 passed, 0 failed, covering token-refresh handling, listener policy, access classification, goal retry/empty states, progress calculations, navigation, and approved mobile rendering.
-- **Consolidated rules security checks:** passed against the exact reviewed candidate JSON for existing/new annual goals, authorized/unauthorized readers, post/reply ownership, parent-write tampering, thread deletion, ratings, and Society Room permissions.
+- **Full repository suite:** 108 passed, 0 failed across all 30 `tests/*.test.mjs` files. It was split into five runs to stay under the command time limit; the profile-photo emulator test used local Auth/Realtime Database emulators.
+- **Consolidated rules security checks:** three local emulator suites passed against the exact reviewed candidate JSON for existing/new annual goals, authorized/unauthorized readers, post/reply ownership, parent-write tampering, thread deletion, ratings, and Society Room permissions.
 - **Authenticated Circle journey:** passed against that same candidate using fictional verified owner/member/outsider accounts; goal edits, discussions, nominations, voting/draw, archive, RSVP, access denial, and existing-data preservation were exercised.
 - **Scope check:** passed that Circle cleanup did not alter the approved Nook/navigation behavior outside the intentional removal of temporary diagnostics.
-- **Whole-repository serial suite:** attempted but exceeded the command's five-minute limit before completion. It is not counted as a pass; the focused Circle suites above completed successfully.
 
 PR #36 was merged and published through the official GitHub Pages site at commit `3c044c1d77bbc732373aa2730ad325942a544ee5`. No Firebase rules, production data, reader records, approved design, or artwork were changed. The iPhone acceptance does not clear the separate commercial-release requirements.
 
@@ -36,7 +37,7 @@ On 2026-12-04, the user authorized merging PR #31 and publishing it through the 
 
 PR #36's focused application correction makes secondary Society Room and archive reads nonfatal to Circle entry while retaining the access-critical membership listener. The user has since confirmed annual goals and the other listed interactions work after the consolidated rules deployment.
 
-**The Wheel of Stories is the next design phase after this closeout.** This record documents Circle acceptance and the remaining independent production-rules comparison.
+**The Wheel of Stories is the next design phase after this closeout.** The production-rules comparison is complete; PR #37 remains open for final merge approval.
 
 ## Society-specific asset rights
 
@@ -111,22 +112,22 @@ Friends and Friend Requests remain paused for this release. Their existing sourc
 
 ## Backup, rules, and recovery requirements
 
-No production data, live rules, or private backup was read, exported, imported, restored, or changed during this checkpoint. Emulator tests with fictional fixtures establish application compatibility, **not** production-backup recoverability.
+No production data or private backup was read, exported, imported, restored, or changed during this checkpoint. The fresh user-provided Rules-tab export was read-only and compared structurally; live rules were not changed. Emulator tests with fictional fixtures establish application compatibility, **not** production-backup recoverability.
 
-### Obtain the current rules without changing them
+### Rules export handling
 
 1. Sign in to the Firebase Console and select the production Firebase project and the exact Realtime Database instance used by the published app.
 2. Open **Databases & Storage → Realtime Database → Rules**. Copy the complete rules document shown for the deployed instance and record the date/time, project, and database instance name separately. This is a rules snapshot, not a data export.
 3. Do not edit the rules or click **Publish**. If the page indicates unpublished edits or you cannot distinguish the deployed version from a draft, stop and ask the project owner before proceeding.
 4. Keep the snapshot out of GitHub. It contains rules/configuration, not reader data; provide it only through a private channel or compare it locally. Do not include access tokens or credentials.
 
-### Structural comparison of the current production rules
+### Earlier structural comparison for PR #31
 
-On 2026-12-03 America/Los_Angeles / 2026-12-04 UTC, the owner supplied the complete current production Rules JSON directly from Firebase Console. A structural JSON comparison against the exact tested candidate (`rules/reader-release-1-2-society-room-candidate.json`, SHA-256 `7b554558d2872703d62e787fed8a0b8f0830e5b52d5196e5a98bcbc493f98962`) found an **exact match**; formatting and object-key order do not affect the comparison. The production document includes the full `readerCirclesV2["$clubId"].societyRoom` subtree and the candidate's `nextRead[".validate"]`, including the optional `startedAt` number check and the `sourceSocietyNominationId` selection-reference check. No structural differences were found.
+On 2026-12-03 America/Los_Angeles / 2026-12-04 UTC, the owner supplied the production Rules JSON for the PR #31 comparison. A structural JSON comparison against that earlier tested candidate (`rules/reader-release-1-2-society-room-candidate.json`, SHA-256 `7b554558d2872703d62e787fed8a0b8f0830e5b52d5196e5a98bcbc493f98962`) found an **exact match**; formatting and object-key order do not affect the comparison. This historical comparison is separate from the fresh consolidated-candidate comparison above.
 
-**Release effect: Firebase rules compatibility is satisfied. No additional Firebase rules deployment is necessary.** The earlier file `Firebase_rules_1796333101866.txt` (68,543 bytes; SHA-256 `56711c5769bc3289ae8fed74a51e734d0ade29370adb44ce98f2e2379f5f78ff`) was an older snapshot and is superseded by the complete current JSON the owner supplied. Do not use that stale attachment as the production-rules baseline.
+**Earlier release effect:** that comparison satisfied PR #31's rules-compatibility gate. The file `Firebase_rules_1796333101866.txt` (68,543 bytes; SHA-256 `56711c5769bc3289ae8fed74a51e734d0ade29370adb44ce98f2e2379f5f78ff`) was an older snapshot and was superseded by the PR #31-era Rules export.
 
-No rules, Firebase configuration, or application code were changed, and no tests were rerun for this comparison. The Society candidate rules remain unchanged and PR #31 itself changes no Firebase rules/configuration. This finding satisfies the rules-compatibility gate; it does not authorize a merge, publish, or any future rules change.
+No rules, Firebase configuration, or application code were changed for that historical comparison. It did not authorize any future rules change.
 
 Official console guidance: [Firebase Realtime Database data export](https://firebase.google.com/docs/database/manage-data-console) (Data tab) and [Firebase Security Rules management](https://firebase.google.com/docs/rules/manage-deploy). For a rules snapshot, use the **Rules** tab, not the Data-tab JSON export.
 
@@ -153,7 +154,7 @@ Realtime Database data export does not include Firebase Authentication users, id
 
 Before a later commercial launch, record who can recover, an acceptable recovery point/time, the pre-change web revision/rules, and an approved rollback sequence. Restore exercises must never send emails or other external notifications. The user has explicitly deferred this audit for the beta; recovery is not demonstrated or marked complete.
 
-The user reports manually deploying the approved consolidated Society rules. A fresh post-deployment Rules-tab export is requested for an independent structural comparison; until that comparison is complete, record the live match as pending. This cleanup does not change or deploy Firebase rules. The `nextRead` validator extension remains an intentional change within the candidate, not a claim that the candidate is literally append-only at every existing rule.
+The fresh post-deployment Rules-tab export structurally matches the approved consolidated Society candidate exactly; no additional Firebase deployment is required. This cleanup does not change or deploy Firebase rules. The `nextRead` validator extension remains an intentional change within the candidate, not a claim that the candidate is literally append-only at every existing rule.
 
 New Circle room data is scoped under `readerCirclesV2/$circleId/societyRoom`; existing account, collection, profile, invitation, and Circle data paths are retained. No production migration is performed or authorized.
 
@@ -166,9 +167,9 @@ New Circle room data is scoped under `readerCirclesV2/$circleId/societyRoom`; ex
 | Public beta access | **Authorized as-is** | GitHub Pages is publicly accessible and the existing email/Google sign-up flow remains open. Friends-and-family is the intended audience, not a technical access boundary. |
 | Artwork rights | **Unresolved; deferred commercial audit** | Generation-time evidence/terms or permissions for the Society images, botanical derivative, and inherited Nook/shelf/binding/brand assets. Beta authorization is not commercial-use clearance. |
 | Production backup recovery | **Not demonstrated; deferred commercial audit** | A privately held recoverable backup and isolated restore, including separate Auth/configuration recovery inventory, remain outstanding. |
-| Post-deployment live rules comparison | **Pending fresh export** | Compare the current Firebase Rules-tab export against the approved consolidated candidate; the workspace cannot read production rules directly. |
+| Post-deployment live rules comparison | **Verified match** | Fresh user-provided Rules-tab export structurally matches the approved consolidated candidate; no additional Firebase deployment is required. |
 | Photo privacy | **Current behavior accepted for beta; audit open** | Preserve verified-reader-wide photo visibility and legacy external URL behavior. Comprehensive privacy review remains for commercial release. |
-| Merge/publication | **Completed for beta** | PRs #31, #32, and #36 are merged and the official GitHub Pages site is live. Do not publish through Replit or deploy Firebase rules. |
+| Merge/publication | **Completed for beta; closeout PR pending** | PRs #31, #32, and #36 are merged and the official GitHub Pages site is live. PR #37 remains open as a draft for final approval; do not merge or publish without approval. |
 
 ## One owner checklist
 
@@ -186,7 +187,7 @@ New Circle room data is scoped under `readerCirclesV2/$circleId/societyRoom`; ex
   - The Victorian inspiration upload is not in the candidate. Its rights are only needed if it was used as a third-party input to the Victorian output or is later reused/distributed.
   - Cormorant Garamond, DM Sans, Courier Prime, and Inter are covered by the recorded SIL Open Font License 1.1; no owner evidence is currently needed for those fonts. Circle portraits are inline SVG/CSS, not separate image files.
 
-- [ ] **Post-deployment rules comparison:** compare a fresh Rules-tab export with the approved consolidated candidate; no direct Firebase production connection is available to this workspace.
+- [x] **Post-deployment rules comparison:** fresh Rules-tab export matches the approved consolidated candidate structurally; no additional Firebase deployment is required.
 - [x] **Physical iPhone acceptance:** user confirmed existing Circle access, annual goals, shared reading progress, discussions, spoiler controls, threaded replies, ratings, gathering RSVP, and the approved locked designs.
 - [x] **Circle access recovery:** token refresh, nonfatal optional reads, unavailable-versus-empty goal handling, and retry behavior remain in place.
 - [x] **Temporary diagnostics cleanup:** opt-in Circle diagnostics and their URL trigger are removed; permanent Circle error handling and recovery are preserved.
@@ -246,8 +247,8 @@ Raw local Auth Emulator logs can contain fictional verification tokens; they are
 
 ## Rollback and preservation
 
-- This beta release changes the website only. No Firebase rules deployment, account migration, or production data migration is authorized or required by PR #31.
+- PR #31 changed the website only; the user later deployed the consolidated Firebase rules separately. PR #37 changes neither rules nor production data.
 - Reverting the web changes must not delete Circle rooms, personal library records, profile photos, bookmarks, arrangements, discussions, invitations, or historical Friends data.
 - If rules are separately approved later: preserve the fresh pre-deployment rules and privately verified backup first, and review whether reverting rules would temporarily deny access to new room records. Never delete those records as a shortcut.
 - A bulk production data restore is not a web rollback. It can overwrite writes made after backup capture and requires its own explicit approval and reconciliation plan.
-- This beta authorization does not close the artwork, backup-recovery, or comprehensive privacy audit for a later commercial release. Begin The Wheel of Stories only after the Pages beta is verified live.
+- This beta authorization does not close the artwork, backup-recovery, or comprehensive privacy audit for a later commercial release. The Pages beta is live; begin The Wheel of Stories after final approval of the PR #37 closeout.
