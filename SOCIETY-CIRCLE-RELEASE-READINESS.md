@@ -37,7 +37,7 @@ On 2026-12-04, the user authorized merging PR #31 and publishing it through the 
 
 PR #36's focused application correction makes secondary Society Room and archive reads nonfatal to Circle entry while retaining the access-critical membership listener. The user has since confirmed annual goals and the other listed interactions work after the consolidated rules deployment.
 
-**The Wheel of Stories is the next design phase after this closeout.** The production-rules comparison is complete; PR #37 remains open for final merge approval.
+**The Wheel of Stories is the next design phase after this closeout.** PR #37 was merged to `main`; the official GitHub Pages deployment was verified against the merged source at commit `5efdc9d615b68579a4e6b033e457160c47db3c28`.
 
 ## Society-specific asset rights
 
@@ -169,7 +169,7 @@ New Circle room data is scoped under `readerCirclesV2/$circleId/societyRoom`; ex
 | Production backup recovery | **Not demonstrated; deferred commercial audit** | A privately held recoverable backup and isolated restore, including separate Auth/configuration recovery inventory, remain outstanding. |
 | Post-deployment live rules comparison | **Verified match** | Fresh user-provided Rules-tab export structurally matches the approved consolidated candidate; no additional Firebase deployment is required. |
 | Photo privacy | **Current behavior accepted for beta; audit open** | Preserve verified-reader-wide photo visibility and legacy external URL behavior. Comprehensive privacy review remains for commercial release. |
-| Merge/publication | **Completed for beta; closeout PR pending** | PRs #31, #32, and #36 are merged and the official GitHub Pages site is live. PR #37 remains open as a draft for final approval; do not merge or publish without approval. |
+| Merge/publication | **Completed and verified** | PR #37 merged to `main` at `5efdc9d615b68579a4e6b033e457160c47db3c28`; the official GitHub Pages build completed and the published application entry script matched this commit. |
 
 ## One owner checklist
 
@@ -251,4 +251,4 @@ Raw local Auth Emulator logs can contain fictional verification tokens; they are
 - Reverting the web changes must not delete Circle rooms, personal library records, profile photos, bookmarks, arrangements, discussions, invitations, or historical Friends data.
 - If rules are separately approved later: preserve the fresh pre-deployment rules and privately verified backup first, and review whether reverting rules would temporarily deny access to new room records. Never delete those records as a shortcut.
 - A bulk production data restore is not a web rollback. It can overwrite writes made after backup capture and requires its own explicit approval and reconciliation plan.
-- This beta authorization does not close the artwork, backup-recovery, or comprehensive privacy audit for a later commercial release. The Pages beta is live; begin The Wheel of Stories after final approval of the PR #37 closeout.
+- This beta authorization does not close the artwork, backup-recovery, or comprehensive privacy audit for a later commercial release. The final Pages closeout is verified; the next phase is design exploration for The Wheel of Stories, before implementation.
