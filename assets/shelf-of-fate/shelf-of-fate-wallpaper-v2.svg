@@ -1,0 +1,93 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160" viewBox="0 0 160 160" role="img" aria-label="Original small-scale forest-green Victorian botanical wallpaper tile, half-drop repeat">
+  <!--
+    Shelf of Fate botanical wallpaper, version 2.
+    Hand-authored vector source for the Shelf of Fate prototype (no raster, no external or traced artwork).
+    Structure: 160 x 160 tile in a half-drop arrangement. Two different trailing-vine motifs (A: open
+    bloom with leaves; B: closed bud with berries) alternate so that the same motif never sits directly
+    beside itself, which reduces visible repetition. Every element that crosses a tile edge is repeated
+    at the opposite edge so the tile joins without seams.
+    Palette: forest-green ground, muted sage leaves, dusty madder blooms, faded antique-gold linework.
+  -->
+  <defs>
+    <!-- Motif A: open five-petal bloom on a trailing stem -->
+    <g id="motifA">
+      <path d="M0 40 C-6 26 6 14 0 0 C-5 -12 5 -24 0 -40" fill="none" stroke="#988b60" stroke-width=".8" opacity=".72"/>
+      <path d="M0 22 C-7 20 -12 16 -14 10 M0 6 C7 4 11 0 13 -6 M0 -14 C-6 -16 -10 -21 -11 -27 M0 30 C5 31 9 35 10 40" fill="none" stroke="#9e8f63" stroke-width=".58" opacity=".68"/>
+      <path d="M-14 10 C-17 8 -17 4 -14 2 C-12 5 -12 8 -14 10Z M-14 10 C-11 11 -8 10 -7 7 C-10 6 -13 7 -14 10Z" fill="#465940" stroke="#9e8f63" stroke-width=".42" stroke-opacity=".78"/>
+      <path d="M13 -6 C16 -8 16 -12 13 -14 C11 -11 11 -8 13 -6Z M13 -6 C10 -5 7 -6 6 -9 C9 -10 12 -9 13 -6Z" fill="#465940" stroke="#9e8f63" stroke-width=".42" stroke-opacity=".78"/>
+      <path d="M-11 -27 C-14 -29 -14 -33 -11 -35 C-9 -32 -9 -29 -11 -27Z" fill="#4b6044" stroke="#9e8f63" stroke-width=".4" stroke-opacity=".72"/>
+      <path d="M10 40 C13 38 16 39 17 42 C14 44 11 43 10 40Z" fill="#4b6044" stroke="#9e8f63" stroke-width=".4" stroke-opacity=".72"/>
+      <g transform="translate(0 -4)" stroke="#b59f6c" stroke-width=".42" stroke-opacity=".78" fill="#734c46">
+        <path d="M0 0 C-2.6 -2 -2.6 -5.2 0 -7 C2.6 -5.2 2.6 -2 0 0Z"/>
+        <path d="M0 0 C-3.2 -0.4 -5.6 -2.6 -5.6 -5.4 C-2.8 -5.2 -0.6 -3 0 0Z" opacity=".92"/>
+        <path d="M0 0 C3.2 -0.4 5.6 -2.6 5.6 -5.4 C2.8 -5.2 0.6 -3 0 0Z" opacity=".92"/>
+        <path d="M0 0 C-2.8 1.4 -4 4 -3 6.2 C-0.8 5 0.2 2.6 0 0Z" opacity=".88"/>
+        <path d="M0 0 C2.8 1.4 4 4 3 6.2 C0.8 5 -0.2 2.6 0 0Z" opacity=".88"/>
+        <circle r="1.15" fill="#c0a66e" stroke="none" opacity=".88"/>
+      </g>
+      <g fill="#ac9866" opacity=".62">
+        <circle cx="-9" cy="19" r=".6"/><circle cx="8" cy="-17" r=".55"/><circle cx="-5" cy="-33" r=".5"/><circle cx="6" cy="27" r=".5"/>
+      </g>
+    </g>
+    <!-- Motif B: closed bud with berries and a curled tendril -->
+    <g id="motifB">
+      <path d="M0 40 C5 28 -5 16 0 2 C4 -10 -4 -26 0 -40" fill="none" stroke="#988b60" stroke-width=".8" opacity=".68"/>
+      <path d="M1 16 C8 14 12 10 13 4 M-1 -6 C-8 -8 -12 -13 -12 -19 M1 -24 C6 -26 9 -30 9 -35 M-1 30 C-6 30 -9 34 -10 38" fill="none" stroke="#9e8f63" stroke-width=".58" opacity=".66"/>
+      <path d="M13 4 C16 2 16 -2 13 -4 C11 -1 11 2 13 4Z M13 4 C10 5 7 4 6 1 C9 0 12 1 13 4Z" fill="#44563d" stroke="#9e8f63" stroke-width=".42" stroke-opacity=".74"/>
+      <path d="M-12 -19 C-15 -21 -15 -25 -12 -27 C-10 -24 -10 -21 -12 -19Z M-12 -19 C-9 -18 -6 -19 -5 -22 C-8 -23 -11 -22 -12 -19Z" fill="#44563d" stroke="#9e8f63" stroke-width=".42" stroke-opacity=".74"/>
+      <path d="M9 -35 C12 -37 15 -36 16 -33 C13 -31 10 -32 9 -35Z" fill="#495d42" stroke="#9e8f63" stroke-width=".4" stroke-opacity=".68"/>
+      <path d="M-10 38 C-13 36 -16 37 -17 40 C-14 42 -11 41 -10 38Z" fill="#495d42" stroke="#9e8f63" stroke-width=".4" stroke-opacity=".68"/>
+      <path d="M0 6 C-2.4 3 -2.2 -1.6 0 -4 C2.2 -1.6 2.4 3 0 6Z" fill="#6f4944" stroke="#b59f6c" stroke-width=".42" stroke-opacity=".75"/>
+      <path d="M0 6 C-1.6 7.4 -3.4 7.4 -4 6 M0 6 C1.6 7.4 3.4 7.4 4 6" fill="none" stroke="#6c7d55" stroke-width=".58" opacity=".82"/>
+      <path d="M-1 -6 C-4 -4 -6 -6 -5 -8.5 C-4 -10 -2 -9.4 -2.4 -7.8" fill="none" stroke="#a29164" stroke-width=".48" opacity=".68"/>
+      <g fill="#734b46" stroke="#b59f6c" stroke-width=".36" stroke-opacity=".72">
+        <circle cx="5" cy="-14" r="1.25"/><circle cx="7.2" cy="-12.4" r="1.05"/><circle cx="5.8" cy="-11" r=".9"/>
+      </g>
+      <g fill="#ac9866" opacity=".58">
+        <circle cx="-7" cy="12" r=".55"/><circle cx="9" cy="22" r=".5"/><circle cx="-6" cy="-30" r=".55"/>
+      </g>
+    </g>
+    <!-- Small connecting sprig between motifs -->
+    <g id="sprig">
+      <path d="M-5 3 C-2 1 2 -1 5 -3" fill="none" stroke="#9e8f63" stroke-width=".52" opacity=".6"/>
+      <path d="M5 -3 C7 -5 9 -4 9.4 -2 C7.4 -1 5.6 -1.4 5 -3Z M-5 3 C-7 5 -9 4 -9.4 2 C-7.4 1 -5.6 1.4 -5 3Z" fill="#465940" stroke="#9e8f63" stroke-width=".38" stroke-opacity=".7"/>
+    </g>
+    <!-- Faint block-print irregularity inside each tile -->
+    <filter id="print" x="0" y="0" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" seed="7" stitchTiles="stitch" result="n"/>
+      <feColorMatrix in="n" type="matrix" values="0 0 0 0 .16  0 0 0 0 .2  0 0 0 0 .15  0 0 0 .16 0"/>
+    </filter>
+  </defs>
+
+  <rect width="160" height="160" fill="#2a3527"/>
+  <rect width="160" height="160" filter="url(#print)"/>
+
+  <!-- Column 1 (x = 40): motif A centred at y = 40 and y = 120 alternate with B through the half drop -->
+  <use href="#motifA" x="40" y="40"/>
+  <use href="#motifB" x="40" y="120"/>
+  <!-- Column 2 (x = 120): half drop, offset by 40 -->
+  <use href="#motifB" x="120" y="0"/>
+  <use href="#motifB" x="120" y="160"/>
+  <use href="#motifA" x="120" y="80"/>
+  <!-- Edge copies for seamless joins -->
+  <use href="#motifB" x="-40" y="0"/>
+  <use href="#motifB" x="-40" y="160"/>
+  <use href="#motifA" x="-40" y="80"/>
+  <use href="#motifA" x="200" y="40"/>
+  <use href="#motifB" x="200" y="120"/>
+
+  <!-- Connecting sprigs -->
+  <use href="#sprig" x="80" y="20"/>
+  <use href="#sprig" x="80" y="100" transform="rotate(180 80 100)"/>
+  <use href="#sprig" x="0" y="60" transform="rotate(90 0 60)"/>
+  <use href="#sprig" x="160" y="60" transform="rotate(90 160 60)"/>
+  <use href="#sprig" x="0" y="140" transform="rotate(-90 0 140)"/>
+  <use href="#sprig" x="160" y="140" transform="rotate(-90 160 140)"/>
+
+  <!-- Scattered seed dots -->
+  <g fill="#a69364" opacity=".55">
+    <circle cx="80" cy="60" r=".65"/><circle cx="80" cy="140" r=".6"/><circle cx="20" cy="100" r=".55"/>
+    <circle cx="100" cy="30" r=".5"/><circle cx="60" cy="150" r=".5"/><circle cx="140" cy="45" r=".55"/>
+    <circle cx="20" cy="20" r=".45"/><circle cx="140" cy="125" r=".5"/>
+  </g>
+</svg>

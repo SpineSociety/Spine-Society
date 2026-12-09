@@ -2,6 +2,7 @@
 const uid = "fictional-mobile-layout-reader";
 const params = new URL(location.href).searchParams;
 const count = Number(params.get("books") || 3);
+const shelfFateTest = params.get("shelfFate") === "1";
 const bookmarkCount = Math.max(0, Number(params.get("bookmarks") ?? 2));
 const titles = [
   "The Lantern at Fenwick", "A Map of Quiet Rooms", "The Orchard Clock",
@@ -10,11 +11,35 @@ const titles = [
   "The Last Chapter at Home", "The Amber Window", "The Bookbinder's Journal",
   "Moss and Moonlight", "A Very Long Book Title Kept Entirely Inside Its Cover",
 ];
-const library = Object.fromEntries(titles.slice(0, count).map((title, i) => [
+const defaultLibrary = Object.fromEntries(titles.slice(0, count).map((title, i) => [
   `fictional-book-${i}`,
   { title, author: "Fictional Author", category: "Fiction", status: "In Progress",
     shelfOrder: i, shelfX: i * 78, lengthType: "Pages", lengthCount: 240 + i * 35 },
 ]));
+const shelfFateBooks = [
+  { title: "The Lantern at Fenwick", author: "Mara Vale", category: "Mystery",
+    genre: "Mystery", status: "In Progress", lengthType: "pages", lengthCount: 308,
+    synopsis: "A fictional test synopsis.", image: "tests/fixtures/fictional-book-cover.svg" },
+  { title: "The Orchard Clock", author: "Nell Arbour", category: "Romance",
+    genre: "Romance", status: "Want to Read", lengthType: "pages", lengthCount: 276 },
+  { title: "Letters from Alder House", author: "C. Rowan", category: "Mystery",
+    status: "Completed" },
+  { title: "A Quiet Staircase", category: "Book Club Pick", status: "Want to Read",
+    description: "Fictional description for the browser fixture." },
+];
+const shelfFateLibrary = Object.fromEntries(
+  shelfFateBooks.slice(0, count).map((record, index) => [`fictional-book-${index}`, record])
+);
+const storageKey = `living-nook-local-only-${count}`;
+const shelfFateLibraryKey = `shelf-fate-local-only-${count}`;
+const shelfFateProfileKey = `shelf-fate-profile-local-only-${count}`;
+let library = shelfFateTest ? shelfFateLibrary : defaultLibrary;
+if (shelfFateTest) {
+  try {
+    const persisted = JSON.parse(sessionStorage.getItem(shelfFateLibraryKey) || "null");
+    if (persisted && typeof persisted === "object") library = persisted;
+  } catch { /* A clean local test session starts with fictional seed books. */ }
+}
 const firstBookmarks = [
   {
     sourceBookId: "fictional-source-book-0",
@@ -58,19 +83,33 @@ const records = {
     [uid]: {
       username: "FictionalReader", displayName: "Reader", avatar: "📚",
       readerProfile: { biography: "", currentlyReadingBookId: count ? "fictional-book-0" : "" },
-      library,
+      library: structuredClone(library),
       bookmarks,
       clubs: {},
     },
   },
 };
+if (shelfFateTest) {
+  try {
+    const persistedProfile = JSON.parse(sessionStorage.getItem(shelfFateProfileKey) || "null");
+    if (persistedProfile && typeof persistedProfile === "object") {
+      records.users[uid].readerProfile = persistedProfile;
+    }
+  } catch { /* A clean local test session starts with a fictional default profile. */ }
+}
 export const auth = {
   currentUser: { uid, email: "fictional@example.invalid", emailVerified: true },
 };
-window.__mobileLayoutTest = { uid, count, bookmarkCount, writes: [], authReady: false };
+window.__mobileLayoutTest = {
+  uid,
+  count,
+  bookmarkCount,
+  writes: [],
+  authReady: false,
+  setVerified: value => { auth.currentUser.emailVerified = value === true; },
+};
 const subscriptions = new Set();
 let authCallback;
-const storageKey = `living-nook-local-only-${count}`;
 try {
   const stored = JSON.parse(sessionStorage.getItem(storageKey) || "null");
   if (stored?.schemaVersion === 2) records.users[uid].shelfArrangementV2 = stored;
@@ -128,11 +167,24 @@ export function onAuthStateChanged(_auth, callback) {
 }
 export async function update(reference, patch) {
   window.__mobileLayoutTest.writes.push({ path: reference.path, patch });
-  // Auth boot only updates its in-memory email/timestamp. No account data is written.
-  if (reference.path !== `users/${uid}` ||
-      Object.keys(patch).some(key => !["email", "updatedAt"].includes(key))) {
-    throw new Error("Unexpected write during layout-only test");
+  const keys = Object.keys(patch);
+  if (reference.path === `users/${uid}` &&
+      keys.every(key => ["email", "updatedAt"].includes(key))) return;
+  const currentBookUpdate = shelfFateTest &&
+    reference.path === `users/${uid}/readerProfile` &&
+    keys.length === 1 && keys[0] === "currentlyReadingBookId" &&
+    (patch.currentlyReadingBookId === "" ||
+      Object.hasOwn(records.users[uid].library, patch.currentlyReadingBookId));
+  if (!currentBookUpdate || auth.currentUser?.uid !== uid ||
+      auth.currentUser?.emailVerified !== true) {
+    throw new Error("Unexpected write during local Shelf of Fate test");
   }
+  records.users[uid].readerProfile = {
+    ...(records.users[uid].readerProfile || {}),
+    ...structuredClone(patch),
+  };
+  sessionStorage.setItem(shelfFateProfileKey, JSON.stringify(records.users[uid].readerProfile));
+  notify(reference.path);
 }
 export async function signOut() {
   auth.currentUser = null;
@@ -158,7 +210,23 @@ export async function runTransaction(reference, updater) {
   const arrangementPath = `users/${uid}/shelfArrangementV2`;
   const discoveryBookPath = new RegExp(`^users/${uid}/library/discovery_[A-Za-z0-9_-]+$`);
   if (reference.path !== arrangementPath && !discoveryBookPath.test(reference.path)) {
-    return forbidden();
+    const bookPath = new RegExp(`^users/${uid}/library/fictional-book-[0-9]+$`);
+    if (!shelfFateTest || !bookPath.test(reference.path)) return forbidden();
+    const current = valueAt(reference.path);
+    const next = updater(structuredClone(current));
+    if (!next || !["Want to Read", "In Progress", "Completed"].includes(next.status) ||
+        next.title !== current?.title) {
+      return { committed: false, snapshot: snapshot(current) };
+    }
+    writeAt(reference.path, next);
+    records.users[uid].library = Object.fromEntries(
+      Object.entries(records.users[uid].library).filter(([id]) => id !== reference.path.split("/").at(-1))
+        .concat([[reference.path.split("/").at(-1), next]])
+    );
+    sessionStorage.setItem(shelfFateLibraryKey, JSON.stringify(records.users[uid].library));
+    window.__mobileLayoutTest.writes.push({ path: reference.path, value: structuredClone(next) });
+    notify(reference.path);
+    return { committed: true, snapshot: snapshot(next) };
   }
   const next = updater(valueAt(reference.path));
   if (next === undefined) return { committed: false, snapshot: snapshot(valueAt(reference.path)) };

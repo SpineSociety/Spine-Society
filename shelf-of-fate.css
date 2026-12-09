@@ -1,0 +1,729 @@
+#mainApp #randomizerScreen.sf-screen {
+  padding: 24px 0 112px !important;
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(85,58,37,.42), transparent 52%),
+    #100b08;
+  color: #ead9b6;
+  isolation: isolate;
+}
+
+/* Keep My Library's relative-positioned room out of flow only while Random is active. */
+#mainApp:has(#randomizerScreen.active) > #collectionScreen {
+  display: none !important;
+}
+
+.sf-integrated {
+  --sf-gold: #c4a66a;
+  --sf-paper: #e9dcc0;
+  --sf-walnut: #29180e;
+  width: min(100%, 560px);
+  margin: 0 auto;
+  padding: 0 14px 8px;
+  font-family: "DM Sans", Arial, sans-serif;
+}
+
+.sf-integrated *,
+.sf-book-overlay * { box-sizing: border-box; }
+
+.sf-intro {
+  padding: 10px 6px 18px;
+  color: #e9d7ae;
+  text-align: center;
+}
+
+.sf-kicker {
+  margin: 0 0 7px;
+  color: #d6bd87;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: .2em;
+}
+
+.sf-intro h1 {
+  margin: 0;
+  color: #f1e6cf;
+  font: 600 clamp(34px, 9vw, 48px)/1 "Cormorant Garamond", Georgia, serif;
+  letter-spacing: -.025em;
+}
+
+.sf-motto {
+  margin: 7px 0 0;
+  color: #d8c29a;
+  font: italic 500 18px/1.2 "Cormorant Garamond", Georgia, serif;
+}
+
+.sf-flourish {
+  display: block;
+  margin-top: 6px;
+  color: var(--sf-gold);
+  font: 22px/1 "Cormorant Garamond", Georgia, serif;
+}
+
+.sf-scene {
+  --sf-ledge-y: 76%;
+  position: relative;
+  height: clamp(350px, 94vw, 430px);
+  overflow: hidden;
+  isolation: isolate;
+  border: 1px solid rgba(184,145,81,.52);
+  background: #18302a;
+  box-shadow: 0 13px 28px rgba(0,0,0,.7), inset 0 0 0 4px rgba(14,8,5,.76);
+}
+
+.sf-scene::before {
+  position: absolute;
+  z-index: 1;
+  inset: 7px;
+  border: 1px solid rgba(202,166,101,.42);
+  content: "";
+  pointer-events: none;
+}
+
+.sf-scene-back {
+  position: absolute;
+  z-index: 0;
+  inset: 18px 14px 23%;
+  background:
+    linear-gradient(180deg, rgba(7,14,12,.38), rgba(14,23,17,.1) 48%, rgba(8,5,3,.55)),
+    url("assets/shelf-of-fate/shelf-of-fate-paper-aging.svg") center / 100% 100%,
+    url("assets/shelf-of-fate/shelf-of-fate-wallpaper-v2.svg") 50% 50% / 160px 160px,
+    #234038;
+  box-shadow: inset 0 0 50px rgba(0,0,0,.56);
+}
+
+.sf-lamp {
+  position: absolute;
+  z-index: 6;
+  top: 20px;
+  left: 50%;
+  width: min(54%, 240px);
+  height: 66px;
+  object-fit: contain;
+  object-position: center;
+  transform: translateX(-50%);
+  filter: drop-shadow(0 6px 5px rgba(0,0,0,.75));
+  pointer-events: none;
+}
+
+.sf-lamp::after { content: ""; }
+
+.sf-lamp-glow,
+.sf-selected-glow {
+  position: absolute;
+  z-index: 2;
+  top: 67px;
+  left: 50%;
+  width: min(82%, 390px);
+  height: 220px;
+  opacity: 0;
+  transform: translateX(-50%);
+  background: radial-gradient(ellipse at 50% 0%, rgba(255,207,115,.34), rgba(240,183,93,.1) 32%, transparent 76%);
+  filter: blur(7px);
+  transition: opacity .5s ease;
+  pointer-events: none;
+}
+
+.sf-selected-glow {
+  top: 105px;
+  width: 140px;
+  height: 220px;
+  background: radial-gradient(ellipse at 50% 20%, rgba(255,221,151,.25), rgba(238,178,82,.08) 48%, transparent 80%);
+  filter: blur(8px);
+}
+
+.sf-scene[data-phase="illuminating"] .sf-lamp-glow,
+.sf-scene[data-phase="extracting"] .sf-lamp-glow,
+.sf-scene[data-phase="selected"] .sf-lamp-glow,
+.sf-scene[data-phase="opening"] .sf-lamp-glow,
+.sf-scene[data-phase="open"] .sf-lamp-glow,
+.sf-scene[data-phase="illuminating"] .sf-selected-glow,
+.sf-scene[data-phase="extracting"] .sf-selected-glow,
+.sf-scene[data-phase="selected"] .sf-selected-glow,
+.sf-scene[data-phase="opening"] .sf-selected-glow,
+.sf-scene[data-phase="open"] .sf-selected-glow { opacity: 1; }
+
+.sf-scene[data-phase="shuffling"] .sf-lamp-glow,
+.sf-scene[data-phase="shuffling"] .sf-selected-glow,
+.sf-scene[data-phase="returning"] .sf-lamp-glow,
+.sf-scene[data-phase="returning"] .sf-selected-glow { opacity: 0; }
+
+.sf-rail {
+  position: absolute;
+  z-index: 4;
+  top: 96px;
+  right: 10px;
+  bottom: calc(100% - var(--sf-ledge-y) + 1px);
+  left: 10px;
+  overflow-x: clip;
+  overflow-y: visible;
+}
+
+.sf-track {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  width: max-content;
+  align-items: flex-end;
+  will-change: transform;
+  transform-style: flat;
+  transition: none;
+}
+
+.sf-track.is-shuffling {
+  transition: transform 4.2s cubic-bezier(.22,.04,.14,1);
+}
+
+.sf-slot {
+  position: relative;
+  display: flex;
+  height: 100%;
+  flex: 0 0 auto;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  appearance: none;
+  background: transparent;
+  cursor: default;
+}
+
+.sf-slot.is-chosen { z-index: 4; perspective: 900px; }
+.sf-slot:disabled { opacity: 1; }
+.sf-slot:not(:disabled) { cursor: pointer; }
+.sf-slot:focus-visible { outline: 2px solid #f0d398; outline-offset: 2px; z-index: 5; }
+
+.sf-spine {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border: 1px solid rgba(22,12,7,.8);
+  border-radius: 3px 3px 1px 1px;
+  color: #e4c882;
+  background:
+    linear-gradient(90deg,rgba(0,0,0,.5),rgba(0,0,0,.16) 9%,rgba(255,238,206,.075) 30%,rgba(255,238,206,.045) 46%,rgba(0,0,0,.1) 68%,rgba(0,0,0,.52)),
+    linear-gradient(180deg,rgba(0,0,0,.3),transparent 8%,transparent 94%,rgba(0,0,0,.48)),
+    url("assets/shelf-of-fate/binding-leather.jpg") 50% 50% / 180px 180px,
+    var(--sf-spine-color, #4c2921);
+  box-shadow: 1px 0 0 rgba(0,0,0,.62), -1px 0 0 rgba(0,0,0,.5), 0 2px 4px rgba(0,0,0,.55);
+  transform-origin: center bottom;
+  transition: transform .78s cubic-bezier(.18,.78,.24,1), filter .55s ease, box-shadow .55s ease;
+}
+
+.sf-spine::before,
+.sf-spine::after {
+  position: absolute;
+  right: 2px;
+  left: 2px;
+  height: 3px;
+  content: "";
+  background: linear-gradient(180deg,rgba(196,160,92,.82) 0 1px,transparent 1px 2px,rgba(196,160,92,.52) 2px 3px);
+}
+.sf-spine::before { top: 6px; }
+.sf-spine::after { bottom: 6px; }
+
+.sf-spine-title {
+  display: block;
+  max-width: calc(100% - 10px);
+  overflow: hidden;
+  color: #e4c882;
+  font: 600 10px/1.1 "Cormorant Garamond", Georgia, serif;
+  letter-spacing: .08em;
+  text-align: center;
+  text-overflow: ellipsis;
+  text-shadow: 0 -1px 0 rgba(0,0,0,.78), 0 1px 2px rgba(0,0,0,.55);
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+}
+
+.sf-slot.is-chosen .sf-spine {
+  z-index: 2;
+  overflow: visible;
+  filter: brightness(1.1);
+}
+
+.sf-slot.is-extracted .sf-spine {
+  /* Selected spine moves slightly toward the reader without turning or opening. */
+  transform: translate3d(0,-8px,14px) scale(1.025);
+  filter: brightness(1.18);
+  box-shadow:
+    inset 3px 0 5px rgba(0,0,0,.4),
+    inset -5px 0 7px rgba(0,0,0,.46),
+    14px 14px 22px rgba(0,0,0,.78),
+    3px 5px 8px rgba(0,0,0,.58);
+}
+
+.sf-shelf-board {
+  position: absolute;
+  z-index: 5;
+  top: calc(var(--sf-ledge-y) - 3px);
+  right: 0;
+  left: 0;
+  height: 32px;
+  border-top: 3px solid #7d5832;
+  border-bottom: 3px solid #180e08;
+  background:
+    linear-gradient(180deg,rgba(255,221,166,.2),transparent 25%,rgba(0,0,0,.5)),
+    url("assets/shelf-of-fate/walnut-shelf-front.jpg") center / auto 100%;
+  box-shadow: 0 6px 10px rgba(0,0,0,.68), inset 0 1px rgba(255,221,166,.2);
+  pointer-events: none;
+}
+
+.sf-case-pilaster {
+  position: absolute;
+  z-index: 8;
+  top: 0;
+  bottom: 18px;
+  width: 20px;
+  background: url("assets/shelf-of-fate/walnut-pilaster.jpg") center / 100% 100%;
+  box-shadow: 3px 0 7px rgba(0,0,0,.6);
+  pointer-events: none;
+}
+.sf-case-pilaster-left { left: 0; }
+.sf-case-pilaster-right { right: 0; transform: scaleX(-1); }
+
+.sf-case-crown {
+  position: absolute;
+  z-index: 9;
+  top: 0;
+  right: 0;
+  left: 0;
+  height: 22px;
+  background: url("assets/shelf-of-fate/walnut-crown.jpg") center / auto 100%;
+  box-shadow: 0 4px 9px rgba(0,0,0,.68);
+  pointer-events: none;
+}
+
+.sf-case-frieze {
+  position: absolute;
+  z-index: 8;
+  top: 22px;
+  right: 10px;
+  left: 10px;
+  height: 18px;
+  border-bottom: 2px solid rgba(185,143,76,.6);
+  background: linear-gradient(180deg,#311b0e,#170d07);
+  box-shadow: inset 0 -4px 5px rgba(0,0,0,.5);
+  pointer-events: none;
+}
+
+.sf-caption {
+  position: absolute;
+  z-index: 10;
+  top: calc(var(--sf-ledge-y) + 39px);
+  right: 26px;
+  left: 26px;
+  margin: 0;
+  color: #dcc495;
+  font: italic 500 14px/1.2 "Cormorant Garamond", Georgia, serif;
+  text-align: center;
+  text-shadow: 0 1px 2px #0c0704;
+  pointer-events: none;
+}
+
+.sf-shelf-empty {
+  position: absolute;
+  z-index: 7;
+  top: 43%;
+  right: 36px;
+  left: 36px;
+  margin: 0;
+  color: #e7d6b4;
+  font: italic 17px/1.4 "Cormorant Garamond", Georgia, serif;
+  text-align: center;
+  text-shadow: 0 1px 4px #000;
+}
+
+.sf-controls {
+  position: relative;
+  margin-top: 14px;
+  padding: 22px 20px 14px;
+  border: 18px solid transparent;
+  border-image: url("assets/shelf-of-fate/walnut-carved-panel.jpg") 104 fill / 18px stretch;
+  background:
+    linear-gradient(180deg,rgba(8,4,2,.58),rgba(10,6,3,.4) 44%,rgba(8,5,3,.68)),
+    url("assets/shelf-of-fate/walnut-carved-panel.jpg") center / 700px auto,
+    #1f120a;
+  box-shadow: inset 0 2px 8px rgba(0,0,0,.58), 0 4px 12px rgba(0,0,0,.45);
+}
+
+.sf-controls h2 {
+  margin: 0 0 10px;
+  color: #e6cf9c;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: .16em;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+.sf-selectors {
+  display: grid;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid rgba(176,138,74,.62);
+  background: linear-gradient(180deg,rgba(8,5,3,.68),rgba(16,10,6,.55));
+  box-shadow: inset 0 2px 7px rgba(0,0,0,.72), 0 1px 0 rgba(255,222,160,.08);
+}
+
+.sf-selectors label {
+  display: grid;
+  grid-template-columns: minmax(105px, 34%) 1fr;
+  align-items: center;
+  gap: 10px;
+  color: #e1c992;
+  font-size: 9px;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+
+.sf-selectors select {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 6px 28px 6px 10px;
+  border: 1px solid rgba(181,142,76,.7);
+  border-radius: 2px;
+  color: #f3e7cd;
+  background: linear-gradient(180deg,#2b1c12,#1d130c);
+  font: 500 16px "Cormorant Garamond", Georgia, serif;
+}
+
+.sf-count {
+  margin: 8px 0 0;
+  color: #d6c29b;
+  font: 14px/1.4 "Cormorant Garamond", Georgia, serif;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.sf-shuffle {
+  width: 100%;
+  min-height: 50px;
+  margin-top: 10px;
+  padding: 10px 12px;
+  border: 1px solid #bfa05e;
+  border-radius: 3px;
+  color: #f6ebd2;
+  background:
+    linear-gradient(180deg,rgba(122,46,52,.78),rgba(78,26,31,.88) 65%,rgba(58,19,23,.94)),
+    url("assets/shelf-of-fate/binding-leather.jpg") center / 220px 220px,
+    #4c1c21;
+  background-blend-mode: normal, overlay, normal;
+  box-shadow: inset 0 1px rgba(255,226,192,.18), inset 0 0 0 3px rgba(0,0,0,.22), 0 4px 12px rgba(0,0,0,.58);
+  font: 600 11px/1.3 "DM Sans", sans-serif;
+  letter-spacing: .14em;
+  text-shadow: 0 1px 2px rgba(0,0,0,.72);
+  cursor: pointer;
+}
+
+.sf-shuffle:disabled { opacity: .55; cursor: not-allowed; }
+
+.sf-sound {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 40px;
+  margin: 4px auto 0;
+  padding: 0 6px;
+  border: 0;
+  color: #e4ca8e;
+  background: transparent;
+  font: 600 10px "DM Sans", sans-serif;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.sf-brass-track {
+  position: relative;
+  display: inline-block;
+  width: 34px;
+  height: 18px;
+  border: 1px solid rgba(194,158,92,.72);
+  border-radius: 999px;
+  background: linear-gradient(180deg,#160e08,#271a11);
+  box-shadow: inset 0 2px 4px rgba(0,0,0,.8), 0 1px 0 rgba(255,226,170,.12);
+}
+.sf-brass-track span {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%,#edd59a,#b38c49 62%,#6e5124);
+  box-shadow: 0 1px 3px rgba(0,0,0,.78), inset 0 1px rgba(255,244,210,.55);
+  transition: transform .22s cubic-bezier(.2,.8,.25,1);
+}
+.sf-sound[aria-pressed="true"] .sf-brass-track span { transform: translateX(16px); }
+.sf-status {
+  min-height: 19px;
+  margin: 4px 5px 0;
+  color: #e4cb93;
+  font: 14px/1.3 "Cormorant Garamond", Georgia, serif;
+  text-align: center;
+  text-shadow: 0 1px 2px #000;
+}
+
+.sf-book-overlay {
+  position: fixed;
+  z-index: 1001;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  overflow: auto;
+  padding: max(14px, env(safe-area-inset-top)) 12px max(18px, env(safe-area-inset-bottom));
+  color: #332314;
+  background: radial-gradient(ellipse at 50% 45%,rgba(30,20,12,.35),rgba(8,6,4,.82));
+  -webkit-backdrop-filter: blur(5px) brightness(.85);
+  backdrop-filter: blur(5px) brightness(.85);
+  animation: sf-overlay-arrive .3s ease-out both;
+}
+.sf-book-overlay[hidden] { display: none; }
+@keyframes sf-overlay-arrive { from { opacity: 0; } to { opacity: 1; } }
+.sf-book-overlay.is-closing { opacity: 0; transition: opacity .72s ease; }
+
+.sf-dialog {
+  display: flex;
+  width: min(100%, 780px);
+  max-height: calc(100dvh - 30px);
+  flex-direction: column;
+  align-items: center;
+  overflow: auto;
+  padding: 8px 0 12px;
+}
+.sf-dialog-close {
+  align-self: flex-end;
+  min-height: 44px;
+  margin: 0 5px 8px;
+  padding: 8px 13px;
+  border: 1px solid #b08a4c;
+  border-radius: 3px;
+  color: #f4e7cb;
+  background: #321b12;
+  font: 600 11px "DM Sans", sans-serif;
+  cursor: pointer;
+}
+.sf-opening-stage {
+  display: grid;
+  width: min(330px, 86vw);
+  height: min(440px, 62dvh);
+  place-items: center;
+  perspective: 1400px;
+  perspective-origin: 50% 48%;
+}
+.sf-hardcover {
+  --book-depth: 38px;
+  position: relative;
+  width: min(224px, 60vw);
+  height: min(326px, 46dvh);
+  transform-style: preserve-3d;
+  animation: sf-book-approach 1.45s cubic-bezier(.22,.68,.2,1) both;
+}
+@keyframes sf-book-approach {
+  0% { transform: translate3d(0,34px,-150px) rotateY(56deg) rotateX(6deg) scale(.76); }
+  28% { transform: translate3d(-8px,0,0) rotateY(-30deg) rotateX(7deg) scale(1); }
+  46% { transform: translate3d(-6px,0,4px) rotateY(-26deg) rotateX(6deg) scale(1); }
+  100% { transform: translate3d(28px,0,14px) rotateY(-6deg) rotateX(2deg) scale(1.04); }
+}
+.sf-hc-back {
+  position: absolute;
+  inset: 0;
+  border: 1px solid rgba(18,10,6,.85);
+  border-radius: 4px 9px 9px 4px;
+  background: linear-gradient(90deg,rgba(0,0,0,.45),rgba(0,0,0,.15) 12%,rgba(0,0,0,.28)), url("assets/shelf-of-fate/binding-leather.jpg") center / 280px 280px, #4e2921;
+  transform: translateZ(calc(var(--book-depth) / -2));
+  box-shadow: 0 24px 44px rgba(0,0,0,.8), 12px 16px 28px rgba(0,0,0,.66);
+}
+.sf-hc-spine {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: var(--book-depth);
+  border: 1px solid rgba(18,10,6,.84);
+  border-radius: 4px 0 0 4px;
+  background: linear-gradient(90deg,rgba(0,0,0,.52),rgba(255,236,196,.12) 34%,rgba(0,0,0,.18) 68%,rgba(0,0,0,.54)), url("assets/shelf-of-fate/binding-leather.jpg") center / 220px 220px, #4e2921;
+  transform: translateZ(calc(var(--book-depth) / -2)) rotateY(-90deg);
+}
+.sf-hc-pages { position: absolute; inset: 6px 6px 6px 2px; transform-style: preserve-3d; }
+.sf-hc-page-face {
+  position: absolute;
+  inset: 0;
+  border-radius: 1px 5px 5px 1px;
+  background: radial-gradient(ellipse 72% 64% at 50% 45%,#f1e4c6,#e7d6b1 78%,#d7c298);
+  transform: translateZ(calc(var(--book-depth) / 2 - 3px));
+}
+.sf-hc-fore-edge,.sf-hc-top-edge,.sf-hc-bottom-edge {
+  position: absolute;
+  background: repeating-linear-gradient(90deg,#efe3c7 0 2px,#bfa77e 2.5px 3.5px,#e7d8b5 4px 5.5px,#ae966c 6px 6.5px);
+}
+.sf-hc-fore-edge {
+  top: 0; right: 0; bottom: 0; width: calc(var(--book-depth) - 6px);
+  transform: translateZ(calc(var(--book-depth) / -2 + 3px)) rotateY(90deg);
+  transform-origin: right center;
+}
+.sf-hc-top-edge {
+  top: 0; right: 0; left: 0; height: calc(var(--book-depth) - 6px);
+  transform: translateZ(calc(var(--book-depth) / -2 + 3px)) rotateX(-90deg);
+  transform-origin: top center;
+}
+.sf-hc-bottom-edge {
+  right: 0; bottom: 0; left: 0; height: calc(var(--book-depth) - 6px);
+  transform: translateZ(calc(var(--book-depth) / -2 + 3px)) rotateX(90deg);
+  transform-origin: bottom center;
+}
+.sf-hc-front-wrap {
+  position: absolute;
+  inset: 0;
+  transform: translateZ(calc(var(--book-depth) / 2));
+  transform-origin: left center;
+  transform-style: preserve-3d;
+  animation: sf-front-cover-open 1.45s cubic-bezier(.38,.08,.18,1) both;
+}
+@keyframes sf-front-cover-open {
+  0%,44% { transform: translateZ(calc(var(--book-depth) / 2)) rotateY(0deg); }
+  100% { transform: translateZ(calc(var(--book-depth) / 2)) rotateY(-158deg); }
+}
+.sf-opening-cover,.sf-hc-front-inside {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding: 28px 18px;
+  border: 1px solid rgba(20,12,7,.84);
+  border-radius: 4px 9px 9px 4px;
+  color: #e6d1a2;
+  text-align: center;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  background: linear-gradient(90deg,rgba(0,0,0,.48),rgba(0,0,0,.12) 7%,transparent 14%), url("assets/shelf-of-fate/binding-leather.jpg") center / 280px 280px, #4e2921;
+  box-shadow: inset 0 0 0 6px rgba(0,0,0,.18), inset 0 0 28px rgba(0,0,0,.45), 6px 10px 20px rgba(0,0,0,.45);
+}
+.sf-cover-emblem { color: #d0ae68; font: 28px/1 "Cormorant Garamond", Georgia, serif; }
+.sf-opening-cover small { font-size: 8px; letter-spacing: .18em; text-transform: uppercase; }
+.sf-opening-cover strong { margin: auto 0; color: #e1c37e; font: 600 clamp(22px,6vw,30px)/.98 "Cormorant Garamond", Georgia, serif; }
+.sf-opening-cover>span:last-child { font: italic 16px "Cormorant Garamond", Georgia, serif; }
+.sf-hc-front-inside {
+  border: 4px solid #4e2921;
+  background: radial-gradient(ellipse at 50% 45%,#e9dbb9,#d7c39a);
+  transform: rotateY(180deg);
+}
+
+.sf-open-book {
+  width: min(100%, 760px);
+  height: min(70dvh, 680px);
+  min-height: min(520px, calc(100dvh - 54px));
+  max-height: calc(100dvh - 54px);
+  padding: 0 0 10px;
+  filter: drop-shadow(0 18px 26px rgba(0,0,0,.7));
+}
+.sf-open-book[hidden],.sf-opening-stage[hidden] { display: none; }
+.sf-book-spread {
+  position: relative;
+  display: grid;
+  min-height: 0;
+  height: calc(100% - 134px);
+  grid-template-columns: 1fr 1fr;
+  gap: 0;
+  overflow: hidden;
+  padding: 9px 8px 10px;
+  border: 1px solid rgba(0,0,0,.65);
+  border-radius: 6px 4px 4px 6px;
+  background:
+    linear-gradient(90deg,rgba(0,0,0,.35),transparent 4%,transparent 47%,rgba(0,0,0,.55) 50%,transparent 53%,transparent 96%,rgba(0,0,0,.35)),
+    url("assets/shelf-of-fate/binding-leather.jpg") center / 320px 320px,
+    #4b1e22;
+  box-shadow: inset 0 0 0 1px rgba(0,0,0,.6), inset 0 0 12px rgba(0,0,0,.5), 0 8px 22px rgba(0,0,0,.5);
+}
+.sf-book-spread::after {
+  position: absolute;
+  z-index: 3;
+  top: 9px;
+  bottom: 10px;
+  left: 50%;
+  width: 34px;
+  content: "";
+  pointer-events: none;
+  transform: translateX(-50%);
+  background: linear-gradient(90deg,transparent,rgba(70,48,26,.1) 22%,rgba(52,34,18,.42) 44%,rgba(30,18,9,.62) 50%,rgba(52,34,18,.42) 56%,rgba(70,48,26,.1) 78%,transparent);
+}
+.sf-page {
+  position: relative;
+  z-index: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  padding: 18px 15px 20px;
+  color: #3f2e1d;
+  background: radial-gradient(ellipse 72% 64% at 50% 45%,#efe2c3,#e6d5b0 78%,#d9c59c);
+  scrollbar-color: #a38a62 transparent;
+  scrollbar-width: thin;
+}
+.sf-page::before {
+  position: absolute;
+  z-index: 0;
+  inset: 0;
+  border: 1px solid rgba(105,76,40,.18);
+  content: "";
+  pointer-events: none;
+  box-shadow: inset 0 0 14px rgba(120,86,44,.28);
+}
+.sf-page > * { position: relative; z-index: 1; }
+.sf-page-ornament { margin-bottom: 8px; color: #856338; font: 24px/1 "Cormorant Garamond", Georgia, serif; text-align: center; }
+.sf-page-kicker { margin: 0 0 10px; color: #644827; font-size: 8px; letter-spacing: .18em; text-align: center; text-transform: uppercase; }
+.sf-page-title { margin: 0 0 8px; color: #2b1b0e; font: 600 clamp(20px,5vw,28px)/1.05 "Cormorant Garamond", Georgia, serif; text-align: center; overflow-wrap: anywhere; }
+.sf-page-author { margin: 0 0 13px; color: #5a4124; font: italic 14px/1.2 "Cormorant Garamond", Georgia, serif; text-align: center; }
+.sf-cover-frame { display: flex; justify-content: center; }
+.sf-cover-frame img { display: block; max-width: min(100%, 160px); max-height: 25vh; object-fit: contain; box-shadow: 0 8px 16px rgba(48,30,15,.4); }
+.sf-page-right h3 { margin: 0 0 12px; color: #2b1b0e; font: 600 20px "Cormorant Garamond", Georgia, serif; text-align: center; }
+.sf-book-meta { display: grid; grid-template-columns: 1fr; gap: 2px; margin: 0 0 14px; font-size: 12px; }
+.sf-book-meta dt { margin-top: 6px; color: #765a37; font-size: 9px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; }
+.sf-book-meta dd { margin: 0; color: #382514; overflow-wrap: anywhere; }
+.sf-description { margin: 12px 0 0; color: #483521; font: 15px/1.5 "Cormorant Garamond", Georgia, serif; white-space: pre-wrap; overflow-wrap: anywhere; }
+.sf-actions { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; margin-top: 10px; }
+.sf-action {
+  min-width: 0;
+  min-height: 44px;
+  padding: 8px 7px;
+  border: 1px solid #b08a4c;
+  border-radius: 2px;
+  color: #f4e7cb;
+  background: linear-gradient(180deg,#5f262c,#43191e);
+  box-shadow: inset 0 1px rgba(255,224,190,.12), 0 3px 7px rgba(0,0,0,.35);
+  font: 600 10px/1.2 "DM Sans",sans-serif;
+  letter-spacing: .04em;
+  text-shadow: 0 1px 1px rgba(0,0,0,.55);
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.sf-action:nth-child(2),.sf-action:nth-child(3) { background: linear-gradient(180deg,#2c4a3b,#1d3429); }
+.sf-action:disabled { opacity: .62; cursor: progress; }
+.sf-action:focus-visible,.sf-dialog-close:focus-visible { outline: 2px solid #f0d398; outline-offset: 2px; }
+.sf-overlay-status { min-height: 18px; margin: 7px 2px 0; color: #e8d7b5; font: 14px/1.35 "Cormorant Garamond",Georgia,serif; text-align: center; }
+
+@media (max-width: 370px) {
+  .sf-integrated { padding-inline: 10px; }
+  .sf-scene { height: 350px; }
+  .sf-controls { padding: 20px 16px 12px; border-width: 15px; }
+  .sf-selectors label { grid-template-columns: minmax(90px, 33%) 1fr; gap: 7px; font-size: 8px; }
+  .sf-page { padding: 13px 10px 14px; }
+  .sf-page-title { font-size: 20px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sf-integrated *, .sf-integrated *::before, .sf-integrated *::after,
+  .sf-book-overlay *, .sf-book-overlay *::before, .sf-book-overlay *::after {
+    scroll-behavior: auto !important;
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+  }
+}

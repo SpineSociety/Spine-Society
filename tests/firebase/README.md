@@ -19,3 +19,22 @@ pnpm dlx firebase-tools@latest emulators:exec \
 The CLI stops both emulators after the test. It creates fictional accounts
 with random passwords, writes fictional photo strings only to the local
 emulator, and prints neither credentials nor photo contents.
+
+## Shelf of Fate owner-permission checks
+
+Run the feature's permission and persistence checks against the checked-in
+Reader candidate rules (not a production database):
+
+```sh
+pnpm dlx firebase-tools@latest emulators:exec \
+  --config tests/firebase/firebase.json \
+  --project demo-spine-society-shelf-fate \
+  --only auth,database \
+  'node tests/shelf-fate-rules-emulator.test.mjs'
+```
+
+This test seeds fictional accounts while the local emulator is open, installs
+the candidate rules, then checks existing-book updates, current-read selection,
+fresh-auth persistence, cross-account/unverified/anonymous denials, and
+protection against deleting the selected Nook book. It does not modify or
+deploy any rules file or access production services.

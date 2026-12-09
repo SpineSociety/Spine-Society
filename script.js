@@ -37,6 +37,8 @@ import { escapeHtml, safeImageUrl } from "./security-utils.mjs";
 import { createPersonalShelves } from "./personal-shelves.mjs";
 import { dimensionsV4 } from "./library-v4-appearance.mjs";
 import { createPersonalLibrarySession, saveExistingPersonalBookPosition } from "./personal-library-session.mjs";
+import { isExistingPersonalBook } from "./personal-library-session.mjs";
+import { createShelfOfFate } from "./shelf-of-fate.mjs";
 import { createLibraryArrangementSession } from "./library-arrangement-session.mjs";
 import {
   DISCOVERY_BOOKS_PER_LEDGE,
@@ -87,6 +89,7 @@ const readerRoom = createReaderBridge({
   onCurrentReading: renderNookCurrentlyReading,
 });
 let currentLibraryBooks = [];
+let shelfOfFate = null;
 let currentBookmarkBooks = [];
 let selectedDiscoveryBookId = null;
 const bookmarkAddInFlight = new Set();
@@ -2149,22 +2152,84 @@ function updateNookShelfPreview() {
   const firstBook = currentClubBooks[0];
   area.innerHTML = `<div class="nook-shelf-spine"><div><div class="item-title">${escapeHTML(firstBook.title)}</div>${firstBook.author ? `<div class="small">by ${escapeHTML(firstBook.author)}</div>` : ""}</div><div class="small">${currentClubBooks.length} book${currentClubBooks.length === 1 ? "" : "s"}</div></div>`;
 }
-window.jumpToCategory = function (category) { showScreen("randomizer"); setTimeout(() => { const select = document.getElementById("spinCategory"); if (select) select.value = category; }, 100); };
-function renderBookRandomizerShelf() {
-  const shelf = document.getElementById("randomizerBooks");
-  if (!shelf) return;
+window.jumpToCategory = function (category) {
+  showScreen("randomizer");
+  setTimeout(() => {
+    const select = document.querySelector("#shelfOfFateRoot .sf-genre-select");
+    if (select && [...select.options].some(option => option.value === category)) {
+      select.value = category;
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+  }, 100);
+};
 
-  if (!currentLibraryBooks || currentLibraryBooks.length === 0) {
-    shelf.innerHTML = `<p class="status">Add books to your library first.</p>`;
-    return;
+async function setPersonalBookStatusFromFate(bookId, status) {
+  const user = auth.currentUser;
+  const session = personalLibrarySession?.current;
+  const isCurrent = () => !!user && user.emailVerified === true &&
+    auth.currentUser?.uid === user.uid && currentUser?.uid === user.uid &&
+    personalLibrarySession?.isCurrent(session) && session?.uid === user.uid;
+  if (!isCurrent() || !personalLibrarySession.hasBook(session, bookId) ||
+      !currentLibraryBooks.some(book => book.id === bookId)) {
+    return { ok: false, message: "This book is no longer available in your library." };
   }
 
-  shelf.innerHTML = currentLibraryBooks.slice(0, 6).map(book => `
-    <div class="randomizer-spine" id="libraryRandomizerBook-${escapeAttr(book.id)}">
-      <div class="randomizer-spine-title">${escapeHTML(book.title)}</div>
-      <div class="randomizer-spine-author">${escapeHTML(book.author || "Unknown")}</div>
-    </div>
-  `).join("");
+  try {
+    const currentBookSnapshot = await get(
+      ref(database, `users/${user.uid}/readerProfile/currentlyReadingBookId`)
+    );
+    if (!isCurrent()) {
+      return { ok: false, message: "Your sign-in changed before the update finished." };
+    }
+    const savedCurrentBookId = currentBookSnapshot.val();
+    const currentBookId = typeof savedCurrentBookId === "string" ? savedCurrentBookId : "";
+    const nextCurrentBookId = status === "In Progress"
+      ? bookId
+      : currentBookId === bookId ? "" : currentBookId;
+    if (nextCurrentBookId !== currentBookId) {
+      await update(
+        ref(database, `users/${user.uid}/readerProfile`),
+        { currentlyReadingBookId: nextCurrentBookId }
+      );
+      if (!isCurrent()) {
+        return { ok: false, message: "Your sign-in changed before the update finished." };
+      }
+    }
+
+    const result = await runTransaction(
+      ref(database, `users/${user.uid}/library/${bookId}`),
+      current => {
+        if (!isCurrent() || !isExistingPersonalBook(current, bookId)) return;
+        return { ...current, status, updatedAt: Date.now() };
+      },
+      { applyLocally: false }
+    );
+    if (!isCurrent()) return { ok: false, message: "Your sign-in changed before the update finished." };
+    if (!result.committed) {
+      return { ok: false, message: nextCurrentBookId !== currentBookId
+        ? "The reading selection changed, but the book's shelf status did not. Please review your Nook and try again."
+        : "This book could not be updated. Your library is unchanged." };
+    }
+    showToast(status === "Want to Read" ? "Saved to Want to Read." : "Moved to Currently Reading.");
+    return { ok: true };
+  } catch (error) {
+    if (isCurrent()) {
+      console.error("Shelf of Fate book status update failed:", error);
+      showToast("This book could not be updated. Your library is unchanged.", "error");
+    }
+    return { ok: false, message: "This book could not be updated. Your library is unchanged." };
+  }
+}
+
+shelfOfFate = createShelfOfFate({
+  root: document.getElementById("shelfOfFateRoot"),
+  getBooks: () => currentLibraryBooks,
+  setBookStatus: setPersonalBookStatusFromFate,
+  safeCoverUrl: url => safeImageSource(url),
+  onError: error => console.error("Shelf of Fate action failed:", error),
+});
+function renderBookRandomizerShelf() {
+  shelfOfFate?.render();
 }
 
 function renderFateDecidesShelf() {

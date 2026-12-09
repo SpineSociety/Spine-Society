@@ -11,7 +11,8 @@ export const root = resolve(new URL("../..", import.meta.url).pathname);
 // deterministic adapter. No production credentials, database, or remote SDK.
 export async function startLocalApp(port = 0, host = "127.0.0.1") {
   const mime = { ".html": "text/html", ".css": "text/css", ".js": "text/javascript",
-    ".mjs": "text/javascript", ".png": "image/png", ".jpg": "image/jpeg", ".svg": "image/svg+xml" };
+    ".mjs": "text/javascript", ".png": "image/png", ".jpg": "image/jpeg",
+    ".svg": "image/svg+xml", ".webp": "image/webp" };
   const server = createServer(async (request, response) => {
     try {
       const path = new URL(request.url, "http://127.0.0.1").pathname

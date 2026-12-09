@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="640" viewBox="0 0 640 640" role="img" aria-label="Original procedural aged-paper overlay for the Shelf of Fate wallpaper">
+  <!--
+    Shelf of Fate aged-paper overlay.
+    Procedural SVG (feTurbulence only, no raster or external artwork) created for the Shelf of Fate prototype.
+    It is laid over the small wallpaper tile at a much larger size so the tile's repeat is broken by
+    irregular fading, foxing, and fibre texture. stitchTiles keeps the overlay seamless when it repeats.
+  -->
+  <defs>
+    <filter id="fade" x="0" y="0" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency=".0065" numOctaves="3" seed="11" stitchTiles="stitch" result="large"/>
+      <feColorMatrix in="large" type="matrix" values="0 0 0 0 .78  0 0 0 0 .69  0 0 0 0 .5  1.6 0 0 0 -.62" result="fadeTone"/>
+      <feComponentTransfer in="fadeTone"><feFuncA type="linear" slope=".34"/></feComponentTransfer>
+    </filter>
+    <filter id="stain" x="0" y="0" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency=".012" numOctaves="4" seed="23" stitchTiles="stitch" result="s"/>
+      <feColorMatrix in="s" type="matrix" values="0 0 0 0 .08  0 0 0 0 .06  0 0 0 0 .04  0 1.9 0 0 -1.02" result="stainTone"/>
+      <feComponentTransfer in="stainTone"><feFuncA type="linear" slope=".42"/></feComponentTransfer>
+    </filter>
+    <filter id="fibre" x="0" y="0" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency=".85 .22" numOctaves="2" seed="4" stitchTiles="stitch" result="f"/>
+      <feColorMatrix in="f" type="matrix" values="0 0 0 0 .86  0 0 0 0 .79  0 0 0 0 .63  0 0 1.2 0 -.5"/>
+      <feComponentTransfer><feFuncA type="linear" slope=".12"/></feComponentTransfer>
+    </filter>
+  </defs>
+  <rect width="640" height="640" filter="url(#fade)"/>
+  <rect width="640" height="640" filter="url(#stain)"/>
+  <rect width="640" height="640" filter="url(#fibre)"/>
+</svg>
