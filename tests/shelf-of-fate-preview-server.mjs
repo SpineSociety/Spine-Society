@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 
 const root = resolve(fileURLToPath(new URL("../", import.meta.url)));
 const port = Number(process.env.PORT || 8000);
+const basePath = "/shelf-fate-integration-preview";
 const mime = {
   ".html": "text/html",
   ".css": "text/css",
@@ -19,12 +20,17 @@ const mime = {
 const server = createServer(async (request, response) => {
   try {
     const requested = new URL(request.url, "http://127.0.0.1");
-    if (requested.pathname === "/" && !requested.search) {
-      response.writeHead(302, { location: "/?shelfFate=1&books=4", "cache-control": "no-store" });
+    const rawPathname = decodeURIComponent(requested.pathname);
+    const mounted = rawPathname === basePath || rawPathname.startsWith(`${basePath}/`);
+    const pathname = mounted ? rawPathname.slice(basePath.length) || "/" : rawPathname;
+    if (pathname === "/" && !requested.search) {
+      const location = mounted
+        ? `${basePath}/?shelfFate=1&books=4`
+        : "/?shelfFate=1&books=4";
+      response.writeHead(302, { location, "cache-control": "no-store" });
       response.end();
       return;
     }
-    const pathname = decodeURIComponent(requested.pathname);
     const file = resolve(root, pathname === "/" ? "index.html" : `.${pathname}`);
     if (!file.startsWith(`${root}${sep}`)) {
       response.writeHead(403).end("Forbidden");
@@ -52,7 +58,7 @@ const server = createServer(async (request, response) => {
     response.writeHead(200, {
       "content-type": mime[extname(file)] || "application/octet-stream",
       "cache-control": "no-store",
-      "content-security-policy": "connect-src 'self'; font-src 'self' data:",
+      "content-security-policy": "connect-src 'self'; font-src 'self' data: https://fonts.gstatic.com;",
       "x-shelf-of-fate-preview-data": "fictional-local-only",
     });
     response.end(body);
