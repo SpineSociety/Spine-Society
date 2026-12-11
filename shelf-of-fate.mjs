@@ -4,7 +4,6 @@ import {
   centeredTrackTranslation,
   eligibleLibraryBooks,
   pickUniformBook,
-  settleTrackWindow,
   SPINE_GAP,
   spineWidth,
   uniqueLibraryBooks,
@@ -440,8 +439,7 @@ export function createShelfOfFate({
       track.style.transform = "translateX(0px)";
       return;
     }
-    const centerLoop = 2;
-    const idleSlot = centerLoop * state.cycle.length + Math.floor(state.cycle.length / 2);
+    const idleSlot = 2 * state.cycle.length + Math.floor(state.cycle.length / 2);
     if (state.selected) {
       state.chosenSlot = idleSlot;
       state.slotBooks[idleSlot] = state.selected;
@@ -592,8 +590,7 @@ export function createShelfOfFate({
     clearTimer("finishTimer");
     const { book, index } = selection;
     const cycleLength = state.cycle.length;
-    const centerLoop = 2;
-    const targetSlot = (centerLoop + 2) * cycleLength + index % cycleLength;
+    const targetSlot = 4 * cycleLength + index % cycleLength;
     state.selected = book;
     state.savedForLater = bookReadingShelf(book) === "Want to Read";
     state.started = bookReadingShelf(book) === "In Progress";
@@ -604,6 +601,7 @@ export function createShelfOfFate({
     track.replaceChildren(...currentSlots().map((item, slotIndex) => makeSlot(item, slotIndex)));
     track.classList.remove("is-shuffling");
     track.style.transform = `translateX(${state.translation}px)`;
+    void track.offsetWidth;
     setPhase("shuffling");
     const destination = centeredTrackTranslation(
       state.slots, state.slotBooks, targetSlot, rail.clientWidth
@@ -611,6 +609,7 @@ export function createShelfOfFate({
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     requestAnimationFrame(() => {
       track.classList.add("is-shuffling");
+      state.translation = destination;
       track.style.transform = `translateX(${destination}px)`;
     });
     if (state.sound && !reduced) {
@@ -620,20 +619,16 @@ export function createShelfOfFate({
     state.finishTimer = wait(reduced ? 90 : 4260, () => {
       if (state.soundTimer !== null) window.clearInterval(state.soundTimer);
       state.soundTimer = null;
-      finishShuffle(book, index, targetSlot, reduced);
+      finishShuffle(book, targetSlot, reduced);
     });
   }
 
-  function finishShuffle(book, index, sourceSlot, quick) {
-    const cycleLength = state.cycle.length;
-    const destinationSlot = 2 * cycleLength + index % cycleLength;
-    const settled = settleTrackWindow(state.slots, state.slotBooks, sourceSlot, destinationSlot);
-    state.slotBooks = settled;
-    state.chosenSlot = destinationSlot;
+  function finishShuffle(book, selectedSlot, quick) {
+    // Leave the track at its animated destination. Re-centering into another
+    // visual loop here changes the transform abruptly on touch browsers.
+    state.chosenSlot = selectedSlot;
     state.selected = book;
     track.classList.remove("is-shuffling");
-    track.replaceChildren(...currentSlots().map((item, slotIndex) => makeSlot(item, slotIndex)));
-    updateTranslation(destinationSlot);
     setPhase(quick ? "selected" : "illuminating");
     tick();
     if (state.sound && state.audio?.state === "running") {

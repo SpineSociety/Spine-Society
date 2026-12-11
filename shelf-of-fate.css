@@ -10,8 +10,10 @@
    so no other Spine Society room is affected.
    ============================================================================ */
 
-/* Host integration: remove outer app-shell padding/gutters only while Random is active */
-#mainApp:has(#randomizerScreen.active) > #collectionScreen {
+/* Host integration: hide the inactive Library and Reader layers only while Random is active,
+   so #goldenReaderHost inside #profileScreen cannot intercept mobile taps on Shelf of Fate. */
+#mainApp:has(#randomizerScreen.active) > #collectionScreen,
+#mainApp:has(#randomizerScreen.active) > #profileScreen {
   display: none !important;
 }
 #mainApp:has(#randomizerScreen.active) {
@@ -477,6 +479,8 @@
   background: transparent;
   box-shadow: none;
   min-height: 0;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
   cursor: default;
 }
 .wheel-story.shelf-fate .sf-slot.is-chosen {

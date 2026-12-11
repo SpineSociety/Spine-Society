@@ -44,8 +44,19 @@ test("every unique record has an equal selection interval, regardless of visual-
         assert.equal(pickUniformBook(books, () => (index + part) / count).book.id, books[index].id);
       }
     }
-    assert.equal(visualTrack(visualBookCycle(books)).length, Math.min(count, 8) * 7);
+    assert.equal(visualBookCycle(books).length, count);
     assert.equal(pickUniformBook([], () => 0), null);
+  }
+});
+
+test("the animation track cycles every unique eligible book for mobile preview sizes", () => {
+  for (const count of [4, 20, 40]) {
+    const books = Array.from({ length: count }, (_, index) => book(index));
+    const cycle = visualBookCycle(books);
+    const track = visualTrack(cycle);
+    assert.equal(cycle.length, count);
+    assert.equal(track.length, count * 7);
+    assert.deepEqual(cycle.map(item => item.id), books.map(item => item.id));
   }
 });
 
@@ -72,6 +83,11 @@ test("a large collection winner is centered and survives the invisible loop wrap
   for (let delta = -4; delta <= 4; delta++) {
     assert.equal(settled[destination + delta], overrides[source + delta] ?? slots[source + delta]);
   }
+  assert.deepEqual(
+    Array.from({ length: 25 }, (_, offset) => settled[destination + offset - 12]?.id),
+    Array.from({ length: 25 }, (_, offset) => (overrides[source + offset - 12] ?? slots[source + offset - 12])?.id),
+    "The invisible loop wrap must preserve the complete visible neighborhood."
+  );
 });
 
 test("page counts affect only binding width; unavailable book metadata stays absent", () => {

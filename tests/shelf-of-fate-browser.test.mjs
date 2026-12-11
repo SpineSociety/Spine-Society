@@ -143,7 +143,7 @@ test("Shelf of Fate connects to fictional personal library records without touch
     "Only the approved subtle forward spine adjustment should be applied.");
   assert.ok(selected.scale >= 1.02 && selected.scale <= 1.03);
   assert.equal(selected.pageEdges, 0);
-  assert.ok(selected.rendered <= 56);
+  assert.equal(selected.rendered, 7, "The one-book filter result is repeated across all seven loops.");
   await assertNoHorizontalOverflow(browser, 390);
 
   await browser.evaluate(`document.querySelector(".sf-slot.is-chosen").click()`);
@@ -343,6 +343,122 @@ test("empty and single-book personal libraries have safe, usable shelf states", 
           write.path?.startsWith("users/fictional-mobile-layout-reader/library/"))`), false);
       }
       await assertNoHorizontalOverflow(browser, 375);
+      assert.deepEqual(browser.exceptions, []);
+    });
+  }
+});
+
+test("full-collection shuffle remains smooth and the selected spine opens from mobile touch", async t => {
+  const server = await startLocalApp();
+  t.after(() => new Promise(done => server.close(done)));
+
+  for (const count of [4, 20, 40]) {
+    await t.test(`${count} fictional books`, async t => {
+      const browser = await startBrowser(390, 844);
+      t.after(() => browser.close());
+      await browser.send("Page.navigate", {
+        url: `http://127.0.0.1:${server.address().port}/?shelfFate=1&books=${count}`,
+      });
+      await waitFor(browser, `Boolean(window.__mobileLayoutTest?.authReady &&
+        document.querySelector("#nookCollectionShelf"))`, "fictional local sign-in");
+      await browser.evaluate(`document.querySelector("#societyEntranceButton").click()`);
+      await pause(150);
+      await openRandom(browser);
+
+      const initial = await browser.evaluate(`(() => {
+        const slots = [...document.querySelectorAll(".sf-slot")];
+        const uniqueIds = [...new Set(slots.slice(0, ${count}).map(slot => slot.dataset.bookId))];
+        let cycleWidth = 0;
+        for (const slot of slots.slice(0, ${count})) cycleWidth += slot.getBoundingClientRect().width;
+        const main = document.querySelector("#mainApp");
+        return {
+          books: document.querySelectorAll("#mainApp .sf-slot").length,
+          uniqueIds,
+          cycleWidth,
+          hiddenReaderHost: getComputedStyle(document.querySelector("#profileScreen")).display === "none",
+          renderedCount: document.querySelector(".sf-count").textContent,
+        };
+      })()`);
+      assert.equal(initial.books, count * 7, JSON.stringify(initial));
+      assert.equal(initial.uniqueIds.length, count, "Each eligible book must appear in the animation loop.");
+      assert.equal(initial.hiddenReaderHost, true, "The hidden Reader host must not overlap the active room.");
+      assert.ok(initial.renderedCount.startsWith(`${count} books`), initial.renderedCount);
+
+      await browser.evaluate(`(() => {
+        window.__shelfFateTransformSamples = [];
+        window.__shelfFateSampler = setInterval(() => {
+          const track = document.querySelector(".sf-track");
+          if (!track) return;
+          window.__shelfFateTransformSamples.push(new DOMMatrix(getComputedStyle(track).transform).m41);
+        }, 40);
+        Math.random = () => 0.999999;
+        document.querySelector(".sf-shuffle").click();
+      })()`);
+      await waitFor(browser, `document.querySelector("#shelfOfFateRoot").dataset.phase === "selected"`,
+        "the full-collection shuffle and spine extraction", 9000);
+      const motion = await browser.evaluate(`(() => {
+        clearInterval(window.__shelfFateSampler);
+        const samples = window.__shelfFateTransformSamples;
+        const deltas = samples.slice(1).map((value, index) => value - samples[index]);
+        const rail = document.querySelector(".sf-rail").getBoundingClientRect();
+        const chosen = document.querySelector(".sf-slot.is-chosen");
+        const slotRect = chosen.getBoundingClientRect();
+        return {
+          selectedId: document.querySelector("#shelfOfFateRoot").dataset.selectedBookId,
+          chosenId: chosen.dataset.bookId,
+          samples: samples.length,
+          firstX: samples[0],
+          lastX: samples.at(-1),
+          travel: samples[0] - samples.at(-1),
+          maxFrameDelta: Math.max(...deltas.map(value => Math.abs(value))),
+          centerError: Math.abs((slotRect.left + slotRect.right) / 2 - (rail.left + rail.right) / 2),
+          enabled: !chosen.disabled,
+          phase: document.querySelector("#shelfOfFateRoot").dataset.phase,
+        };
+      })()`);
+      assert.equal(motion.selectedId, `fictional-book-${count - 1}`,
+        "A selected book beyond the first visible spines must remain eligible.");
+      assert.equal(motion.chosenId, motion.selectedId);
+      assert.equal(motion.phase, "selected");
+      assert.equal(motion.enabled, true, "The selected spine becomes interactive after settling.");
+      assert.ok(motion.centerError <= 1, `Selected spine is not centered: ${JSON.stringify(motion)}`);
+      assert.ok(motion.samples >= 70, `Expected smooth motion samples across the full animation: ${JSON.stringify(motion)}`);
+      assert.ok(motion.travel >= initial.cycleWidth * 1.5,
+        `The animation should travel through the eligible collection: ${JSON.stringify({ motion, cycleWidth: initial.cycleWidth })}`);
+      assert.ok(motion.maxFrameDelta < 450,
+        `The track transform jumped during animation: ${JSON.stringify(motion)}`);
+
+      const touchTarget = await browser.evaluate(`(() => {
+        const spine = document.querySelector(".sf-slot.is-chosen .sf-spine").getBoundingClientRect();
+        const x = (spine.left + spine.right) / 2;
+        const y = (spine.top + spine.bottom) / 2;
+        const hit = document.elementFromPoint(x, y);
+        return {
+          x, y,
+          hitClass: hit?.className ?? "",
+          selectedSlot: Boolean(hit?.closest(".sf-slot.is-chosen")),
+        };
+      })()`);
+      assert.equal(touchTarget.selectedSlot, true,
+        `Touch hit testing should reach the selected spine, not an invisible overlay: ${JSON.stringify(touchTarget)}`);
+      await browser.send("Input.dispatchTouchEvent", {
+        type: "touchStart",
+        touchPoints: [{ x: touchTarget.x, y: touchTarget.y, radiusX: 1, radiusY: 1, force: 1, id: 1 }],
+      });
+      await browser.send("Input.dispatchTouchEvent", {
+        type: "touchEnd",
+        touchPoints: [],
+      });
+      await waitFor(browser, `document.querySelector("#shelfOfFateRoot").dataset.phase === "opening"`,
+        "the hardcover opening started by mobile touch");
+      await waitFor(browser, `document.querySelector("#shelfOfFateRoot").dataset.phase === "open"`,
+        "the open-book spread after mobile touch");
+      assert.equal(await browser.evaluate(`document.querySelector(".sf-open-book[hidden]") === null`), true);
+      const expectedTitle = count === 4
+        ? "A Quiet Staircase"
+        : `Fictional Volume ${String(count).padStart(2, "0")}`;
+      assert.equal(await browser.evaluate(`document.querySelector(".sf-page-title").textContent`),
+        expectedTitle, "The far-end fictional book’s detail view should open from touch.");
       assert.deepEqual(browser.exceptions, []);
     });
   }

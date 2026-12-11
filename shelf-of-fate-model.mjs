@@ -1,4 +1,3 @@
-export const SHELF_FATE_BOOK_LIMIT = 8;
 export const SHELF_FATE_LOOPS = 7;
 export const SPINE_GAP = 0;
 export const READING_SHELVES = ["Want to Read", "In Progress", "Completed"];
@@ -38,7 +37,7 @@ export function pickUniformBook(books, random = Math.random) {
 }
 
 export function visualBookCycle(books) {
-  return uniqueLibraryBooks(books).slice(0, SHELF_FATE_BOOK_LIMIT);
+  return uniqueLibraryBooks(books);
 }
 
 export function spineWidth(book) {

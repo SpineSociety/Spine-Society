@@ -27,6 +27,22 @@ const shelfFateBooks = [
   { title: "A Quiet Staircase", category: "Book Club Pick", status: "Want to Read",
     description: "Fictional description for the browser fixture." },
 ];
+for (let index = shelfFateBooks.length; index < Math.min(count, 40); index++) {
+  const number = String(index + 1).padStart(2, "0");
+  const genres = ["Mystery", "Romance", "Fantasy", "Historical Fiction"];
+  const statuses = ["Want to Read", "In Progress", "Completed"];
+  const genre = genres[index % genres.length];
+  shelfFateBooks.push({
+    title: `Fictional Volume ${number}`,
+    author: `Fictional Author ${number}`,
+    genre,
+    category: genre,
+    status: statuses[index % statuses.length],
+    lengthType: "pages",
+    lengthCount: 180 + index * 11,
+    synopsis: `Fictional test synopsis for volume ${number}.`,
+  });
+}
 const shelfFateLibrary = Object.fromEntries(
   shelfFateBooks.slice(0, count).map((record, index) => [`fictional-book-${index}`, record])
 );
