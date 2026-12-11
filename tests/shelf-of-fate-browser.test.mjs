@@ -65,16 +65,41 @@ test("Shelf of Fate connects to fictional personal library records without touch
   await browser.evaluate(`document.querySelector(".sf-sound").click()`);
   assert.equal(await browser.evaluate(`document.querySelector(".sf-sound").getAttribute("aria-pressed")`), "true");
 
-  const initial = await browser.evaluate(`(() => ({
-    shelfOptions: [...document.querySelector(".sf-shelf-select").options].map(option => option.textContent),
-    genreOptions: [...document.querySelector(".sf-genre-select").options].map(option => option.textContent),
-    spines: document.querySelectorAll(".sf-slot").length,
-    navLabels: [...document.querySelectorAll("#mainNav .nav-btn")].map(node => node.innerText.trim()),
-  }))()`);
+  const initial = await browser.evaluate(`(() => {
+    const sceneStyle = getComputedStyle(document.querySelector(".sf-scene"));
+    const railStyle = getComputedStyle(document.querySelector(".sf-rail"));
+    const trackStyle = getComputedStyle(document.querySelector(".sf-track"));
+    return {
+      shelfOptions: [...document.querySelector(".sf-shelf-select").options].map(option => option.textContent),
+      genreOptions: [...document.querySelector(".sf-genre-select").options].map(option => option.textContent),
+      spines: document.querySelectorAll(".sf-slot").length,
+      navLabels: [...document.querySelectorAll("#mainNav .nav-btn")].map(node => node.innerText.trim()),
+      hasMasthead: Boolean(document.querySelector(".shelf-fate .lounge-masthead .gcv4-brand img")),
+      hasBackToNook: document.querySelector(".shelf-fate .wheel-back")?.textContent.trim() === "Back to Nook",
+      hasLampPatina: Boolean(document.querySelector(".sf-library-light .sf-lamp-patina")),
+      hasSpineGrain: document.querySelectorAll(".vgl-spine-grain").length > 0,
+      sceneContain: sceneStyle.contain,
+      railOverflowX: railStyle.overflowX,
+      trackTransformStyle: trackStyle.transformStyle,
+    };
+  })()`);
   assert.deepEqual(initial.shelfOptions, ["All Shelves", "In Progress", "Want to Read", "Completed"]);
   assert.deepEqual(initial.genreOptions, ["All Genres", "Book Club Pick", "Mystery", "Romance"]);
   assert.equal(initial.spines, 28);
   assert.deepEqual(initial.navLabels, ["Nook", "Random", "Stacks", "Reflect", "Reader"]);
+  assert.equal(initial.hasMasthead, true, "Approved Spine Society masthead must render.");
+  assert.equal(initial.hasBackToNook, true, "Back to Nook button must render in the masthead.");
+  assert.equal(initial.hasLampPatina, true, "Approved brass lamp patina layer must render.");
+  assert.equal(initial.hasSpineGrain, true, "Approved book spine grain overlay must render.");
+  assert.ok(initial.sceneContain.includes("layout") && initial.sceneContain.includes("paint"),
+    `iOS Safari containment required on .sf-scene: ${initial.sceneContain}`);
+  assert.equal(initial.railOverflowX, "clip");
+  assert.equal(initial.trackTransformStyle, "flat");
+
+  await browser.evaluate(`document.querySelector(".shelf-fate .wheel-back").click()`);
+  await waitFor(browser, `document.querySelector("#nookScreen").classList.contains("active")`,
+    "Back to Nook navigation");
+  await openRandom(browser);
 
   await selectValue(browser, ".sf-shelf-select", "Want to Read");
   await selectValue(browser, ".sf-genre-select", "Romance");

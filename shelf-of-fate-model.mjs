@@ -1,5 +1,6 @@
 export const SHELF_FATE_BOOK_LIMIT = 8;
 export const SHELF_FATE_LOOPS = 7;
+export const SPINE_GAP = 0;
 export const READING_SHELVES = ["Want to Read", "In Progress", "Completed"];
 
 export function uniqueLibraryBooks(books) {
@@ -43,21 +44,21 @@ export function visualBookCycle(books) {
 export function spineWidth(book) {
   const pages = book?.lengthType === "pages" ? Number(book.lengthCount) : NaN;
   if (Number.isFinite(pages) && pages > 0) {
-    return Math.max(30, Math.min(56, Math.round(34 + pages * .015)));
+    return Math.round(Math.max(26, Math.min(54, 24 + pages * .032)));
   }
   let seed = 0;
   for (const character of String(book?.id || "")) seed = (seed * 31 + character.charCodeAt(0)) >>> 0;
-  return 34 + seed % 15;
+  return 32 + seed % 19;
 }
 
 export function centeredTrackTranslation(slots, overrides, targetSlot, viewportWidth) {
   if (!slots.length || targetSlot < 0 || targetSlot >= slots.length) return 0;
   let offset = 0;
   for (let index = 0; index < targetSlot; index++) {
-    offset += spineWidth(overrides[index] ?? slots[index]) + 7;
+    offset += spineWidth(overrides[index] ?? slots[index]) + SPINE_GAP;
   }
   const target = overrides[targetSlot] ?? slots[targetSlot];
-  return viewportWidth / 2 - offset - (spineWidth(target) + 7) / 2;
+  return viewportWidth / 2 - offset - (spineWidth(target) + SPINE_GAP) / 2;
 }
 
 export function settleTrackWindow(slots, overrides, sourceSlot, destinationSlot) {

@@ -2226,6 +2226,7 @@ shelfOfFate = createShelfOfFate({
   getBooks: () => currentLibraryBooks,
   setBookStatus: setPersonalBookStatusFromFate,
   safeCoverUrl: url => safeImageSource(url),
+  onBackToNook: () => showScreen("nook"),
   onError: error => console.error("Shelf of Fate action failed:", error),
 });
 function renderBookRandomizerShelf() {

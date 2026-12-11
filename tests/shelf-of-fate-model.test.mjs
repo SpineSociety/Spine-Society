@@ -7,6 +7,7 @@ import {
   eligibleLibraryBooks,
   pickUniformBook,
   settleTrackWindow,
+  SPINE_GAP,
   spineWidth,
   uniqueLibraryBooks,
   visualBookCycle,
@@ -62,8 +63,8 @@ test("a large collection winner is centered and survives the invisible loop wrap
   const after = centeredTrackTranslation(slots, settled, destination, 390);
   const xAtCenter = (index, map, translation) => {
     let x = translation;
-    for (let cursor = 0; cursor < index; cursor++) x += spineWidth(map[cursor] ?? slots[cursor]) + 7;
-    return x + (spineWidth(map[index] ?? slots[index]) + 7) / 2;
+    for (let cursor = 0; cursor < index; cursor++) x += spineWidth(map[cursor] ?? slots[cursor]) + SPINE_GAP;
+    return x + (spineWidth(map[index] ?? slots[index]) + SPINE_GAP) / 2;
   };
   assert.equal(xAtCenter(source, overrides, before), 195);
   assert.equal(xAtCenter(destination, settled, after), 195);
