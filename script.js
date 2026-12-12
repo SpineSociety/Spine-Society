@@ -1,7 +1,16 @@
 import { filterLibraryBooks, countLibraryBookStatuses } from "./library-view-state.mjs";
+import {
+  filterCircleBookmarks,
+  getCircleReadKey,
+  memberPortrait,
+  normalizeCircleBookmark,
+  renderSocietyCircleExperience,
+  renderSocietyLoungeCircleCards
+} from "./society-circle-experience.mjs";
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import {
   getAuth,
+  connectAuthEmulator,
   createUserWithEmailAndPassword,
   signInWithEmailAndPassword,
   signInWithPopup,
@@ -15,6 +24,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import {
   getDatabase,
+  connectDatabaseEmulator,
   ref as firebaseRef,
   set,
   get,
@@ -49,10 +59,13 @@ import {
 } from "./discovery-room.mjs";
 import { createFriendshipSession, isFriendshipPermissionDenied, friendshipDiagnostic } from "./friendship-session.mjs";
 import { createCircleSession, circleStep, CIRCLE_SESSION_ENDED } from "./circle-session.mjs";
+import { markOptionalCircleListenerUnavailable } from "./circle-listener-policy.mjs";
 import {
+  classifyCircleMembershipRead,
   isVerifiedV2CircleOwner,
   routeCircleDatabasePath
 } from "./circle-paths.mjs";
+import { readCircleWithVerifiedTokenRefresh } from "./circle-auth-read.mjs";
 const productionFirebaseConfig = {
   apiKey: "AIzaSyBd88e6kcNUTytSkLy14uQq5-fQti4dawE",
   authDomain: "spine-society-b2a3c.firebaseapp.com",
@@ -63,10 +76,30 @@ const productionFirebaseConfig = {
   appId: "1:873293049506:web:11e8406d7d6d38bfb8b1fb",
   measurementId: "G-FPB0PRLR5G"
 };
-const app = initializeApp(productionFirebaseConfig);
+const localEmulatorProjectId = "demo-spine-society-circle-e2e";
+const localEmulatorHost = ["127.0.0.1", "localhost"].includes(location.hostname);
+const useLocalFirebaseEmulators = localEmulatorHost &&
+  new URLSearchParams(location.search).get("firebaseEmulator") === "1";
+const firebaseConfig = useLocalFirebaseEmulators
+  ? {
+      apiKey: "demo-api-key",
+      authDomain: "localhost",
+      databaseURL: `http://${location.hostname}:31999/?ns=${localEmulatorProjectId}`,
+      projectId: localEmulatorProjectId,
+      storageBucket: "demo.local",
+      appId: "1:000000000000:web:000000000000000000000000"
+    }
+  : productionFirebaseConfig;
+const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const provider = new GoogleAuthProvider();
 const database = getDatabase(app);
+if (useLocalFirebaseEmulators) {
+  // This mode is restricted to loopback origins and a deliberate query flag.
+  // Its Firebase config is a demo project, so it cannot fall back to production.
+  connectAuthEmulator(auth, `http://${location.hostname}:31998`, { disableWarnings: true });
+  connectDatabaseEmulator(database, location.hostname, 31999);
+}
 // Friends code/data remain preserved, but this release candidate performs no
 // Friends reads or writes until the rules are verified and the feature is approved.
 const FRIENDS_ACTIONS_ENABLED = false;
@@ -115,6 +148,10 @@ let currentCircleRitualPrompt = null;
 let currentCircleRitualSuggestions = {};
 let circleRitualInFlight = null;
 let circleRitualListenerState = null;
+let societyCircleExperienceState = null;
+let societyCirclePendingDrawId = null;
+let societyCirclePendingArchiveBook = null;
+let societyCircleAvailable = [];
 let bookmarksUnsubscribe = null;
 let bookmarksSessionToken = 0;
 let avatarCropper = null;
@@ -167,6 +204,18 @@ function clearCircleList() {
   const list = document.getElementById("clubList");
   if (count) count.textContent = "";
   if (list) list.replaceChildren();
+  const loungeCount = document.getElementById("societyLoungeCircleCount");
+  const loungeCountLabel = document.getElementById("societyLoungeCircleCountLabel");
+  const loungeList = document.getElementById("societyLoungeCircleList");
+  const invitationCount = document.getElementById("societyLoungeInvitationCount");
+  const invitationCountLabel = document.getElementById("societyLoungeInvitationCountLabel");
+  const invitationSection = document.getElementById("societyLoungeInvitationSection");
+  if (loungeCount) loungeCount.textContent = "0";
+  if (loungeCountLabel) loungeCountLabel.textContent = "0 circles";
+  if (invitationCount) invitationCount.textContent = "0";
+  if (invitationCountLabel) invitationCountLabel.textContent = "0 waiting";
+  if (invitationSection) invitationSection.hidden = true;
+  if (loungeList) loungeList.innerHTML = renderSocietyLoungeCircleCards([]);
   pendingCircleAccessClubId = null;
   const accessStatus = document.getElementById("circleAccessStatus");
   if (accessStatus) {
@@ -179,6 +228,32 @@ function clearCircleList() {
   circleRequestRenderGeneration++;
 }
 
+function markCircleListUnavailable(key) {
+  if (key === "account-clubs") {
+    const count = document.getElementById("clubCount");
+    const loungeCount = document.getElementById("societyLoungeCircleCount");
+    const loungeCountLabel = document.getElementById("societyLoungeCircleCountLabel");
+    const loungeList = document.getElementById("societyLoungeCircleList");
+    if (count) count.textContent = "Circle count unavailable";
+    if (loungeCount) loungeCount.textContent = "—";
+    if (loungeCountLabel) loungeCountLabel.textContent = "access could not be verified";
+    if (loungeList) {
+      loungeList.innerHTML = `<p class="society-lounge-data-status">Your circle access could not be verified. Please refresh or check your account’s Circle access.</p>`;
+    }
+    return;
+  }
+  if (key === "circle-invitations") {
+    const invitationCount = document.getElementById("societyLoungeInvitationCount");
+    const invitationCountLabel = document.getElementById("societyLoungeInvitationCountLabel");
+    const invitationSection = document.getElementById("societyLoungeInvitationSection");
+    const inbox = document.getElementById("circleInvitationInbox");
+    if (invitationCount) invitationCount.textContent = "—";
+    if (invitationCountLabel) invitationCountLabel.textContent = "invitations unavailable";
+    if (invitationSection) invitationSection.hidden = false;
+    if (inbox) inbox.innerHTML = `<p class="society-lounge-data-status">Invitations could not be verified. Please refresh or check your account access.</p>`;
+  }
+}
+
 function clearCircleDisplays() {
   // Only our own submitted leave may survive its expected access revocation.
   // Every other circle/account reset invalidates both retries and late UI work.
@@ -187,6 +262,12 @@ function clearCircleDisplays() {
   currentCollectionBooks = [];
   currentClubOwner = null;
   currentCircleRitualOwner = false;
+  societyCircleExperienceState = null;
+  societyCirclePendingDrawId = null;
+  societyCirclePendingArchiveBook = null;
+  document.getElementById("clubScreen")?.classList.remove("society-experience-active");
+  const societyExperience = document.getElementById("societyCircleExperience");
+  if (societyExperience) societyExperience.hidden = true;
   clearCircleRitualUI();
   currentMemberAvatarsHTML = "";
   circleRequestRows = new Map();
@@ -208,7 +289,7 @@ function clearCircleDisplays() {
     "readingGoalDisplay", "readingDueDisplay", "readingDueCountdown", "modalGoalDisplay",
     "modalDueDisplay", "modalDueCountdown", "modalClubStatus", "modalClubStatusPercent",
     "clubProgressPercentText", "chapterCountText", "goalProgressPercent", "goalProgressMessage",
-    "circleAccessManagement"
+    "circleAccessManagement", "societyCircleExperience"
   ]) {
     document.getElementById(id)?.replaceChildren();
   }
@@ -224,8 +305,18 @@ function clearCircleDisplays() {
   }
   let closedModal = false;
   for (const id of ["membersModal", "circleSettingsModal", "readingGoalModal",
-    "finishedBookModal", "addCollectionBookModal"]) {
+    "finishedBookModal", "addCollectionBookModal", "societyExperienceDialog"]) {
     const modal = document.getElementById(id);
+    if (modal?.tagName === "DIALOG") {
+      if (modal.open && typeof modal.close === "function") {
+        closedModal = true;
+        modal.close();
+      }
+      // Native dialogs are hidden by their closed state. An inline
+      // display:none survives showModal() and leaves the dialog invisible.
+      modal.style.removeProperty("display");
+      continue;
+    }
     if (modal?.style.display === "flex") closedModal = true;
     if (modal) modal.style.display = "none";
   }
@@ -258,16 +349,41 @@ function clearCircleDisplays() {
   if (screen) screen.classList.remove("active");
 }
 
-function circleDiagnostic(operation, error) {
-  // Never log raw errors, paths, UIDs, contact details or database values.
-  console.error({
-    operation,
-    category:isFriendshipPermissionDenied(error) ? "permission-denied" : "unexpected"
-  });
+const circleAuthRefreshes = new Map();
+const circleAuthRecoveryAttempts = new WeakMap();
+const circleOptionalReadNotices = new WeakSet();
+function refreshVerifiedCircleUser(user) {
+  if (!user?.uid || auth.currentUser?.uid !== user.uid) return Promise.resolve(false);
+  const pending = circleAuthRefreshes.get(user.uid);
+  if (pending) return pending;
+  const refresh = (async () => {
+    await user.reload();
+    let refreshedUser = auth.currentUser;
+    if (refreshedUser?.uid !== user.uid || refreshedUser.emailVerified !== true) return false;
+    await refreshedUser.getIdToken(true);
+    refreshedUser = auth.currentUser;
+    return refreshedUser?.uid === user.uid && refreshedUser.emailVerified === true;
+  })();
+  circleAuthRefreshes.set(user.uid, refresh);
+  refresh.then(
+    () => { if (circleAuthRefreshes.get(user.uid) === refresh) circleAuthRefreshes.delete(user.uid); },
+    () => { if (circleAuthRefreshes.get(user.uid) === refresh) circleAuthRefreshes.delete(user.uid); }
+  );
+  return refresh;
+}
+
+function claimCircleAuthRecovery(owner, key) {
+  let attempts = circleAuthRecoveryAttempts.get(owner);
+  if (!attempts) {
+    attempts = new Set();
+    circleAuthRecoveryAttempts.set(owner, attempts);
+  }
+  if (attempts.has(key)) return false;
+  attempts.add(key);
+  return true;
 }
 
 function circleUnavailable(view, error) {
-  if (error && !isFriendshipPermissionDenied(error)) circleDiagnostic("circle-access", error);
   if (!circleSession.isViewCurrent(view)) return;
   if (circleLeaveState?.submitted && circleLeaveState.view === view &&
       isCircleLeaveCurrent(circleLeaveState)) {
@@ -275,27 +391,64 @@ function circleUnavailable(view, error) {
     return;
   }
   circleSession.closeCircle(view);
-  circleSession.stop("account-clubs");
-  clearCircleList();
+  const membershipReadState = classifyCircleMembershipRead({error});
+  if (membershipReadState === "read-failed") {
+    showScreen("societyLounge");
+    showToast("We couldn't verify this Circle right now. Your membership and saved history have not been removed. Try opening it again from the Society Lounge.", "error");
+    return;
+  }
   showScreen("nook");
   showToast("This circle is not available to this account.", "error");
+}
+
+function circleRecordsNeedRecovery(view) {
+  if (!circleSession.isViewCurrent(view)) return;
+  circleSession.closeCircle(view);
+  showScreen("societyLounge");
+  showToast("This Circle's records use an unsupported format. Nothing was changed; a safe recovery is needed before it can reopen.", "error");
 }
 
 const circleSession = createCircleSession({
   getUser:() => auth.currentUser,
   onReset:clearCircleDisplays,
   onAccountReset:clearCircleList,
-  onUnexpected:operation => circleDiagnostic(operation),
   onError:(error, {owner, key, valid}) => {
-    if (!valid()) {
-      if (!isFriendshipPermissionDenied(error)) circleDiagnostic("obsolete-circle-listener", error);
+    if (!valid()) return;
+    if (owner.session && recoverCircleRitualRead(error, {owner, key, valid})) return;
+    if (owner.session && markOptionalCircleListenerUnavailable({
+      key,
+      state: societyCircleExperienceState,
+      circleId: owner.clubId,
+      onUnavailable: renderSocietyCircleRoom,
+    })) {
+      if (key !== "society-room-annual-goal" && !circleOptionalReadNotices.has(owner)) {
+        circleOptionalReadNotices.add(owner);
+        showToast("Some Circle details are temporarily unavailable. Your Circle access remains intact.", "error");
+      }
       return;
     }
-    if (owner.session && recoverCircleRitualRead(error, {owner, key, valid})) return;
-    if (owner.session) circleUnavailable(owner, error);
+    if (owner.session) {
+      circleUnavailable(owner, error);
+    }
+    else if (isFriendshipPermissionDenied(error) &&
+        ["account-clubs", "circle-invitations"].includes(key) &&
+        claimCircleAuthRecovery(owner, key)) {
+      const user = auth.currentUser;
+      refreshVerifiedCircleUser(user).then(refreshed => {
+        if (!refreshed || !circleSession.isCurrent(owner)) {
+          markCircleListUnavailable(key);
+          return;
+        }
+        if (key === "account-clubs") listenToUserClubs();
+        else listenForCircleInvitations(owner);
+      }).catch(() => markCircleListUnavailable(key));
+    }
     else {
-      clearCircleList();
-      if (!isFriendshipPermissionDenied(error)) circleDiagnostic("circle-list", error);
+      if (key === "account-clubs" || key === "circle-invitations") {
+        markCircleListUnavailable(key);
+      } else {
+        clearCircleList();
+      }
     }
   }
 });
@@ -316,12 +469,14 @@ async function runCircleOperation(action, accountOnly = false) {
   } catch (error) {
     if (error === CIRCLE_SESSION_ENDED) return;
     if (!operation.valid()) {
-      if (!isFriendshipPermissionDenied(error)) circleDiagnostic("obsolete-circle-operation", error);
       return;
     }
-    if (operation.view && !accountOnly) circleUnavailable(operation.view, error);
+    if (operation.view && !accountOnly) {
+      if (circleSession.isViewCurrent(operation.view)) {
+        showToast("This Circle action could not be completed. Check the current state before retrying.", "error");
+      }
+    }
     else {
-      if (!isFriendshipPermissionDenied(error)) circleDiagnostic("circle-operation", error);
       showToast("This circle operation could not be completed.", "error");
     }
   }
@@ -435,7 +590,10 @@ async function readPublicProfile(uid) {
       if (!isFriendshipPermissionDenied(error)) throw error;
       return { val: () => null };
     }),
-    get(ref(database, `users/${uid}/avatarPhoto`))
+    get(ref(database, `users/${uid}/avatarPhoto`)).catch(error => {
+      if (!isFriendshipPermissionDenied(error)) throw error;
+      return { val: () => null };
+    })
   ]);
   const username = publicDisplayName(usernameSnapshot.val());
   const rawDisplayName = displayNameSnapshot.val();
@@ -511,6 +669,13 @@ function scheduleDiscoveryWainscotingHeight() {
 window.showScreen = showScreen;
 function showScreen(screenName) {
   if (screenName !== "nook") nookCircleDialogController?.close();
+  const targetInbox = screenName === "societyLounge"
+    ? document.getElementById("societyLoungeInvitationTarget")
+    : document.getElementById("nookCircleInvitationTarget");
+  const invitationInbox = document.getElementById("circleInvitationInbox");
+  if (targetInbox && invitationInbox && invitationInbox.parentElement !== targetInbox) {
+    targetInbox.append(invitationInbox);
+  }
   const libraryView = screenName === "bookmarks" ? "bookmarks"
     : screenName === "collection" ? "collection"
       : null;
@@ -532,7 +697,7 @@ function showScreen(screenName) {
   const screen = document.getElementById(activeScreenName + "Screen");
   if (screen) {
     screen.classList.add("active");
-    if (["nook", "collection"].includes(activeScreenName)) screen.scrollTop = 0;
+    if (["nook", "collection", "societyLounge", "club"].includes(activeScreenName)) screen.scrollTop = 0;
     if (libraryView === "collection") requestAnimationFrame(() => {
       const viewport = screen.querySelector(".personal-shelf-viewport");
       // Inactive screens are display:none. Measure only after first reveal,
@@ -544,8 +709,29 @@ function showScreen(screenName) {
       }
     });
   }
+  if (["societyLounge", "club"].includes(activeScreenName)) {
+    const root = document.documentElement;
+    const previousScrollBehavior = root.style.scrollBehavior;
+    const scrollTargets = [
+      screen,
+      document.getElementById("mainApp"),
+      document.querySelector(".app-content"),
+      document.scrollingElement,
+      document.body
+    ].filter(Boolean);
+    root.style.scrollBehavior = "auto";
+    window.scrollTo(0, 0);
+    for (const target of scrollTargets) target.scrollTop = 0;
+    requestAnimationFrame(() => {
+      window.scrollTo(0, 0);
+      for (const target of scrollTargets) {
+        if (target.isConnected) target.scrollTop = 0;
+      }
+      root.style.scrollBehavior = previousScrollBehavior;
+    });
+  }
 
-  const navigationTab = libraryView
+  const navigationTab = libraryView || ["societyLounge", "club"].includes(activeScreenName)
     ? "nook"
     : activeScreenName;
   const tab = document.getElementById(navigationTab + "Tab");
@@ -719,6 +905,9 @@ window.toggleNookCircleForm = function () {
   controller.open(inviteCode ? "join" : null);
 };
 window.showClubRoomTab = function (tabName) {
+  document.getElementById("clubScreen")?.classList.remove("society-experience-active");
+  const experience = document.getElementById("societyCircleExperience");
+  if (experience) experience.hidden = true;
   document.querySelectorAll(".club-room-panel").forEach(panel => {
     panel.classList.remove("active");
   });
@@ -1239,35 +1428,66 @@ function listenToUserClubs() {
     (next, fail) => onValue(ref(database, `users/${uid}/clubs`), next, fail),
     async (snapshot, valid) => {
     const isCurrent = () => valid() && currentUser?.uid === uid;
-    const clubIds = Object.keys(snapshot.val() || {});
+    const index = snapshot.val() || {};
+    const clubIds = Object.keys(index);
+    const pendingSetupCount = Object.values(index).filter(value =>
+      value && typeof value === "object" && value.status === "creating"
+    ).length;
     const count = document.getElementById("clubCount");
     const list = document.getElementById("clubList");
+    const loungeCount = document.getElementById("societyLoungeCircleCount");
+    const loungeCountLabel = document.getElementById("societyLoungeCircleCountLabel");
+    const loungeList = document.getElementById("societyLoungeCircleList");
     if (!count || !list || !isCurrent()) return;
 
     if (clubIds.length === 0) {
+      societyCircleAvailable = [];
       count.textContent = "0 circles";
       list.innerHTML = `<p class="status">Your shelves are waiting for their first reading circle.</p>`;
+      if (loungeCount) loungeCount.textContent = "0";
+      if (loungeCountLabel) loungeCountLabel.textContent = "0 circles";
+      if (loungeList) loungeList.innerHTML = renderSocietyLoungeCircleCards([]);
       return;
     }
 
     const cards = [];
+    const loungeCards = [];
+    let membershipAccessIncomplete = false;
     for (const clubId of clubIds) {
       // This per-user index is for discovery only. Confirm canonical membership
       // before reading any circle metadata; a forged index grants no authority.
       if (!/^[A-Za-z0-9_-]{1,128}$/.test(clubId)) continue;
       try {
-        const membership = await get(ref(database, `clubs/${clubId}/access/members/${uid}`));
-        if (!isCurrent()) return;
-        const role = membership.val()?.role;
-        if (!membership.exists() || !["owner", "member"].includes(role)) continue;
-
-        const [nameSnapshot, membersSnapshot] = await Promise.all([
-          get(ref(database, `clubs/${clubId}/name`)),
-          get(ref(database, `clubs/${clubId}/access/members`))
-        ]);
-        if (!isCurrent()) return;
-        if (!nameSnapshot.exists()) continue;
-        const memberCount = Object.keys(membersSnapshot.val() || {}).length;
+        const circle = await readCircleWithVerifiedTokenRefresh({
+          user,
+          isCurrentUser: activeUid => activeUid === uid && isCurrent() &&
+            auth.currentUser?.uid === uid && circleSession.isCurrent(account),
+          refreshAuth: refreshVerifiedCircleUser,
+          read: async () => {
+            const membership = await get(
+              ref(database, `clubs/${clubId}/access/members/${uid}`)
+            );
+            if (!isCurrent()) return { kind:"stale" };
+            const role = membership.val()?.role;
+            if (!membership.exists() || !["owner", "member"].includes(role)) {
+              return { kind:"not-member" };
+            }
+            const [nameSnapshot, membersSnapshot] = await Promise.all([
+              get(ref(database, `clubs/${clubId}/name`)),
+              get(ref(database, `clubs/${clubId}/access/members`))
+            ]);
+            if (!isCurrent()) return { kind:"stale" };
+            if (!nameSnapshot.exists()) return { kind:"missing-name" };
+            return {
+              kind:"verified",
+              name:nameSnapshot.val(),
+              memberCount:Object.keys(membersSnapshot.val() || {}).length
+            };
+          }
+        });
+        if (!isCurrent() || circle?.kind === "stale") return;
+        if (circle?.kind !== "verified") continue;
+        loungeCards.push({ id: clubId, name: circle.name, memberCount:circle.memberCount });
         cards.push(`
           <section
             class="nook-circle-card"
@@ -1277,15 +1497,16 @@ function listenToUserClubs() {
             tabindex="0"
           >
             <div class="nook-circle-card-copy">
-              <h3>${escapeHTML(nameSnapshot.val())}</h3>
+              <h3>${escapeHTML(circle.name)}</h3>
               <div class="nook-circle-card-meta">
-                👥 ${memberCount} reader${memberCount === 1 ? "" : "s"}
+                👥 ${circle.memberCount} reader${circle.memberCount === 1 ? "" : "s"}
               </div>
             </div>
             <span class="nook-circle-card-arrow" aria-hidden="true">→</span>
           </section>
         `);
       } catch (error) {
+        membershipAccessIncomplete = true;
         if (!isFriendshipPermissionDenied(error)) {
           console.error("Circle list read failed.");
         }
@@ -1294,10 +1515,38 @@ function listenToUserClubs() {
     }
 
     if (!isCurrent()) return;
+    if (membershipAccessIncomplete) {
+      societyCircleAvailable = loungeCards;
+      if (count) count.textContent = "Circle count unavailable";
+      if (list) {
+        list.innerHTML = `${cards.join("")}<p class="society-lounge-data-status">Some circle memberships could not be verified. The displayed count is incomplete.</p>`;
+      }
+      if (loungeCount) loungeCount.textContent = "—";
+      if (loungeCountLabel) loungeCountLabel.textContent = "access could not be verified";
+      if (loungeList) {
+        loungeList.innerHTML = `${loungeCards.length
+          ? renderSocietyLoungeCircleCards(loungeCards)
+          : ""}<p class="society-lounge-data-status">Some circle memberships could not be verified. The displayed count is incomplete.</p>`;
+      }
+      return;
+    }
+    if (pendingSetupCount > 0 && cards.length === 0) {
+      societyCircleAvailable = [];
+      if (count) count.textContent = "0 circles";
+      if (list) list.innerHTML = `<p class="status">Your new circle is being prepared. It will appear when its membership is confirmed.</p>`;
+      if (loungeCount) loungeCount.textContent = "0";
+      if (loungeCountLabel) loungeCountLabel.textContent = "circle setup in progress";
+      if (loungeList) loungeList.innerHTML = `<p class="society-lounge-data-status">Your new circle is being prepared. It will appear when its membership is confirmed.</p>`;
+      return;
+    }
     count.textContent = `${cards.length} circle${cards.length === 1 ? "" : "s"}`;
     list.innerHTML = cards.length
       ? cards.join("")
       : `<p class="status">Your shelves are waiting for their first reading circle.</p>`;
+    if (loungeCount) loungeCount.textContent = String(cards.length);
+    if (loungeCountLabel) loungeCountLabel.textContent = `${cards.length} circle${cards.length === 1 ? "" : "s"}`;
+    societyCircleAvailable = loungeCards;
+    if (loungeList) loungeList.innerHTML = renderSocietyLoungeCircleCards(loungeCards);
   });
 }
 
@@ -1370,7 +1619,6 @@ window.createClub = async function () {
       await circleStep(operation, () => set(ref(database, `${clubsIndex}/${clubId}`), true));
     } catch (error) {
       if (error === CIRCLE_SESSION_ENDED || !operation.valid()) throw error;
-      if (!isFriendshipPermissionDenied(error)) circleDiagnostic("circle-index-save", error);
       indexSaved = false;
       showToast("Circle created. Its recovery entry is still available; retry to finish setup.", "error");
     }
@@ -1670,9 +1918,7 @@ function listenToCircleRequests(clubId) {
                       latestRow.member = memberSnapshot.val();
                     }
                   } catch (error) {
-                    if (!isFriendshipPermissionDenied(error)) {
-                      circleDiagnostic("circle-request-member-read", error);
-                    }
+                    // A missing member detail does not block the request list.
                   }
                 }
                 if (invitationValid()) renderCircleRequestPanel();
@@ -1687,9 +1933,6 @@ function listenToCircleRequests(clubId) {
           const latestRow = circleRequestRows.get(requesterUid);
           if (latestRow) latestRow.username = publicDisplayName(nameSnapshot.val());
         } catch (error) {
-          if (!isFriendshipPermissionDenied(error)) {
-            circleDiagnostic("circle-request-profile-read", error);
-          }
           if (!valid() || generation !== circleRequestRenderGeneration) return;
           const latestRow = circleRequestRows.get(requesterUid);
           if (latestRow) latestRow.username = "Reader";
@@ -1773,9 +2016,6 @@ window.approveCircleAccessRequest = async function (requesterUid) {
     showToast("Invitation sent. The reader must accept it to join.");
     } catch (error) {
       if (error === CIRCLE_SESSION_ENDED || !operation.valid()) return;
-      if (!isFriendshipPermissionDenied(error)) {
-        circleDiagnostic("circle-invitation-issue", error);
-      }
       showToast(
         "The request may be partly approved, but the invitation was not confirmed. Review its current state and retry.",
         "error"
@@ -1829,6 +2069,17 @@ function listenForCircleInvitations(session = circleSession.current) {
           invitations.push({ clubId, invitationId, invitation });
         }
       }
+      const pendingInvitations = invitations.filter(({ invitation }) =>
+        ["offered", "accepted"].includes(invitation.status)
+      ).length;
+      const invitationCount = document.getElementById("societyLoungeInvitationCount");
+      if (invitationCount) invitationCount.textContent = String(pendingInvitations);
+      const invitationCountLabel = document.getElementById("societyLoungeInvitationCountLabel");
+      if (invitationCountLabel) {
+        invitationCountLabel.textContent = `${pendingInvitations} waiting`;
+      }
+      const invitationSection = document.getElementById("societyLoungeInvitationSection");
+      if (invitationSection) invitationSection.hidden = invitations.length === 0;
       if (invitations.length === 0) return;
 
       const heading = document.createElement("h3");
@@ -1855,9 +2106,7 @@ function listenForCircleInvitations(session = circleSession.current) {
             if (!valid() || generation !== renderGeneration) return;
             member = memberSnapshot.val();
           } catch (error) {
-            if (!isFriendshipPermissionDenied(error)) {
-              circleDiagnostic("circle-invitation-member-read", error);
-            }
+            // The invitation remains visible if canonical membership is unavailable.
           }
         }
 
@@ -1968,7 +2217,6 @@ window.acceptCircleInvitation = async function (clubId, invitationId) {
         showCircleAccessStatus(
           "Membership is confirmed. Adding the circle to your list is incomplete; retry from your inbox."
         );
-        if (!isFriendshipPermissionDenied(error)) circleDiagnostic("circle-index-save", error);
         return;
       }
 
@@ -1981,14 +2229,12 @@ window.acceptCircleInvitation = async function (clubId, invitationId) {
           showCircleAccessStatus(
             "Membership is confirmed. Invitation finalization is incomplete; retry from your inbox."
           );
-          if (!isFriendshipPermissionDenied(error)) circleDiagnostic("circle-invitation-consume", error);
           return;
         }
       }
       showCircleAccessStatus("You joined the circle. Open it from your circle list or invitation inbox.");
     } catch (error) {
       if (error === CIRCLE_SESSION_ENDED || !operation.valid()) return;
-      if (!isFriendshipPermissionDenied(error)) circleDiagnostic("circle-invitation-accept", error);
       showCircleAccessStatus("The invitation could not be completed. Check its current state and retry.");
     }
   }, true);
@@ -2014,6 +2260,966 @@ window.declineCircleInvitation = async function (clubId, invitationId) {
   }, true);
 };
 
+function getSocietyExperienceState() {
+  const state = societyCircleExperienceState;
+  if (!state || !circleSession.isActive(circleSession.view)) return null;
+  const currentUid = auth.currentUser?.uid;
+  const bookmarks = filterCircleBookmarks(state.bookmarks, state.nextRead);
+  const nominations = Object.entries(state.nominations || {}).map(([id, book]) => ({
+    ...book,
+    id,
+    votes: Object.keys(state.votes?.[id] || {}).length,
+    hasVoted: Boolean(state.votes?.[id]?.[currentUid]),
+    selected: Boolean(state.selections?.[id])
+  }));
+  const archiveBooks = (state.archiveBooks || []).map(book => {
+    const ratings = Object.values(state.finishedBookRatings?.[book.title] || {})
+      .map(item => Number(item?.rating))
+      .filter(rating => Number.isFinite(rating) && rating >= 1 && rating <= 5);
+    return {
+      ...book,
+      ratingAverage: ratings.length
+        ? Math.round(ratings.reduce((total, rating) => total + rating, 0) / ratings.length * 10) / 10
+        : null
+    };
+  });
+  const activeMeeting = Object.entries(state.meetings || {})
+    .filter(([, meeting]) => meeting?.details)
+    .sort(([, a], [, b]) => Number(a.details.startsAt) - Number(b.details.startsAt))
+    .find(([, meeting]) => Number(meeting.details.startsAt) >= Date.now());
+  const meeting = activeMeeting ? {
+    id: activeMeeting[0],
+    title: activeMeeting[1].details.title,
+    date: new Date(activeMeeting[1].details.startsAt).toLocaleDateString(undefined, { month: "short", day: "numeric" }),
+    time: new Date(activeMeeting[1].details.startsAt).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" }),
+    place: activeMeeting[1].details.place,
+    attending: Boolean(activeMeeting[1].attendance?.[currentUid])
+  } : null;
+  const goalYear = String(new Date().getFullYear());
+  const goalCount = archiveBooks.filter(book => {
+    const finishedAt = Number(book.finishedAt);
+    return Number.isFinite(finishedAt) && new Date(finishedAt).getFullYear() === Number(goalYear);
+  }).length;
+  return {
+    ...state,
+    currentUid,
+    circles: societyCircleAvailable,
+    bookmarks,
+    isOwner: currentClubOwner === currentUid,
+    nominations,
+    archiveBooks,
+    meeting,
+    goalYear,
+    goalCount,
+    annualGoalStatus: state.annualGoalStatus || "loading",
+    goalTarget: Number(state.annualGoal?.target ?? state.featuredVolume?.goalTarget) || 12,
+    chapterGoal: state.featuredVolume?.currentGoal || "Choose a chapter together",
+    selectedNext: state.nextSharedRead
+  };
+}
+
+function renderSocietyCircleRoom() {
+  const root = document.getElementById("societyCircleExperience");
+  const state = getSocietyExperienceState();
+  if (!root || !state) return;
+  root.innerHTML = renderSocietyCircleExperience(state);
+  root.hidden = false;
+}
+
+function listenToSocietyCircleExperience(clubId) {
+  const view = circleSession.view;
+  if (!view || view.clubId !== clubId || !circleSession.isActive(view)) return;
+  societyCircleExperienceState = {
+    clubId,
+    circleName: window.currentClubName || "Reading Circle",
+    members: [],
+    nextRead: null,
+    bookmarks: {},
+    nominations: {},
+    votes: {},
+    selections: {},
+    nextSharedRead: null,
+    archiveBooks: [],
+    archiveNotes: {},
+    discussions: [],
+    meetings: {},
+    featuredVolume: {},
+    annualGoal: null,
+    annualGoalStatus: "loading",
+    archiveRatings: {},
+    finishedBookRatings: {}
+  };
+  renderSocietyCircleRoom();
+
+  listenCircle("society-room-members", clubId, "access/members", async (snapshot, valid) => {
+    const entries = Object.entries(snapshot.val() || {})
+      .filter(([, member]) => ["owner", "member"].includes(member?.role));
+    const profiles = await Promise.all(entries.map(async ([uid, member]) => {
+      try {
+        const profile = await readPublicProfile(uid);
+        return {
+          uid,
+          role: member.role,
+          name: publicDisplayName(profile.displayName || profile.username || "Reader"),
+          avatar: profile.avatar,
+          avatarPhoto: profilePhotoForDisplay(profile)
+        };
+      } catch (error) {
+        return { uid, role: member.role, name: "Reader" };
+      }
+    }));
+    if (!valid()) return;
+    societyCircleExperienceState.members = profiles;
+    renderSocietyCircleRoom();
+  });
+
+  listenCircle("society-room-next-read", clubId, "nextRead", snapshot => {
+    societyCircleExperienceState.nextRead = snapshot.val() || null;
+    window.currentNextRead = societyCircleExperienceState.nextRead;
+    renderSocietyCircleRoom();
+  });
+  listenCircle("society-room-bookmarks", clubId, "societyRoom/bookmarks", snapshot => {
+    societyCircleExperienceState.bookmarks = snapshot.val() || {};
+    renderSocietyCircleRoom();
+  });
+  listenCircle("society-room-nominations", clubId, "societyRoom/nominations", snapshot => {
+    societyCircleExperienceState.nominations = snapshot.val() || {};
+    renderSocietyCircleRoom();
+  });
+  listenCircle("society-room-votes", clubId, "societyRoom/votes", snapshot => {
+    societyCircleExperienceState.votes = snapshot.val() || {};
+    renderSocietyCircleRoom();
+  });
+  listenCircle("society-room-selections", clubId, "societyRoom/selections", snapshot => {
+    societyCircleExperienceState.selections = snapshot.val() || {};
+    renderSocietyCircleRoom();
+  });
+  listenCircle("society-room-next-shared", clubId, "societyRoom/nextSharedRead", snapshot => {
+    societyCircleExperienceState.nextSharedRead = snapshot.val() || null;
+    renderSocietyCircleRoom();
+  });
+  listenCircle("society-room-books-read", clubId, "booksRead", async (snapshot, valid) => {
+    const books = Object.entries(snapshot.val() || {}).map(([id, value]) => ({ ...value, id }));
+    const withRatings = await Promise.all(books.map(async book => {
+      if (!book.title) return { ...book, ratingAverage: null };
+      try {
+        const ratingsSnapshot = await get(ref(database, `clubs/${clubId}/finishedBookRatings/${book.title}`));
+        const ratings = Object.values(ratingsSnapshot.val() || {})
+          .map(item => Number(item?.rating))
+          .filter(rating => Number.isFinite(rating) && rating >= 1 && rating <= 5);
+        return { ...book, ratingAverage: ratings.length
+          ? Math.round(ratings.reduce((total, rating) => total + rating, 0) / ratings.length * 10) / 10
+          : null };
+      } catch {
+        return { ...book, ratingAverage: null };
+      }
+    }));
+    if (!valid()) return;
+    societyCircleExperienceState.archiveBooks = withRatings;
+    renderSocietyCircleRoom();
+  });
+  listenCircle("society-room-finished-ratings", clubId, "finishedBookRatings", snapshot => {
+    societyCircleExperienceState.finishedBookRatings = snapshot.val() || {};
+    renderSocietyCircleRoom();
+  });
+  listenCircle("society-room-discussion", clubId, "discussion", snapshot => {
+    societyCircleExperienceState.discussions = Object.entries(snapshot.val() || {})
+      .map(([id, value]) => ({ id, ...value }))
+      .sort((a, b) => Number(a.createdAt) - Number(b.createdAt));
+    renderSocietyCircleRoom();
+  });
+  listenCircle("society-room-featured-volume", clubId, "featuredVolume", snapshot => {
+    societyCircleExperienceState.featuredVolume = snapshot.val() || {};
+    renderSocietyCircleRoom();
+  });
+  const goalYear = String(new Date().getFullYear());
+  listenForSocietyAnnualGoal(clubId, goalYear);
+  listenCircle("society-room-meetings", clubId, "societyRoom/meetings", snapshot => {
+    societyCircleExperienceState.meetings = snapshot.val() || {};
+    renderSocietyCircleRoom();
+  });
+}
+
+function listenForSocietyAnnualGoal(clubId, goalYear = String(new Date().getFullYear())) {
+  const state = societyCircleExperienceState;
+  if (!state || state.clubId !== clubId) return;
+  state.annualGoalStatus = "loading";
+  listenCircle("society-room-annual-goal", clubId, `societyRoom/annualGoals/${goalYear}`, snapshot => {
+    const goal = snapshot.val();
+    state.annualGoal = snapshot.exists() && goal && typeof goal === "object" ? goal : null;
+    state.annualGoalStatus = state.annualGoal ? "available" : "empty";
+    renderSocietyCircleRoom();
+  });
+}
+
+function presentSocietyExperienceDialog() {
+  const dialog = document.getElementById("societyExperienceDialog");
+  if (!dialog) return;
+  dialog.style.removeProperty("display");
+  if (typeof dialog.showModal === "function") {
+    if (!dialog.open) dialog.showModal();
+  }
+  else {
+    dialog.setAttribute("open", "");
+    dialog.setAttribute("role", "dialog");
+    dialog.setAttribute("aria-modal", "true");
+  }
+}
+
+function openSocietyExperienceDialog(content) {
+  const target = document.getElementById("societyExperienceDialogContent");
+  if (!target) return;
+  target.innerHTML = content;
+  presentSocietyExperienceDialog();
+}
+
+function closeSocietyExperienceDialog() {
+  const dialog = document.getElementById("societyExperienceDialog");
+  if (dialog?.open && typeof dialog.close === "function") dialog.close();
+  else dialog?.removeAttribute("open");
+  societyCirclePendingDrawId = null;
+  societyCirclePendingArchiveBook = null;
+  for (const key of [
+    "society-archive-notes",
+    "society-archive-discussions",
+    "society-archive-ratings",
+    "finished-reviews",
+    "finished-ratings"
+  ]) circleSession.stop(key);
+}
+
+function showSocietyBookmarkEditor() {
+  const state = getSocietyExperienceState();
+  if (!state?.currentUid || !state.nextRead) {
+    showToast("Set a current shared read before updating a bookmark.", "info");
+    return;
+  }
+  const existing = state.bookmarks?.[state.currentUid];
+  const selectedUnit = existing?.unit || "percentage";
+  const availableTotal = Number(state.nextRead?.lengthCount);
+  const availableLengthUnit = state.nextRead?.lengthType;
+  const inferredTotal = Number.isFinite(availableTotal) && availableTotal > 0 &&
+    ((selectedUnit === "page" && availableLengthUnit === "pages") ||
+      (selectedUnit === "chapter" && availableLengthUnit === "chapters"))
+    ? availableTotal
+    : selectedUnit === "percentage" ? 100 : "";
+  openSocietyExperienceDialog(`
+    <button class="dialog-close" type="button" data-action="close-dialog" aria-label="Close">×</button>
+    <p class="cr-kicker">Readers’ Bookmarks</p>
+    <h2 id="societyExperienceDialogTitle">Update my bookmark</h2>
+    <p>Your personal progress is visible to this circle. Only you can change it.</p>
+    <form data-society-form="bookmark">
+      <label for="societyBookmarkUnit">Record progress by</label>
+      <select id="societyBookmarkUnit" name="unit">
+        <option value="percentage"${selectedUnit === "percentage" ? " selected" : ""}>Percentage</option>
+        <option value="page"${selectedUnit === "page" ? " selected" : ""}>Page number</option>
+        <option value="chapter"${selectedUnit === "chapter" ? " selected" : ""}>Chapter</option>
+      </select>
+      <label for="societyBookmarkValue">Your current position</label>
+      <input id="societyBookmarkValue" name="value" type="number" min="0" max="100000" step="1" required value="${Number(existing?.value) || ""}">
+      <label for="societyBookmarkTotal">Total pages or chapters</label>
+      <input id="societyBookmarkTotal" name="total" type="number" min="1" max="100000" step="1" value="${Number(existing?.total) || inferredTotal || ""}">
+      <p class="cr-bookmark-help">Enter the total when recording a page or chapter so the shared percentage stays accurate.</p>
+      <div class="dialog-actions"><button type="submit">Save my bookmark</button><button type="button" class="dialog-cancel" data-action="close-dialog">Cancel</button></div>
+    </form>`);
+}
+
+function openSocietyReaderProfile(readerUid) {
+  const state = getSocietyExperienceState();
+  const reader = state?.members?.find(member => member.uid === readerUid);
+  if (!reader) return;
+  const bookmark = state.bookmarks?.[readerUid];
+  const progress = Number.isFinite(Number(bookmark?.percent))
+    ? `${Math.round(Number(bookmark.percent))}%`
+    : "0%";
+  openSocietyExperienceDialog(`
+    <button class="dialog-close" type="button" data-action="close-dialog" aria-label="Close">×</button>
+    <p class="cr-kicker">A reader at the Round Table</p>
+    <h2 id="societyExperienceDialogTitle">${escapeHTML(reader.name || "Reader")}</h2>
+    <div class="cr-reader-profile">${memberPortrait(reader)}<div><strong>${escapeHTML(reader.role === "owner" ? "Circle Owner" : "Circle Member")}</strong><span>${escapeHTML(progress)} through the current shared read</span></div></div>
+    <p class="cr-caption">This Circle profile uses the reader’s existing public display name and avatar. Only the reader can change their bookmark.</p>
+    <div class="dialog-actions"><button type="button" class="dialog-cancel" data-action="close-dialog">Close profile</button></div>`);
+}
+
+function showSocietyGoalForm() {
+  const state = getSocietyExperienceState();
+  if (!state) return;
+  openSocietyExperienceDialog(`
+    <button class="dialog-close" type="button" data-action="close-dialog" aria-label="Close">×</button>
+    <p class="cr-kicker">A promise made together</p>
+    <h2 id="societyExperienceDialogTitle">Manage the ${escapeHTML(state.goalYear)} reading goal</h2>
+    <p>The finished-book count is calculated from this Circle’s archive. Set the shared target below.</p>
+    <form data-society-form="reading-goal">
+      <label for="societyReadingGoalTarget">Books to read together this year</label>
+      <input id="societyReadingGoalTarget" name="target" type="number" min="1" max="100" step="1" required value="${Number(state.goalTarget) || 12}">
+      <div class="dialog-actions"><button type="submit">Save Circle goal</button><button type="button" class="dialog-cancel" data-action="close-dialog">Cancel</button></div>
+    </form>`);
+}
+
+async function adjustSocietyGoal(delta) {
+  const state = getSocietyExperienceState();
+  if (!state || !Number.isInteger(delta)) return;
+  await runCircleOperation(async operation => {
+    const goalPath = `clubs/${operation.clubId}/societyRoom/annualGoals/${state.goalYear}`;
+    const result = await circleStep(operation, () => runTransaction(ref(database, goalPath), current => {
+      const previous = Number(current?.target ?? state.goalTarget) || 12;
+      const target = Math.max(1, Math.min(100, previous + delta));
+      return { target, updatedBy: operation.uid, updatedAt: Date.now() };
+    }));
+    if (result.committed) showToast("The Circle reading goal has been updated.");
+  });
+}
+
+function showSocietyNominationForm() {
+  openSocietyExperienceDialog(`
+    <button class="dialog-close" type="button" data-action="close-dialog" aria-label="Close">×</button>
+    <p class="cr-kicker">The Society Shelf</p>
+    <h2 id="societyExperienceDialogTitle">Nominate a book</h2>
+    <p>A new possibility will be added to this circle’s shared shelf.</p>
+    <form data-society-form="nomination">
+      <label for="societyNominationTitle">Book title</label><input id="societyNominationTitle" name="title" maxlength="240" required>
+      <label for="societyNominationAuthor">Author</label><input id="societyNominationAuthor" name="author" maxlength="160" required>
+      <label for="societyNominationNote">Why did you choose it? Optional</label><textarea id="societyNominationNote" name="note" maxlength="500"></textarea>
+      <div class="dialog-actions"><button type="submit">Add to the shelf</button><button type="button" class="dialog-cancel" data-action="close-dialog">Cancel</button></div>
+    </form>`);
+}
+
+function openSocietyNominationRecord(nominationId) {
+  const state = getSocietyExperienceState();
+  const nomination = Object.entries(state?.nominations || {})
+    .map(([id, value]) => ({ id, ...value }))
+    .find(book => book.id === nominationId);
+  if (!nomination) return;
+  const votes = Object.keys(state.votes?.[nominationId] || {}).length;
+  const hasVoted = Boolean(state.votes?.[nominationId]?.[state.currentUid]);
+  const selected = Boolean(state.selections?.[nominationId]);
+  openSocietyExperienceDialog(`
+    <button class="dialog-close" type="button" data-action="close-dialog" aria-label="Close">×</button>
+    <p class="cr-kicker">Literary nomination record</p>
+    <h2 id="societyExperienceDialogTitle">${escapeHTML(nomination.title)}</h2>
+    <p>by ${escapeHTML(nomination.author)}</p>
+    <div class="society-record-meta"><span>Nominated by</span><strong>${escapeHTML(nomination.nominatedByName || "A circle member")}</strong><span>${votes} vote${votes === 1 ? "" : "s"}</span></div>
+    ${nomination.note ? `<blockquote>${escapeHTML(nomination.note)}</blockquote>` : ""}
+    <div class="dialog-actions"><button type="button" data-action="toggle-vote" data-record-id="${escapeAttr(nominationId)}" aria-pressed="${hasVoted}"${selected ? " disabled" : ""}>${selected ? "Chosen as next shared read" : hasVoted ? "Withdraw my vote" : "Cast my vote"}</button><button type="button" class="dialog-cancel" data-action="close-dialog">Close record</button></div>`);
+}
+
+function formatSocietyArchiveDate(value) {
+  const timestamp = Number(value);
+  return Number.isFinite(timestamp) && timestamp > 0
+    ? new Date(timestamp).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" })
+    : "Not recorded";
+}
+
+function societyArchiveDiscussionMarkup(book) {
+  const state = societyCircleExperienceState;
+  const relatedDiscussions = Object.values(state?.archiveDiscussions?.[book.id] || {})
+    .sort((a, b) => Number(a.createdAt) - Number(b.createdAt));
+  const previousDiscussions = (state?.discussions || []).filter(note =>
+    note?.bookId === book.id || note?.bookTitle === book.title
+  );
+  return `${previousDiscussions.map(note => `<article><strong>${escapeHTML(note.authorAlias || "Reader")}${note.chapter ? ` · ${escapeHTML(note.chapter)}` : ""}</strong><p>${escapeHTML(note.message || "")}</p>${Object.values(note.replies || {}).map(reply => `<p class="cr-archive-reply"><strong>${escapeHTML(reply.authorAlias || "Reader")}:</strong> ${escapeHTML(reply.message || "")}</p>`).join("")}</article>`).join("") || `<p class="cr-empty-note">No earlier discussion was linked to this title.</p>`}
+    ${relatedDiscussions.map(note => `<article><strong>${escapeHTML(note.authorName || "Reader")}</strong><p>${escapeHTML(note.message || "")}</p></article>`).join("")}`;
+}
+
+function societyArchiveMemberContributionsMarkup(book) {
+  const state = societyCircleExperienceState;
+  const notes = state?.archiveNotes?.[book.id] || {};
+  const ratings = state?.finishedBookRatings?.[book.title] || state?.archiveRatings || {};
+  const contributions = (state?.members || []).map(member => {
+    const note = notes[member.uid] || {};
+    const rating = Number(ratings[member.uid]?.rating);
+    const hasRating = Number.isFinite(rating) && rating >= 1 && rating <= 5;
+    return `<article class="cr-archive-contribution"><div><strong>${escapeHTML(member.name || "Reader")}</strong><span>${hasRating ? `★ ${rating.toFixed(1)} / 5` : "No rating yet"}</span></div><p>${escapeHTML(note.reflection || "A reflection still waiting to be written.")}</p>${note.favoriteMemory ? `<p class="cr-archive-memory"><strong>Favorite memory:</strong> ${escapeHTML(note.favoriteMemory)}</p>` : ""}${note.milestone ? `<p class="cr-archive-memory"><strong>Milestone:</strong> ${escapeHTML(note.milestone)}</p>` : ""}</article>`;
+  });
+  return contributions.join("") || `<p class="cr-empty-note">Member reflections will appear here.</p>`;
+}
+
+function renderSocietyArchiveRecord(book) {
+  const state = societyCircleExperienceState;
+  if (!state || !book) return;
+  const uid = auth.currentUser?.uid;
+  const personalNote = state.archiveNotes?.[book.id]?.[uid] || {};
+  const personalRating = Number(state.finishedBookRatings?.[book.title]?.[uid]?.rating ??
+    state.archiveRatings?.[uid]?.rating) || 5;
+  const cover = safeImageSource(book.image);
+  const ratingOptions = Array.from({ length: 9 }, (_, index) => 5 - index * 0.5)
+    .map(rating => `<option value="${rating}"${rating === personalRating ? " selected" : ""}>${rating.toFixed(1)} out of 5</option>`).join("");
+  const content = `
+    <button class="dialog-close" type="button" data-action="close-dialog" aria-label="Close">×</button>
+    <p class="cr-kicker">The Society Archives · A circle memory</p>
+    <div class="cr-memory-book">
+      ${cover ? `<img src="${escapeAttr(cover)}" alt="" class="cr-memory-cover">` : `<div class="cr-memory-cover cr-memory-placeholder">THE SPINE SOCIETY</div>`}
+      <div><h2 id="societyExperienceDialogTitle">${escapeHTML(book.title || "Untitled story")}</h2><p>by ${escapeHTML(book.author || "Unknown author")}</p><div class="cr-memory-dates"><span>Started<strong>${formatSocietyArchiveDate(book.startedAt)}</strong></span><span>Completed<strong>${formatSocietyArchiveDate(book.finishedAt)}</strong></span></div></div>
+    </div>
+    <section class="cr-memory-section">
+      <p class="cr-kicker">The circle’s impression</p><h3>Collective rating</h3>
+      <p id="finishedBookRatingSummary" class="cr-caption">Loading circle rating…</p>
+    </section>
+    <section class="cr-memory-section">
+      <p class="cr-kicker">Your own pages</p><h3>Personal rating & reflection</h3>
+      <form data-society-form="archive-reflection">
+        <label class="cr-kicker" for="societyArchivePersonalRating">Your rating</label><select id="societyArchivePersonalRating" name="rating">${ratingOptions}</select>
+        <label class="cr-kicker" for="societyArchiveReflection">Your reflection</label>
+        <textarea id="societyArchiveReflection" name="reflection" maxlength="1200" placeholder="What stayed with you?">${escapeHTML(personalNote.reflection || "")}</textarea>
+        <label class="cr-kicker" for="societyArchiveFavorite">A favorite shared memory</label>
+        <textarea id="societyArchiveFavorite" name="favoriteMemory" maxlength="800" placeholder="A moment from reading together…">${escapeHTML(personalNote.favoriteMemory || "")}</textarea>
+        <label class="cr-kicker" for="societyArchiveMilestone">A special milestone</label>
+        <textarea id="societyArchiveMilestone" name="milestone" maxlength="300" placeholder="A first, a finish, a favorite gathering…">${escapeHTML(personalNote.milestone || "")}</textarea>
+        <button class="cr-button" type="submit">Save my memory</button>
+      </form>
+    </section>
+    <section class="cr-memory-section">
+      <p class="cr-kicker">Shared recollections</p><h3>Previous discussions</h3>
+      <div class="cr-memory-discussions">${societyArchiveDiscussionMarkup(book)}</div>
+      <form data-society-form="archive-discussion">
+        <label class="cr-kicker" for="societyArchiveDiscussion">Add a circle memory</label>
+        <textarea id="societyArchiveDiscussion" name="message" maxlength="700" required placeholder="A favorite moment, line, or conversation…"></textarea>
+        <button class="cr-button" type="submit">Add to shared memories</button>
+      </form>
+    </section>
+    <section class="cr-memory-section">
+      <p class="cr-kicker">Reader reflections</p><h3>Individual reviews</h3>
+      <div id="societyArchiveMemberContributions">${societyArchiveMemberContributionsMarkup(book)}</div>
+      <div id="finishedBookReviewsList"></div>
+    </section>`;
+  const target = document.getElementById("societyExperienceDialogContent");
+  if (target) target.innerHTML = content;
+}
+
+function openSocietyArchiveRecord(book) {
+  closeSocietyExperienceDialog();
+  societyCirclePendingArchiveBook = book;
+  societyCircleExperienceState.archiveDiscussions ||= {};
+  renderSocietyArchiveRecord(book);
+  presentSocietyExperienceDialog();
+  const clubId = societyCircleExperienceState.clubId;
+  listenCircle("society-archive-notes", clubId, `societyRoom/archiveNotes/${book.id}`, snapshot => {
+    societyCircleExperienceState.archiveNotes[book.id] = snapshot.val() || {};
+    const note = societyCircleExperienceState.archiveNotes[book.id]?.[auth.currentUser?.uid] || {};
+    for (const [field, id] of [
+      ["reflection", "societyArchiveReflection"],
+      ["favoriteMemory", "societyArchiveFavorite"],
+      ["milestone", "societyArchiveMilestone"]
+    ]) {
+      const input = document.getElementById(id);
+      if (input && document.activeElement !== input) input.value = note[field] || "";
+    }
+    const contributions = document.getElementById("societyArchiveMemberContributions");
+    if (contributions) contributions.innerHTML = societyArchiveMemberContributionsMarkup(book);
+  });
+  listenCircle("society-archive-discussions", clubId, `societyRoom/archiveDiscussions/${book.id}`, snapshot => {
+    societyCircleExperienceState.archiveDiscussions[book.id] = snapshot.val() || {};
+    const list = document.querySelector("#societyExperienceDialog .cr-memory-discussions");
+    if (list) list.innerHTML = societyArchiveDiscussionMarkup(book);
+  });
+  listenCircle("society-archive-ratings", clubId, `finishedBookRatings/${book.title}`, snapshot => {
+    societyCircleExperienceState.archiveRatings = snapshot.val() || {};
+    societyCircleExperienceState.finishedBookRatings ||= {};
+    societyCircleExperienceState.finishedBookRatings[book.title] = societyCircleExperienceState.archiveRatings;
+    const summary = Object.values(societyCircleExperienceState.archiveRatings)
+      .map(item => Number(item?.rating))
+      .filter(rating => Number.isFinite(rating) && rating >= 1 && rating <= 5);
+    const summaryNode = document.getElementById("finishedBookRatingSummary");
+    if (summaryNode) {
+      summaryNode.textContent = summary.length
+        ? `Circle rating: ${(summary.reduce((sum, rating) => sum + rating, 0) / summary.length).toFixed(1)} ★ · ${summary.length} reader${summary.length === 1 ? "" : "s"}`
+        : "No ratings yet.";
+    }
+    const rating = Number(societyCircleExperienceState.archiveRatings?.[auth.currentUser?.uid]?.rating) || 5;
+    const ratingSelect = document.getElementById("societyArchivePersonalRating");
+    if (ratingSelect && document.activeElement !== ratingSelect) ratingSelect.value = String(rating);
+    const contributions = document.getElementById("societyArchiveMemberContributions");
+    if (contributions) contributions.innerHTML = societyArchiveMemberContributionsMarkup(book);
+    const average = summary.length
+      ? Math.round(summary.reduce((sum, item) => sum + item, 0) / summary.length * 10) / 10
+      : null;
+    societyCircleExperienceState.archiveBooks = (societyCircleExperienceState.archiveBooks || []).map(item =>
+      item.id === book.id ? { ...item, ratingAverage: average } : item
+    );
+    renderSocietyCircleRoom();
+  });
+  window.loadFinishedBookReviews(book);
+}
+
+function showSocietyDrawResult(nominationId) {
+  const state = getSocietyExperienceState();
+  const nomination = Object.entries(state?.nominations || {})
+    .map(([id, value]) => ({ id, ...value }))
+    .find(book => book.id === nominationId);
+  if (!nomination || state.selections?.[nominationId] || state.nextSharedRead) return;
+  societyCirclePendingDrawId = nominationId;
+  const rerollAvailable = (state.nominations || []).some(book =>
+    !book.selected && book.id !== nominationId
+  );
+  openSocietyExperienceDialog(`
+    <button class="dialog-close" type="button" data-action="close-dialog" aria-label="Close">×</button>
+    <div class="cr-draw-result"><p class="cr-kicker">The draw has spoken</p><div class="cr-record-cover"><span>THE SPINE SOCIETY</span><strong>${escapeHTML(nomination.title)}</strong><i>${escapeHTML(nomination.author)}</i></div><h2 id="societyExperienceDialogTitle">${escapeHTML(nomination.title)}</h2><p>by ${escapeHTML(nomination.author)}</p><p class="cr-draw-disclaimer">Confirming this book queues it for the next shared read. Your current read will remain unchanged.</p>
+    <div class="dialog-actions"><button type="button" data-action="confirm-draw">Confirm for next shared read</button>${rerollAvailable ? `<button type="button" class="dialog-cancel" data-action="draw-another">Draw another possibility</button>` : ""}<button type="button" class="dialog-cancel" data-action="close-dialog">Draw again later</button></div></div>`);
+}
+
+function showSocietyMeetingForm() {
+  const now = new Date(Date.now() + 7 * 86400000);
+  const date = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+  openSocietyExperienceDialog(`
+    <button class="dialog-close" type="button" data-action="close-dialog" aria-label="Close">×</button>
+    <p class="cr-kicker">The next chapter</p><h2 id="societyExperienceDialogTitle">Add a gathering</h2>
+    <form data-society-form="meeting">
+      <label for="societyMeetingTitle">Gathering title</label><input id="societyMeetingTitle" name="title" maxlength="120" required>
+      <label for="societyMeetingDate">Date and time</label><input id="societyMeetingDate" name="startsAt" type="datetime-local" value="${date}T19:00" required>
+      <label for="societyMeetingPlace">Place or call details</label><input id="societyMeetingPlace" name="place" maxlength="180" required>
+      <div class="dialog-actions"><button type="submit">Save gathering</button><button type="button" class="dialog-cancel" data-action="close-dialog">Cancel</button></div>
+    </form>`);
+}
+
+async function handleSocietyExperienceClick(event) {
+  const target = event.target.closest("[data-action], [data-circle-id]");
+  if (!target) return;
+  const action = target.dataset.action;
+  if (!action && target.dataset.circleId) {
+    event.preventDefault();
+    await window.openClubRoom(target.dataset.circleId);
+    return;
+  }
+  if (!action) return;
+
+  event.preventDefault();
+  if (action === "close-dialog") {
+    closeSocietyExperienceDialog();
+    return;
+  }
+  if (action === "back-lounge") {
+    showScreen("societyLounge");
+    return;
+  }
+  if (action === "reader-profile") {
+    openSocietyReaderProfile(target.dataset.readerId);
+    return;
+  }
+  if (action === "invite-reader") {
+    const state = getSocietyExperienceState();
+    if (!state?.isOwner || typeof window.copyCurrentClubInvite !== "function") {
+      showToast("Only the Circle Owner can share its invitation link.", "error");
+      return;
+    }
+    await window.copyCurrentClubInvite(state.clubId, state.circleName);
+    return;
+  }
+  if (action === "open-legacy") {
+    showClubRoomTab("current");
+    return;
+  }
+  if (action === "open-goal") {
+    showSocietyGoalForm();
+    return;
+  }
+  if (action === "retry-annual-goal") {
+    const state = societyCircleExperienceState;
+    if (!state || !circleSession.isActive(circleSession.view)) return;
+    listenForSocietyAnnualGoal(state.clubId);
+    renderSocietyCircleRoom();
+    return;
+  }
+  if (action === "goal-step") {
+    await adjustSocietyGoal(Number(target.dataset.delta));
+    return;
+  }
+  if (action === "toggle-spoiler") {
+    const wrapper = target.closest(".cr-spoiler-hidden");
+    const message = wrapper?.querySelector(".cr-thread-text");
+    const placeholder = wrapper?.querySelector(".cr-spoiler-placeholder");
+    if (message && placeholder) {
+      const reveal = message.hidden;
+      message.hidden = !reveal;
+      placeholder.hidden = reveal;
+      target.textContent = reveal ? "Hide spoiler" : "Open spoiler";
+    }
+    return;
+  }
+  if (action === "open-bookmark") {
+    showSocietyBookmarkEditor();
+    return;
+  }
+  if (action === "open-nomination") {
+    showSocietyNominationForm();
+    return;
+  }
+  if (action === "nomination-record") {
+    openSocietyNominationRecord(target.dataset.recordId);
+    return;
+  }
+  if (action === "archive-record") {
+    const book = societyCircleExperienceState?.archiveBooks?.find(item => item.id === target.dataset.recordId);
+    if (book) openSocietyArchiveRecord(book);
+    return;
+  }
+  if (action === "draw-book") {
+    const state = getSocietyExperienceState();
+    const candidates = state?.nominations?.filter(book =>
+      !book.selected && !state.nextSharedRead
+    ) || [];
+    if (!candidates.length) {
+      showToast("There are no eligible nominations to draw right now.", "info");
+      return;
+    }
+    showSocietyDrawResult(candidates[Math.floor(Math.random() * candidates.length)].id);
+    return;
+  }
+  if (action === "draw-another") {
+    const state = getSocietyExperienceState();
+    const candidates = state?.nominations?.filter(book =>
+      !book.selected && book.id !== societyCirclePendingDrawId
+    ) || [];
+    if (!candidates.length) return;
+    showSocietyDrawResult(candidates[Math.floor(Math.random() * candidates.length)].id);
+    return;
+  }
+  if (action === "create-meeting") {
+    showSocietyMeetingForm();
+    return;
+  }
+  if (action === "toggle-vote") {
+    const nominationId = target.dataset.recordId;
+    const state = getSocietyExperienceState();
+    if (state?.selections?.[nominationId]) {
+      showToast("This book has already been chosen as the next shared read.", "info");
+      return;
+    }
+    const hasVoted = Boolean(state?.votes?.[nominationId]?.[state.currentUid]);
+    await runCircleOperation(async operation => {
+      const votePath = `clubs/${operation.clubId}/societyRoom/votes/${nominationId}/${operation.uid}`;
+      if (hasVoted) {
+        await circleStep(operation, () => remove(ref(database, votePath)));
+        showToast("Your vote was withdrawn.");
+      } else {
+        await circleStep(operation, () => set(ref(database, votePath), true));
+        showToast("Your vote is on the shelf.");
+      }
+      closeSocietyExperienceDialog();
+    });
+    return;
+  }
+  if (action === "confirm-draw") {
+    const nominationId = societyCirclePendingDrawId;
+    const state = getSocietyExperienceState();
+    const nomination = state?.nominations?.find(book => book.id === nominationId);
+    if (!nomination || state.nextSharedRead) return;
+    await runCircleOperation(async operation => {
+      const selectedAt = Date.now();
+      await circleStep(operation, () => update(ref(database, `clubs/${operation.clubId}`), {
+        "societyRoom/nextSharedRead": {
+          sourceNominationId: nominationId,
+          title: nomination.title,
+          author: nomination.author,
+          selectedBy: operation.uid,
+          selectedAt
+        },
+        [`societyRoom/selections/${nominationId}`]: {
+          selectedBy: operation.uid,
+          selectedAt
+        }
+      }));
+      closeSocietyExperienceDialog();
+      showToast(`${nomination.title} is queued for the next shared read.`);
+    });
+    return;
+  }
+  if (action === "start-next-read") {
+    const state = getSocietyExperienceState();
+    const queued = state?.nextSharedRead;
+    if (!queued || state.nextRead) return;
+    await runCircleOperation(async operation => {
+      await circleStep(operation, () => update(ref(database, `clubs/${operation.clubId}`), {
+        nextRead: {
+          title: queued.title,
+          author: queued.author,
+          sourceSocietyNominationId: queued.sourceNominationId,
+          setAt: Date.now()
+        },
+        "societyRoom/nextSharedRead": null
+      }));
+      showToast("The next shared read has begun.");
+    });
+    return;
+  }
+  if (action === "toggle-meeting-attendance") {
+    const state = getSocietyExperienceState();
+    const meeting = state?.meetings?.[target.dataset.meetingId];
+    const attending = Boolean(meeting?.attendance?.[state.currentUid]);
+    await runCircleOperation(async operation => {
+      const attendancePath = `clubs/${operation.clubId}/societyRoom/meetings/${target.dataset.meetingId}/attendance/${operation.uid}`;
+      await circleStep(operation, () => set(ref(database, attendancePath), attending ? null : true));
+      showToast(attending ? "Your seat is available again." : "We’ll keep a chair for you.");
+    });
+  }
+}
+
+async function submitSocietyExperienceForm(event) {
+  const form = event.target.closest("form[data-society-form]");
+  if (!form) return;
+  event.preventDefault();
+  const data = Object.fromEntries(new FormData(form).entries());
+
+  if (form.dataset.societyForm === "discussion") {
+    const message = String(data.message || "").trim();
+    if (!message) return;
+    const chapter = String(data.chapter || "").trim().slice(0, 80);
+    const currentRead = societyCircleExperienceState?.nextRead;
+    await runCircleOperation(async operation => {
+      const profile = await circleStep(operation, () => readPublicProfile(operation.uid));
+      const post = push(ref(database, `clubs/${operation.clubId}/discussion`));
+      await circleStep(operation, () => set(post, {
+        message: message.slice(0, 420),
+        authorId: operation.uid,
+        authorAlias: publicDisplayName(profile.displayName || profile.username || "Reader"),
+        createdAt: Date.now(),
+        ...(chapter ? { chapter } : {}),
+        spoiler: data.spoiler === "true",
+        ...(currentRead?.title ? {
+          bookId: getCircleReadKey(currentRead),
+          bookTitle: String(currentRead.title).slice(0, 240)
+        } : {})
+      }));
+      form.reset();
+      showToast("Your note has been added.");
+    });
+    return;
+  }
+
+  if (form.dataset.societyForm === "discussion-reply") {
+    const message = String(data.message || "").trim();
+    const postId = form.dataset.postId;
+    if (!message || !/^[A-Za-z0-9_-]{1,128}$/.test(postId || "")) return;
+    await runCircleOperation(async operation => {
+      const profile = await circleStep(operation, () => readPublicProfile(operation.uid));
+      const reply = push(ref(database,
+        `clubs/${operation.clubId}/discussion/${postId}/replies`));
+      await circleStep(operation, () => set(reply, {
+        message: message.slice(0, 420),
+        authorId: operation.uid,
+        authorAlias: publicDisplayName(profile.displayName || profile.username || "Reader"),
+        createdAt: Date.now()
+      }));
+      form.reset();
+      showToast("Your reply has been added.");
+    });
+    return;
+  }
+
+  if (form.dataset.societyForm === "bookmark") {
+    try {
+      const readKey = getCircleReadKey(societyCircleExperienceState?.nextRead);
+      if (!readKey) throw new TypeError("Choose a current shared read first.");
+      const bookmark = normalizeCircleBookmark({
+        unit: data.unit,
+        value: data.value,
+        total: data.total
+      });
+      bookmark.readKey = readKey;
+      await runCircleOperation(async operation => {
+        const updates = {
+          [`societyRoom/bookmarks/${operation.uid}`]: bookmark
+        };
+        const currentRead = societyCircleExperienceState?.nextRead;
+        if (currentRead && !currentRead.startedAt) {
+          updates["nextRead/startedAt"] = Date.now();
+        }
+        await circleStep(operation, () => update(ref(database, `clubs/${operation.clubId}`), updates));
+        closeSocietyExperienceDialog();
+        showToast("Your bookmark has been updated.");
+      });
+    } catch (error) {
+      showToast(error.message || "Check the reading position and try again.", "error");
+    }
+    return;
+  }
+
+  if (form.dataset.societyForm === "nomination") {
+    const title = String(data.title || "").trim();
+    const author = String(data.author || "").trim();
+    const note = String(data.note || "").trim();
+    if (!title || !author) return;
+    const state = getSocietyExperienceState();
+    if (Object.values(state?.nominations || {}).some(book =>
+      String(book.title).toLocaleLowerCase() === title.toLocaleLowerCase() &&
+      String(book.author).toLocaleLowerCase() === author.toLocaleLowerCase()
+    )) {
+      showToast("That title is already on this circle’s shelf.", "info");
+      return;
+    }
+    await runCircleOperation(async operation => {
+      const profile = await circleStep(operation, () => readPublicProfile(operation.uid));
+      const nomination = push(ref(database, `clubs/${operation.clubId}/societyRoom/nominations`));
+      await circleStep(operation, () => set(nomination, {
+        title: title.slice(0, 240),
+        author: author.slice(0, 160),
+        nominatedBy: operation.uid,
+        nominatedByName: publicDisplayName(profile.displayName || profile.username || "Reader"),
+        ...(note ? { note: note.slice(0, 500) } : {}),
+        createdAt: Date.now()
+      }));
+      closeSocietyExperienceDialog();
+      showToast("Your nomination has joined the shelf.");
+    });
+    return;
+  }
+
+  if (form.dataset.societyForm === "meeting") {
+    const title = String(data.title || "").trim();
+    const place = String(data.place || "").trim();
+    const startsAt = new Date(String(data.startsAt || "")).getTime();
+    if (!title || !place || !Number.isFinite(startsAt) || startsAt <= Date.now()) {
+      showToast("Choose a future date and complete the gathering details.", "error");
+      return;
+    }
+    await runCircleOperation(async operation => {
+      if (currentClubOwner !== operation.uid) {
+        showToast("Only the Circle Owner can schedule a gathering.", "error");
+        return;
+      }
+      const meeting = push(ref(database, `clubs/${operation.clubId}/societyRoom/meetings`));
+      await circleStep(operation, () => set(ref(database, `clubs/${operation.clubId}/societyRoom/meetings/${meeting.key}/details`), {
+        title: title.slice(0, 120),
+        place: place.slice(0, 180),
+        startsAt,
+        createdAt: Date.now(),
+        createdBy: operation.uid
+      }));
+      closeSocietyExperienceDialog();
+      showToast("The gathering has been added.");
+    });
+    return;
+  }
+
+  if (form.dataset.societyForm === "reading-goal") {
+    const target = Number(data.target);
+    const state = getSocietyExperienceState();
+    if (!state || !Number.isInteger(target) || target < 1 || target > 100) {
+      showToast("Choose a yearly target from 1 to 100 books.", "error");
+      return;
+    }
+    await runCircleOperation(async operation => {
+      await circleStep(operation, () => set(ref(database,
+        `clubs/${operation.clubId}/societyRoom/annualGoals/${state.goalYear}`), {
+        target,
+        updatedBy: operation.uid,
+        updatedAt: Date.now()
+      }));
+      closeSocietyExperienceDialog();
+      showToast("The Circle reading goal has been saved.");
+    });
+    return;
+  }
+
+  if (form.dataset.societyForm === "archive-reflection") {
+    const book = societyCirclePendingArchiveBook;
+    if (!book?.id) return;
+    const rating = Number(data.rating);
+    if (!Number.isFinite(rating) || rating < 1 || rating > 5 || Math.round(rating * 2) !== rating * 2) {
+      showToast("Choose a half-star rating from 1 to 5.", "error");
+      return;
+    }
+    const reflection = String(data.reflection || "").trim();
+    const favoriteMemory = String(data.favoriteMemory || "").trim();
+    const milestone = String(data.milestone || "").trim();
+    await runCircleOperation(async operation => {
+      const profile = await circleStep(operation, () => readPublicProfile(operation.uid));
+      await circleStep(operation, () => update(ref(database, `clubs/${operation.clubId}`), {
+        [`societyRoom/archiveNotes/${book.id}/${operation.uid}`]: {
+          reflection: reflection.slice(0, 1200),
+          favoriteMemory: favoriteMemory.slice(0, 800),
+          milestone: milestone.slice(0, 300),
+          updatedAt: Date.now()
+        },
+        [`finishedBookRatings/${book.title}/${operation.uid}`]: {
+          userId: operation.uid,
+          name: publicDisplayName(profile.displayName || profile.username || "Reader"),
+          rating,
+          createdAt: Date.now()
+        }
+      }));
+      showToast("Your reflection and rating have been saved.");
+    });
+    return;
+  }
+
+  if (form.dataset.societyForm === "archive-discussion") {
+    const book = societyCirclePendingArchiveBook;
+    const message = String(data.message || "").trim();
+    if (!book?.id || !message) return;
+    await runCircleOperation(async operation => {
+      const profile = await circleStep(operation, () => readPublicProfile(operation.uid));
+      const item = push(ref(database, `clubs/${operation.clubId}/societyRoom/archiveDiscussions/${book.id}`));
+      await circleStep(operation, () => set(item, {
+        authorUid: operation.uid,
+        authorName: publicDisplayName(profile.displayName || profile.username || "Reader"),
+        message: message.slice(0, 700),
+        createdAt: Date.now()
+      }));
+      form.reset();
+      showToast("Your circle memory has been shared.");
+    });
+  }
+}
+
+document.addEventListener("click", event => {
+  if (!(event.target instanceof Element)) return;
+  if (event.target.closest("#societyCircleExperience, #societyLoungeCircleList, #societyExperienceDialog")) {
+    handleSocietyExperienceClick(event);
+  }
+});
+document.addEventListener("submit", event => {
+  if (!(event.target instanceof Element)) return;
+  if (event.target.closest("#societyCircleExperience, #societyExperienceDialog")) {
+    submitSocietyExperienceForm(event);
+  }
+});
+document.addEventListener("change", event => {
+  if (!(event.target instanceof HTMLSelectElement)) return;
+  if (event.target.dataset.action === "switch-circle") {
+    const circleId = event.target.value;
+    if (!societyCircleAvailable.some(circle => circle.id === circleId)) {
+      showToast("That Circle is not available to this account.", "error");
+      return;
+    }
+    window.openClubRoom(circleId);
+    return;
+  }
+  if (event.target.id !== "societyBookmarkUnit") return;
+  const totalInput = document.getElementById("societyBookmarkTotal");
+  const state = getSocietyExperienceState();
+  if (!totalInput || !state?.nextRead) return;
+  if (event.target.value === "percentage") {
+    totalInput.value = "100";
+    return;
+  }
+  const expectedLengthType = event.target.value === "chapter" ? "chapters" : "pages";
+  const total = Number(state.nextRead.lengthCount);
+  totalInput.value = state.nextRead.lengthType === expectedLengthType && Number.isFinite(total) && total > 0
+    ? String(total)
+    : "";
+});
+document.getElementById("societyExperienceDialog")?.addEventListener("close", () => {
+  // Native close events are queued. A previous dialog can close and reopen
+  // before its event arrives; do not clear the newly opened room record.
+  if (document.getElementById("societyExperienceDialog")?.open) return;
+  societyCirclePendingDrawId = null;
+  societyCirclePendingArchiveBook = null;
+  for (const key of [
+    "society-archive-notes",
+    "society-archive-discussions",
+    "society-archive-ratings",
+    "finished-reviews",
+    "finished-ratings"
+  ]) circleSession.stop(key);
+});
+
+window.returnToSocietyRoom = function () {
+  const screen = document.getElementById("clubScreen");
+  const experience = document.getElementById("societyCircleExperience");
+  if (experience) experience.hidden = false;
+  screen?.classList.add("society-experience-active");
+};
+
 window.openClub = async function (clubId) {
   const user = auth.currentUser;
   let clubName;
@@ -2028,30 +3234,52 @@ window.openClub = async function (clubId) {
   if (!view) return false;
 
   try {
-    // Opening is read-only. This self-membership check cannot create membership.
-    const membershipSnapshot = await get(
-      ref(database, `clubs/${clubId}/access/members/${user.uid}`)
-    );
-    const membership = membershipSnapshot.val();
-    membershipRole = membership?.role || null;
-    if (!circleSession.isViewCurrent(view)) return false;
-    if (!membershipSnapshot.exists() || !["owner", "member"].includes(membership?.role)) {
+    const header = await readCircleWithVerifiedTokenRefresh({
+      user,
+      isCurrentUser: uid => auth.currentUser?.uid === uid &&
+        currentUser?.uid === uid && circleSession.isViewCurrent(view),
+      refreshAuth: refreshVerifiedCircleUser,
+      read: async () => {
+        // Opening is read-only. The self-membership check cannot create membership.
+        const membershipSnapshot =
+          await get(ref(database, `clubs/${clubId}/access/members/${user.uid}`));
+        if (!circleSession.isViewCurrent(view)) return { kind:"stale" };
+        const membership = membershipSnapshot.val();
+        membershipRole = membership?.role || null;
+        const membershipResult = classifyCircleMembershipRead({
+          exists:membershipSnapshot.exists(),
+          role:membershipRole
+        });
+        if (membershipResult !== "member") return { kind:membershipResult };
+
+        const [nameSnapshot, ownerSnapshot] = await Promise.all([
+          get(ref(database, `clubs/${clubId}/name`)),
+          get(ref(database, `clubs/${clubId}/access/ownerUid`))
+        ]);
+        if (!circleSession.isViewCurrent(view)) return { kind:"stale" };
+        if (!nameSnapshot.exists() || !ownerSnapshot.exists()) {
+          return { kind:"missing-metadata" };
+        }
+        return {
+          kind:"ready",
+          clubName:nameSnapshot.val(),
+          ownerUid:ownerSnapshot.val(),
+          membershipRole
+        };
+      }
+    });
+    if (!circleSession.isViewCurrent(view) || header?.kind === "stale") return false;
+    if (header?.kind === "not-member") {
       circleUnavailable(view);
       return false;
     }
-
-    const [nameSnapshot, ownerSnapshot] = await Promise.all([
-      get(ref(database, `clubs/${clubId}/name`)),
-      get(ref(database, `clubs/${clubId}/access/ownerUid`))
-    ]);
-    if (!circleSession.isViewCurrent(view)) return false;
-    if (!nameSnapshot.exists() || !ownerSnapshot.exists()) {
-      circleUnavailable(view);
+    if (header?.kind !== "ready") {
+      circleRecordsNeedRecovery(view);
       return false;
     }
-
-    clubName = nameSnapshot.val();
-    ownerUid = ownerSnapshot.val();
+    membershipRole = header.membershipRole;
+    clubName = header.clubName;
+    ownerUid = header.ownerUid;
     window.currentClubId = clubId;
     window.currentClubName = clubName;
     currentClubOwner = ownerUid;
@@ -2123,7 +3351,10 @@ window.openClub = async function (clubId) {
    listenToDiscussion(clubId);
    listenToCircleRituals(clubId);
    listenToFeaturedVolumeProgress(clubId);
+   listenToSocietyCircleExperience(clubId);
  if (!circleSession.isActive(view)) return false;
+ document.getElementById("societyCircleExperience").hidden = false;
+ document.getElementById("clubScreen")?.classList.add("society-experience-active");
  showScreen("club");
   return true;
 };
@@ -2134,7 +3365,8 @@ window.openClubRoom = async function (clubId) {
   const opened = await opening;
   if (!opened || !circleSession.isActive(view)) return false;
   showScreen("club");
-  showClubRoomTab("current");
+  document.getElementById("societyCircleExperience").hidden = false;
+  document.getElementById("clubScreen")?.classList.add("society-experience-active");
   return true;
 };
 
@@ -3405,7 +4637,6 @@ async function leaveCircleMembership(clubId, retryState = null) {
   } catch (error) {
     if (error === CIRCLE_SESSION_ENDED || !isCircleLeaveCurrent(state)) return;
     const denied = isFriendshipPermissionDenied(error);
-    if (!denied) circleDiagnostic("circle-leave", error);
     showCircleLeaveStatus(state, denied
       ? "Leaving was denied. No successful leave acknowledgement was received. Recheck your membership and retry."
       : "Leaving was not confirmed. Check your connection and retry; no success is assumed.", true);
@@ -3529,7 +4760,6 @@ window.updateBookStatus = async function (
     if (operation) {
       if (error !== CIRCLE_SESSION_ENDED) {
         if (operation.valid()) circleUnavailable(operation.view, error);
-        else if (!isFriendshipPermissionDenied(error)) circleDiagnostic("obsolete-circle-status", error);
       }
       return;
     }
@@ -3778,7 +5008,7 @@ function listenToMembers(clubId) {
               display:block;
             ">`
         : escapeHTML(avatarValue === "photo"
-          ? displayName.charAt(0).toUpperCase()
+          ? initialsForReader(displayName)
           : avatarValue);
 
       profiles.set(uid, {displayName, avatarHTML});
@@ -4411,7 +5641,6 @@ function ritualOperation(action) {
       circleUnavailable(operation.view, error);
       return;
     }
-    circleDiagnostic("circle-ritual-operation", error);
     showCircleRitualStatus(
       "That change could not be fully confirmed. Some steps may already be saved; retry to safely continue.",
       "Retry",
@@ -4924,6 +6153,12 @@ window.setNextRead = async function () {
     author: pick.author || "",
     category: pick.category || "",
     image: pick.image || "",
+    ...(Number.isFinite(Number(pick.lengthCount)) && Number(pick.lengthCount) > 0
+      ? {
+          lengthCount: Number(pick.lengthCount),
+          lengthType: pick.lengthType === "chapters" ? "chapters" : "pages"
+        }
+      : {}),
     sourceCollectionBookId: pick.id,
     setAt: Date.now()
   }));
@@ -4958,6 +6193,12 @@ window.markNextReadFinished = async function () {
     author: nextRead.author || "",
     category: nextRead.category || "",
     image: nextRead.image || "",
+    ...(Number.isFinite(Number(nextRead.startedAt || nextRead.setAt))
+      ? { startedAt: Number(nextRead.startedAt || nextRead.setAt) }
+      : {}),
+    ...(nextRead.sourceSocietyNominationId
+      ? { sourceSocietyNominationId: nextRead.sourceSocietyNominationId }
+      : {}),
     finishedAt: Date.now(),
     finishedBy: operation.uid
   }));
@@ -5616,6 +6857,12 @@ onAuthStateChanged(auth, async (user) => {
   }
 
   try {
+  const signedInUid = user.uid;
+  await refreshVerifiedCircleUser(user);
+  if (auth.currentUser?.uid !== signedInUid) return;
+  user = auth.currentUser;
+  circleSession.begin(user);
+
   if (!user.emailVerified) {
   currentUser = null;
   window.currentClubId = null;
@@ -5735,6 +6982,7 @@ window.finishFeaturedBook = async function () {
       finishedAt,
       finishedBy: user.uid
     },
+    "nextRead": null,
     "featuredVolume/currentGoal": "Set your next reading goal",
     "featuredVolume/dueDateLabel": "No due date",
     "featuredVolume/dueDate": null,
@@ -6850,8 +8098,7 @@ window.saveGoalEditor = async function () {
   currentGoal: goalText,
   goalStart: start,
   goalEnd: end,
-  updatedAt: Date.now(),
-  checkins: {}
+  updatedAt: Date.now()
 }));
 
   document.getElementById("readingGoalDisplay").textContent = goalText;

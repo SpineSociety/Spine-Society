@@ -2,6 +2,13 @@
 
 This isolated candidate integrates the physically iPhone-approved My Library design and arrangement interactions. Its current visuals and behavior are locked for release preparation. See `MY-LIBRARY-RELEASE.md` for preservation evidence, remaining live-rules/backup gates, the proposed rules-first release sequence, and rollback. A draft PR does not deploy production Firebase or authorize merging or publication.
 
+The current Society follow-up candidate is `agent/society-circle-followup-2026`,
+draft PR #31. The corrected Lounge and individual Reading Circle were visually
+approved after physical iPhone testing and are locked against further cosmetic
+changes. See `SOCIETY-CIRCLE-RELEASE-READINESS.md` for current verification and
+release blockers; the older integration assessment describes the original
+integration, not authorization to publish.
+
 ## Arrangement data and migration
 
 - The existing `users/$uid/library` book records are not rewritten or deleted. With no saved arrangement, the first layout is derived from each book's existing `shelfX` and order; opening the page does not save or migrate it.
@@ -18,10 +25,47 @@ Browse and Arrange modes support upright books, both supported lean directions, 
 
 ## Verification
 
+For the **complete serial regression suite**, start its loopback-only profile-photo
+Auth/Database emulators for the duration of the run (Firebase CLI and Java 21
+must already be installed):
+
+```sh
+firebase emulators:exec \
+  --config tests/firebase/firebase.json \
+  --project demo-spine-society-r112-photo --only auth,database \
+  'node --test --test-concurrency=1 tests/*.test.mjs'
+```
+
+Running the wildcard suite without that fixture is incomplete: the profile-photo
+emulator test requires local ports 19099 and 19000. Never substitute a production
+project. The V4 source-identity check also requires the existing approved prototype
+source in the surrounding workspace; it checks both the normal candidate and nested
+Git worktree layouts and fails explicitly when the reference is absent.
+
+The signed-in Circle journey is a separate check, with its own fictional project
+and loopback ports 31998/31999:
+
+```sh
+firebase emulators:exec \
+  --config firebase.society-e2e.json \
+  --project demo-spine-society-circle-e2e --only auth,database \
+  'node tests/society-room-authenticated-e2e.mjs'
+```
+
+See `SOCIETY-CIRCLE-RELEASE-READINESS.md` for the final checkpoint, locked visual
+approval, test results, and remaining release gates. These commands load local
+emulator rules only; they must not be replaced with a deploy command.
+
 Run the focused unit, source, and mobile-browser tests from this directory:
 
 ```sh
 node --test tests/library*.test.mjs tests/profile-photo-unit.test.mjs tests/discovery-room-*.test.mjs
+```
+
+Run the Society Circle rendering, progress, and rules-scope tests:
+
+```sh
+node --test tests/society-circle-experience.test.mjs tests/society-room-rules-diff.test.mjs
 ```
 
 The browser fixture emulates 375px and 390px in Chromium and uses an in-memory save adapter. It does not verify physical iPhone Safari or production authentication/database integration.
@@ -31,17 +75,26 @@ The actual integrated application is also available through the existing private
 Run the full candidate rules against the local Firebase Database Emulator CLI, with fictional data only:
 
 ```sh
-ROOT="$PWD"
-TEMP_RUN="$(mktemp -d)"
-(
-  cd "$TEMP_RUN"
-  "$ROOT/../../artifacts/spine-society-phase3-integration/security-testing-rtdb-rules-2026-11-11/node_modules/.bin/firebase" \
-    emulators:exec --only database --project demo-spine-society-library-arrangement \
-    --config "$ROOT/firebase.arrangement.json" \
-    "node $ROOT/tests/library-arrangement-rules-emulator.mjs"
-)
-rm -rf "$TEMP_RUN"
+firebase emulators:exec --only database \
+  --project demo-spine-society-library-arrangement \
+  --config firebase.arrangement.json \
+  'node tests/library-arrangement-rules-emulator.mjs'
 ```
+
+Run the Society Room additive rules on the same local-only emulator:
+
+```sh
+firebase emulators:exec --only database \
+  --project demo-spine-society-society-room \
+  --config firebase.arrangement.json \
+  'node tests/society-room-rules-emulator.mjs'
+```
+
+The Circle rules script explicitly loads the local Society candidate rules into
+its demo namespace, overriding the emulator's initial Library rules there only.
+Run these rules checks serially; do not run multiple checks sharing an emulator
+namespace in parallel. The rules-unit-testing dependencies must exist in the
+surrounding security-test workspace.
 
 Capture six full-app viewport screenshots (fictional data, no Firebase connection):
 

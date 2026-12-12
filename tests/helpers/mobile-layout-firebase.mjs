@@ -114,7 +114,13 @@ if (shelfFateTest) {
   } catch { /* A clean local test session starts with a fictional default profile. */ }
 }
 export const auth = {
-  currentUser: { uid, email: "fictional@example.invalid", emailVerified: true },
+  currentUser: {
+    uid,
+    email: "fictional@example.invalid",
+    emailVerified: true,
+    async reload() {},
+    async getIdToken() { return "fictional-mobile-layout-token"; },
+  },
 };
 window.__mobileLayoutTest = {
   uid,
@@ -153,8 +159,10 @@ function snapshot(value) {
 }
 export const initializeApp = () => ({ localTestOnly: true });
 export const getAuth = () => auth;
+export const connectAuthEmulator = () => {};
 export class GoogleAuthProvider {}
 export const getDatabase = () => ({ localTestOnly: true });
+export const connectDatabaseEmulator = () => {};
 export const ref = (_database, path) => ({ path });
 export const get = async reference => snapshot(valueAt(reference.path));
 function notify(path) {

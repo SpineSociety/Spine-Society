@@ -9,6 +9,10 @@ const baseline = path => execFileSync("git", ["show", `392409ffad1cc836a2aa9b191
 });
 const current = path => readFile(new URL(path, root), "utf8");
 const segment = (source, from, to) => source.slice(source.indexOf(from), source.indexOf(to, source.indexOf(from)));
+const stripCircleDiagnostics = source => source
+  .replace(/^\s*if \(!isFriendshipPermissionDenied\(error\)\) circleDiagnostic\([^;\n]*\);\n/gm, "")
+  .replace(/^\s*if \(!isFriendshipPermissionDenied\(error\)\) \{\n\s*circleDiagnostic\([^;]*;\n\s*\}\n/gm, "")
+  .replace(/^\s*circleDiagnostic\([^;\n]*\);\n/gm, "");
 
 test("shared dock changes leave Nook and Reader behavior unchanged outside the mobile inset", async () => {
   for (const path of [
@@ -27,7 +31,9 @@ test("shared dock changes leave Nook and Reader behavior unchanged outside the m
         );
     }
     if (path === "living-nook.css") {
-      actual = actual.replaceAll(", #clubScreen.active, #marginaliaScreen.active", "");
+      actual = actual
+        .replaceAll(", #clubScreen.active, #marginaliaScreen.active", "")
+        .replaceAll(", #societyLoungeScreen.active", "");
     }
     assert.equal(actual, baseline(path), `${path} changed outside the approved dock behavior`);
   }
@@ -44,10 +50,18 @@ async function currentFromGit(path) {
   });
 }
 
-test("the approved Nook and all main-tab navigation markup remain unchanged", async () => {
+test("the approved Nook and main navigation remain unchanged beyond its Society Lounge entrance", async () => {
   const html = await current("index.html"), oldHtml = baseline("index.html");
-  assert.equal(segment(html, '<section id="nookScreen"', '<header id="libraryV4Masthead"'),
+  const currentNook = segment(html, '<section id="nookScreen"', '<section id="societyLoungeScreen"')
+    .replace(/<article class="society-lounge-portal"[\s\S]*?<\/article>\s*/, "")
+    .replace(
+      /<div id="nookCircleInvitationTarget">\s*(<div id="circleInvitationInbox"[\s\S]*?<\/div>)\s*<\/div>/,
+      "$1",
+    );
+  assert.equal(currentNook,
     segment(oldHtml, '<section id="nookScreen"', '<section id="collectionScreen"'));
+  assert.match(segment(html, '<section id="nookScreen"', '<section id="societyLoungeScreen"'),
+    /class="society-lounge-portal"/);
   assert.equal(segment(html, '<nav id="mainNav"', '</nav>'), segment(oldHtml, '<nav id="mainNav"', '</nav>'));
   // Auth entry artwork, SDK configuration, photo controls and bindings remain.
   assert.equal(segment(html, '<div id="authScreen"', '<section id="nookScreen"'),
@@ -68,7 +82,11 @@ test("the approved Nook and all main-tab navigation markup remain unchanged", as
       assert.ok(start >= 0, `Missing existing handler ${marker}`);
       return source.slice(start, source.indexOf("\n};", start) + 3);
     };
-    assert.equal(extract(script), extract(oldScript), `${marker} changed`);
+    assert.equal(
+      stripCircleDiagnostics(extract(script)),
+      stripCircleDiagnostics(extract(oldScript)),
+      `${marker} changed outside temporary Circle diagnostics`,
+    );
   }
   const openBookModal = source => {
     const start = source.indexOf("window.openBookModal =");
