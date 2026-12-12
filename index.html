@@ -37,6 +37,7 @@
 <link rel="stylesheet" href="living-nook.css">
 <link rel="stylesheet" href="my-library-integration.css">
 <link rel="stylesheet" href="discovery-room-integration.css">
+<link rel="stylesheet" href="shelf-of-fate.css">
 <link rel="stylesheet" href="society-circle-integration.css">
 
 </head>
@@ -1331,52 +1332,8 @@
     </div>
   </section>
 </section>
-<section id="randomizerScreen" class="screen">
-
-  <div class="page-top">
-    <button class="icon-button secondary" onclick="showScreen('nook')">←</button>
-    <div class="page-title">Book Randomizer</div>
-    <button class="icon-button secondary">i</button>
-  </div>
-
-  <section class="randomizer-shelf">
-
-    <div id="randomizerBooks" class="randomizer-books">
-      <p class="status">Open a shelf to load books.</p>
-    </div>
-
-    <div class="randomizer-controls">
-      <select id="spinCategory">
-        <option>All Books</option>
-        <option>Book Club Pick</option>
-        <option>Thriller</option>
-        <option>Romance</option>
-        <option>Fantasy</option>
-        <option>Mystery</option>
-        <option>Cozy Read</option>
-        <option>Wild Card</option>
-      </select>
-
-      <select id="spinMood">
-        <option>All Moods</option>
-        <option>Thoughtful</option>
-        <option>Uplifting</option>
-        <option>Dark & Twisty</option>
-        <option>Adventurous</option>
-        <option>Relaxing</option>
-      </select>
-    </div>
-
-    <button id="spinButton" class="surprise-dial" onclick="spinBook()">
-      Surprise<br>Me
-    </button>
-
-    <div id="winner" class="randomizer-result">
-      Your next pick will appear here.
-    </div>
-
-  </section>
-
+<section id="randomizerScreen" class="screen sf-screen" aria-label="The Shelf of Fate">
+  <main id="shelfOfFateRoot"></main>
 </section>
         <section id="clubScreen" class="screen">
   <header class="society-section-masthead society-circle-masthead" aria-label="The Spine Society">
