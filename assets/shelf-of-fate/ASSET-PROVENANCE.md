@@ -5,4 +5,4 @@
 - `grand-collectors-brass-light-v2.webp` reuses the existing Spine Society My Library lamp asset.
 - The browser-generated shuffle and opening cues use Web Audio; they are not recordings.
 
-Commercial-use rights for the prototype wallpaper and generated textures have not been verified. Keep this work in draft review and complete the artwork/licensing review before merging or publishing.
+Commercial-use rights for the prototype wallpaper, generated textures, inherited brass lamp, and supplied emblem have not been verified. The user has postponed the rights review and authorized GitHub Pages deployment for initial testing. That authorization is not commercial-use clearance. Keep this issue documented for future review before broader commercial distribution, including Apple App Store and Google Play releases. The unresolved status does not mean the assets are prohibited.

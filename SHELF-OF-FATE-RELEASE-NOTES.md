@@ -1,6 +1,6 @@
-# The Shelf of Fate — draft release notes
+# The Shelf of Fate — release notes
 
-This branch integrates the approved Shelf of Fate design with the existing Spine Society Reader application. It is a draft candidate only; it has not been merged or published.
+This release integrates the approved Shelf of Fate design with the existing Spine Society Reader application for initial public testing on the official GitHub Pages website. The artwork licensing review remains postponed and unresolved; this release does not establish commercial-use clearance.
 
 ## Existing data and actions
 
@@ -18,6 +18,6 @@ This branch integrates the approved Shelf of Fate design with the existing Spine
 - Firebase Auth and Realtime Database emulator checks (`tests/shelf-fate-rules-emulator.test.mjs`) verify verified-owner status updates and current-book pointer persistence while rejecting cross-account, unverified, and anonymous writes as well as selected-book deletion.
 - These checks use Chromium device emulation; they do not replace physical iPhone Safari testing.
 
-## Remaining release gate
+## Deferred artwork rights review
 
-Commercial-use rights for the inherited prototype wallpaper and generated textures remain unverified. Complete the artwork/licensing review before merging or publishing.
+Commercial-use rights for the prototype wallpaper, generated textures, inherited brass lamp, and supplied emblem remain unverified. The user has authorized this GitHub Pages deployment for initial testing while postponing the rights review. Keep the issue open for future review before broader commercial distribution, including Apple App Store and Google Play releases. This unresolved status does not mean the assets are prohibited.
