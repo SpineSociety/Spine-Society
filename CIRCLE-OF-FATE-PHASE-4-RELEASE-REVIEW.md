@@ -215,6 +215,9 @@ This rollback changes rules only; it does not restore or modify Reader records.
   `rituals/suggestions` listener, active ritual suggestion/response flow, Circle of
   Fate setup, nomination, shuffle animation, hardcover, owner-only confirmation and
   reservation, and the existing Society Room flows without skipping a listener.
+- One initial run with both emulator processes active timed out on the final outsider
+  Lounge navigation. After stopping the separate concurrency emulator, the full
+  authenticated E2E reran and passed; the final run completed all assertions.
 - The browser verified Owner aggregate suggestion reads, Member own-suggestion reads,
   denial of member-wide enumeration, outsider access, and post-removal access. It
   also verified member denial for settings changes, confirmation, and reservations;
