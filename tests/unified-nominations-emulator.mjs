@@ -116,6 +116,16 @@ try {
     await a.draw("shared_one", "race-draw");
     const results = await Promise.allSettled([a.confirm("race-draw", "shared_one"), b.confirmNomination("one")]);
     assert.equal(results.filter(r => r.status === "fulfilled").length, 1);
+    await seed();
+    await a.draw("shared_one", "reserve-race-draw");
+    const reservationRace = await Promise.allSettled([
+      a.confirm("reserve-race-draw", "shared_one"),
+      b.reserve("shared_one"),
+    ]);
+    assert.equal(reservationRace.filter(r => r.status === "fulfilled").length, 1);
+    const claim = (await get(ref(ownerDb,
+      `${base}/societyRoom/circleOfFate/bookClaims/${bookIdentity("First Possibility", "A. Fiction")}`))).val();
+    assert.ok(["reserved", "selected"].includes(claim?.state));
   });
   await check("competing different titles cannot overwrite occupied current or queue", async () => {
     await environment.withSecurityRulesDisabled(async c => set(ref(c.database(), `${base}/nextRead`), { title: "Existing current", author: "C. Fixture", setAt: oldTime }));
