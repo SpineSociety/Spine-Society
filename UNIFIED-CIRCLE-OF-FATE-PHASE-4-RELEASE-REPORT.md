@@ -48,15 +48,16 @@ All verified against the local Firebase Realtime Database emulator with fictiona
 
 All tests ran locally against fictional data and local Firebase emulators only (no production data accessed):
 
-- **Full non-emulator regression suite (32 `.test.mjs` files):** 129/129 passed (0 failed, 0 skipped).
+- **Full emulator-independent regression suite (32 `.test.mjs` files):** 129/129 passed (0 failed, 0 skipped).
+- **Auth-backed regression tests:** `tests/profile-photo-emulator.test.mjs` and `tests/shelf-fate-rules-emulator.test.mjs` both passed with their matching isolated local Auth and Realtime Database demo projects.
 - **`tests/unified-nominations-emulator.mjs` (1.4 candidate rules):** 16/16 functionality and security scenarios passed.
 - **`tests/circle-of-fate-concurrency-emulator.mjs` (1.4 candidate rules):** Passed.
 - **`tests/society-room-rules-emulator.mjs`:** Passed.
 - **`tests/society-discussion-reply-authorization.mjs`:** Passed.
-- **`tests/profile-photo-emulator.test.mjs`:** Passed.
-- **`tests/shelf-fate-rules-emulator.test.mjs`:** Passed.
 - **`tests/library-arrangement-rules-emulator.mjs`:** Passed.
-- **Authenticated Society Room browser E2E:** Not completed. The existing script expects controls and forms from an older flow that are absent from the approved design. The rules-focused emulator and regression suites above passed; no product UI was changed to satisfy obsolete selectors.
+- **Authenticated Society Shelf and Circle of Fate browser E2E:** Passed with fictional Owner, Member, and visitor accounts in a separate local Auth/Database emulator project. It follows the current approved interface without changing product code.
+- The browser E2E covers nominations and two-member voting; shelf/genre filters including an empty result; shuffle and book details; owner/member permission controls; confirmation, queued reads, reservations, release, finish/archive transitions; legacy Reader records; cross-Circle isolation; and preservation of personal library and bookmark records.
+- Modified-client checks deny forged normalized identities, standalone `bookClaims`, unauthorized permission changes, reservations, confirmations, and claim removal. Existing Reader/account, My Library, mobile, and GitHub Pages exclusion checks also pass.
 
 ## GitHub Pages Exclusions
 
