@@ -210,7 +210,7 @@
   function clearTimers() { state.timers.forEach(clearTimeout); state.timers = []; stopTicks(); }
   function schedule(ms, fn) { state.timers.push(setTimeout(fn, ms)); }
 
-  function startShuffle() {
+  async function startShuffle() {
     const list = state.cycle;
     if (state.busy || !list.length) return;
     if (!circleFateDemo) {
@@ -226,8 +226,10 @@
     const index = circleFateDemo.randomIndex(list.length);
     const choice = list[index];
     try {
-      state.drawId = circleFateDemo.draw(choice.id).drawId;
+      state.busy = true;
+      state.drawId = (await circleFateDemo.draw(choice.id)).drawId;
     } catch (error) {
+      state.busy = false;
       status.textContent = error.message || "The Circle could not save this draw.";
       return;
     }
@@ -347,14 +349,17 @@
     setPhase("resting");
   }
 
-  function setActionState(action, button) {
+  async function setActionState(action, button) {
+    if (button.disabled) return;
+    button.disabled = true;
+    try {
     if (action === "begin") {
       if (!circleFateDemo) {
         modalStatus.textContent = "Open Circle of Fate from an active Reading Circle.";
         return;
       }
       try {
-        const result = circleFateDemo.confirm(state.drawId, state.selected?.id);
+        const result = await circleFateDemo.confirm(state.drawId, state.selected?.id);
         state.begun = true;
         button.setAttribute("aria-pressed", "true");
         button.textContent = "Begin Our Chapter · Chosen";
@@ -371,8 +376,8 @@
         return;
       }
       try {
-        if (state.saved) circleFateDemo.unreserve(state.selected.id);
-        else circleFateDemo.reserve(state.selected.id);
+        if (state.saved) await circleFateDemo.unreserve(state.selected.id);
+        else await circleFateDemo.reserve(state.selected.id);
         state.saved = !state.saved;
         button.setAttribute("aria-pressed", String(state.saved));
         button.textContent = state.saved ? "Reserved · Another Chapter" : "Reserve for Another Chapter";
@@ -389,6 +394,9 @@
       closeModalImmediately();
       setPhase("selected");
       startShuffle();
+    }
+    } finally {
+      button.disabled = false;
     }
   }
 

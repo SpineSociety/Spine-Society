@@ -1,246 +1,164 @@
-import {
-  DEFAULT_PERMISSIONS,
-  buildNextReadRecord,
-  buildFinishedReadRecord,
-  buildSelectionRecord,
-  uniqueEligibleBooks,
-  unbiasedIndex,
-} from "./circle-fate-domain.mjs";
-
-const circlePath = (clubId, tail = "") =>
-  `clubs/${clubId}${tail ? `/${tail}` : ""}`;
+import { DEFAULT_PERMISSIONS } from "./circle-fate-domain.mjs";
+import { bookIdentity, unifiedEligibleBooks, sourceFields } from "./circle-fate-unified.mjs";
 
 export function createCircleFateRtdb({
-  database,
-  ref,
-  get,
-  onValue,
-  set,
-  remove,
-  runTransaction,
-  update,
-  routePath = (path) => path,
-  uid,
-  clubId,
-  now = () => Date.now(),
+  database, ref, get, onValue, set, remove, runTransaction, update,
+  routePath = path => path, uid, clubId, now = () => Date.now(),
   makeId = () => globalThis.crypto.randomUUID().replaceAll("-", ""),
 }) {
-  if (!database || !ref || !get || !onValue || !set || !remove || !runTransaction || !update || !uid || !clubId) {
-    throw new TypeError("Circle of Fate requires an authenticated Firebase RTDB session.");
+  if (!database || !uid || !clubId) throw new TypeError("An authenticated Circle session is required.");
+  const dbRef = (tail = "") => ref(database, routePath(`clubs/${clubId}${tail ? `/${tail}` : ""}`));
+  const value = async tail => (await get(dbRef(tail))).val();
+  const fatePath = "societyRoom/circleOfFate";
+  async function load() {
+    const paths = ["collection", `${fatePath}/nominations`, `${fatePath}/draws`,
+      `${fatePath}/reservations`, `${fatePath}/permissions`, "booksRead", "nextRead",
+      "societyRoom/nextSharedRead", "societyRoom/nominations", "societyRoom/selections", `${fatePath}/bookClaims`];
+    const [collection, nominations, draws, reservations, permissions, booksRead, currentRead,
+      queuedRead, societyNominations, selections, claims] = await Promise.all(paths.map(value));
+    return {
+      collection: collection || {}, nominations: nominations || {},
+      societyNominations: societyNominations || {}, selections: selections || {}, claims: claims || {},
+      reservations: reservations || {}, booksRead: booksRead || {},
+      currentRead, queuedRead,
+      fate: { nominations: nominations || {}, draws: draws || {}, reservations: reservations || {},
+        permissions: permissions || {} },
+    };
   }
-  const dbRef = (tail = "") => ref(database, routePath(circlePath(clubId, tail)));
-  const getValue = async (tail) => (await get(dbRef(tail))).val();
-  const transactionWithLiveSnapshot = (tail, updateCurrent) => new Promise((resolve, reject) => {
-    let unsubscribe;
-    let started = false;
-    unsubscribe = onValue(
-      dbRef(tail),
-      async () => {
-        if (started) return;
-        started = true;
-        try {
-          const result = await runTransaction(dbRef(tail), updateCurrent);
-          unsubscribe?.();
-          resolve(result);
-        } catch (error) {
-          unsubscribe?.();
-          reject(error);
-        }
-      },
-      (error) => {
-        unsubscribe?.();
-        reject(error);
-      },
-    );
-  });
-  const requireUniqueEligibleBook = async (bookId) => {
-    const [collection, nominations, reservations, booksRead, currentRead, queuedRead] = await Promise.all([
-      getValue("collection"),
-      getValue("societyRoom/circleOfFate/nominations"),
-      getValue("societyRoom/circleOfFate/reservations"),
-      getValue("booksRead"),
-      getValue("nextRead"),
-      getValue("societyRoom/nextSharedRead"),
-    ]);
-    const pool = uniqueEligibleBooks({
-      collection,
-      nominations,
-      booksRead,
-      currentRead,
-      queuedRead,
-      reservations,
-    });
-    const book = pool.find((candidate) => candidate.id === String(bookId));
+  async function eligible(id) {
+    const state = await load();
+    const book = unifiedEligibleBooks(state).find(book => book.id === id);
     if (!book) throw new Error("That book is no longer eligible in this Circle.");
-    return book;
-  };
-
+    return { book, state };
+  }
+  function attribution(book) {
+    return { bookId: book.id, bookKey: book.bookKey, title: book.title, author: book.author,
+      nominatedByUid: book.nominatedByUid || "", nominatedByName: book.nominatedByName || "",
+      ...sourceFields(book) };
+  }
+  function claim(book, state, at, drawId) {
+    return { bookId: book.id, bookKey: book.bookKey, title: book.title, author: book.author,
+      ...sourceFields(book), state, by: uid, at, ...(drawId ? { drawId } : {}) };
+  }
+  async function save(changes) {
+    try {
+      // A single multi-location update is accepted or rejected atomically.
+      // Per-record rules inspect both the stored and proposed sibling state.
+      await update(dbRef(), changes);
+    } catch (error) {
+      throw new Error("The Circle changed or your permissions no longer allow this action. Nothing was overwritten.",
+        { cause: error });
+    }
+  }
+  async function confirm(drawId, id, { voting = false } = {}) {
+    const { book, state } = await eligible(id);
+    if (state.queuedRead) throw new Error("A queued read is already set. Nothing was overwritten.");
+    if (!voting) {
+      const draw = state.fate.draws[drawId];
+      if (!draw || draw.bookId !== book.id) throw new Error("A saved matching Fate draw is required.");
+    }
+    const at = now();
+    const record = {
+      ...attribution(book), setBy: uid, setAt: at,
+      ...(voting ? { selectionMethod: "voting" } : { sourceCircleOfFateDrawId: drawId }),
+    };
+    // Voting retains the existing queue-first behavior; Fate fills an empty current slot.
+    const target = voting || state.currentRead ? "societyRoom/nextSharedRead" : "nextRead";
+    if (target !== "nextRead") Object.assign(record, { selectedBy: uid, selectedAt: at });
+    const changes = {
+      [target]: record,
+      [`${fatePath}/bookClaims/${book.bookKey}`]: claim(book, "selected", at, drawId),
+    };
+    if (book.sourceNominationId) changes[`societyRoom/selections/${book.sourceNominationId}`] =
+      { selectedBy: uid, selectedAt: at };
+    await save(changes);
+    return { target: target === "nextRead" ? "current" : "queued", book };
+  }
   return {
-    async load() {
-      const [collection, nominations, draws, reservations, permissions, booksRead, currentRead, queuedRead] = await Promise.all([
-        getValue("collection"),
-        getValue("societyRoom/circleOfFate/nominations"),
-        getValue("societyRoom/circleOfFate/draws"),
-        getValue("societyRoom/circleOfFate/reservations"),
-        getValue("societyRoom/circleOfFate/permissions"),
-        getValue("booksRead"),
-        getValue("nextRead"),
-        getValue("societyRoom/nextSharedRead"),
-      ]);
-      return {
-        collection: collection || {},
-        fate: {
-          nominations: nominations || {},
-          draws: draws || {},
-          reservations: reservations || {},
-          permissions: permissions || {},
-        },
-        booksRead: booksRead || {},
-        currentRead: currentRead || null,
-        queuedRead: queuedRead || null,
-      };
-    },
-
+    load,
     async initializeDefaultPermissions() {
-      const [ownerUid, role, current] = await Promise.all([
-        getValue("access/ownerUid"),
-        getValue(`access/members/${uid}/role`),
-        getValue("societyRoom/circleOfFate/permissions"),
-      ]);
-      if (ownerUid !== uid || role !== "owner") {
-        if (!current) throw new Error("The Circle owner must initialize Circle of Fate permissions first.");
-        return current;
+      if (await value("access/ownerUid") !== uid || await value(`access/members/${uid}/role`) !== "owner") {
+        throw new Error("Only the Circle Owner can initialize these settings.");
       }
-      if (current && Object.keys(current).some((action) => !Object.hasOwn(DEFAULT_PERMISSIONS, action))) {
-        throw new Error("Circle of Fate has unsupported permission keys; ask the owner to review its settings.");
-      }
-      const normalized = { ...DEFAULT_PERMISSIONS, ...(current || {}) };
-      for (const [action, value] of Object.entries(normalized)) {
-        if (!["allMembers", "ownerOnly"].includes(value)) {
-          throw new Error(`Circle of Fate has an invalid ${action} permission.`);
-        }
-      }
-      if (JSON.stringify(current || {}) !== JSON.stringify(normalized)) {
-        await set(dbRef("societyRoom/circleOfFate/permissions"), normalized);
-      }
-      return normalized;
+      // A transaction preserves custom settings saved by another owner session.
+      const result = await runTransaction(dbRef(`${fatePath}/permissions`), current =>
+        current === null ? { ...DEFAULT_PERMISSIONS } : undefined);
+      return result.snapshot.val();
     },
-
+    // Kept for old integrations; the application only exposes the Society Shelf form.
     nominate(bookId, book, nominatedByName = "Circle member") {
-      const nomination = {
-        bookId: String(bookId),
-        title: String(book?.title || ""),
-        author: String(book?.author || ""),
-        nominatedByUid: uid,
-        nominatedByName: String(nominatedByName).slice(0, 80),
-        createdAt: now(),
-      };
-      return set(dbRef(`societyRoom/circleOfFate/nominations/${bookId}`), nomination);
+      return set(dbRef(`${fatePath}/nominations/${bookId}`), {
+        bookId, title: book.title, author: book.author, nominatedByUid: uid, nominatedByName, createdAt: now(),
+      });
     },
-
-    async draw(bookId, drawId = makeId()) {
-      const book = await requireUniqueEligibleBook(bookId);
-      const record = buildSelectionRecord({ drawId, book, uid, now: now() });
-      await set(dbRef(`societyRoom/circleOfFate/draws/${drawId}`), record);
+    async draw(id, drawId = makeId()) {
+      const { book } = await eligible(id);
+      await set(dbRef(`${fatePath}/draws/${drawId}`), {
+        ...attribution(book), selectedBy: uid, selectedAt: now(),
+      });
       return { drawId, book };
     },
-
-    async confirm(drawId, bookId) {
-      const book = await requireUniqueEligibleBook(bookId);
-      const nextRead = buildNextReadRecord({ book, drawId, uid, now: now() });
-      if (await getValue("societyRoom/nextSharedRead")) {
-        throw new Error("A queued read is already set. Nothing was overwritten.");
-      }
-      const currentResult = await transactionWithLiveSnapshot("nextRead", (current) =>
-        current === null ? nextRead : undefined);
-      if (currentResult.committed) return { target: "current", book };
-      const queued = {
-        ...nextRead,
-        selectedBy: uid,
-        selectedAt: now(),
-      };
-      const queuedResult = await transactionWithLiveSnapshot(
-        "societyRoom/nextSharedRead",
-        (current) => current === null ? queued : undefined,
-      );
-      if (!queuedResult.committed) throw new Error("A current or queued read is already set. Nothing was overwritten.");
-      return { target: "queued", book };
+    confirm,
+    async confirmNomination(nominationId) {
+      const state = await load();
+      const nomination = state.societyNominations[nominationId];
+      if (!nomination) throw new Error("This nomination is no longer available.");
+      const key = bookIdentity(nomination.title, nomination.author);
+      const book = unifiedEligibleBooks(state).find(book => book.bookKey === key);
+      if (!book) throw new Error("This book has already been chosen, reserved, or completed.");
+      return confirm(null, book.id, { voting: true });
     },
-
     async beginQueuedRead() {
-      const queued = await getValue("societyRoom/nextSharedRead");
-      if (!queued?.sourceCircleOfFateDrawId || !queued?.sourceCollectionBookId) {
-        throw new Error("There is no Circle of Fate read waiting to begin.");
-      }
-      if (await getValue("nextRead")) throw new Error("A current read is already active. Nothing was overwritten.");
-      await update(dbRef(), {
-        nextRead: { ...queued, setBy: uid, setAt: now() },
-        "societyRoom/nextSharedRead": null,
-      });
-      return { ...queued, setBy: uid };
+      const queued = await value("societyRoom/nextSharedRead");
+      if (!queued) throw new Error("There is no shared read waiting to begin.");
+      if (await value("nextRead")) throw new Error("A current read is already active. Nothing was overwritten.");
+      const current = { ...queued, setBy: uid, setAt: now() };
+      await save({ nextRead: current, "societyRoom/nextSharedRead": null });
+      return current;
     },
-
     async finishCurrentRead() {
-      const current = await getValue("nextRead");
-      if (!current?.sourceCircleOfFateDrawId || !current?.sourceCollectionBookId) {
-        throw new Error("The current read is not a Circle of Fate selection.");
+      const current = await value("nextRead");
+      if (!current?.bookKey || !current?.bookId) {
+        // Legacy saved Fate reads retain their source; no migration is performed.
+        if (!current?.sourceCircleOfFateDrawId || !current?.sourceCollectionBookId) {
+          throw new Error("The current read has no Circle of Fate source.");
+        }
+        const entryId = `fate_${current.sourceCollectionBookId}`;
+        await save({
+          [`booksRead/${entryId}`]: { ...current, finishedAt: now(), finishedBy: uid },
+          nextRead: null,
+        });
+        return { entryId };
       }
-      const [collection, draw, nomination] = await Promise.all([
-        getValue(`collection/${current.sourceCollectionBookId}`),
-        getValue(`societyRoom/circleOfFate/draws/${current.sourceCircleOfFateDrawId}`),
-        getValue(`societyRoom/circleOfFate/nominations/${current.sourceCircleFateNominationBookId}`),
-      ]);
-      if (!collection || !draw || !nomination) {
-        throw new Error("The Circle of Fate source record is missing. Nothing was finished.");
-      }
-      const book = {
-        ...collection,
-        ...current,
-        id: current.sourceCollectionBookId,
-        nominatedByUid: current.nominatedByUid ||
-          nomination.nominatedByUid,
-        nominatedByName: current.nominatedByName ||
-          nomination.nominatedByName,
-      };
-      const record = buildFinishedReadRecord({
-        book,
-        drawId: current.sourceCircleOfFateDrawId,
-        uid,
-        now: now(),
+      const at = now();
+      const entryId = `unified_${current.bookId}`;
+      const record = { ...current, finishedAt: at, finishedBy: uid };
+      await save({
+        [`booksRead/${entryId}`]: record, nextRead: null,
+        [`${fatePath}/bookClaims/${current.bookKey}`]: {
+          ...(await value(`${fatePath}/bookClaims/${current.bookKey}`)),
+          state: "finished", by: uid, at,
+        },
       });
-      const entryId = `fate_${book.id}`;
-      await set(dbRef(`booksRead/${entryId}`), record);
-      await transactionWithLiveSnapshot("nextRead", (value) =>
-        value?.sourceCircleOfFateDrawId === current.sourceCircleOfFateDrawId ? null : undefined);
-      const currentAfter = await getValue("nextRead");
-      if (currentAfter) {
-        throw new Error(
-          `The current read changed while it was being finished. Its history was preserved. ` +
-          `(expected ${current.sourceCircleOfFateDrawId}; found ${currentAfter.sourceCircleOfFateDrawId || "another read"})`,
-        );
-      }
       return { entryId, record };
     },
-
-    async reserve(bookId, book) {
-      const verifiedBook = await requireUniqueEligibleBook(bookId);
-      const reservation = {
-        bookId: String(bookId),
-        title: verifiedBook.title,
-        author: verifiedBook.author,
-        reservedBy: uid,
-        reservedAt: now(),
-      };
-      await set(dbRef(`societyRoom/circleOfFate/reservations/${bookId}`), reservation);
+    async reserve(id) {
+      const { book } = await eligible(id);
+      const at = now();
+      const reservation = { ...attribution(book), reservedBy: uid, reservedAt: at };
+      await save({
+        [`${fatePath}/reservations/${id}`]: reservation,
+        [`${fatePath}/bookClaims/${book.bookKey}`]: claim(book, "reserved", at),
+      });
       return reservation;
     },
-
-    unreserve(bookId) {
-      return remove(dbRef(`societyRoom/circleOfFate/reservations/${bookId}`));
+    async unreserve(id) {
+      const reservation = await value(`${fatePath}/reservations/${id}`);
+      if (!reservation) throw new Error("This reservation is no longer present.");
+      const changes = { [`${fatePath}/reservations/${id}`]: null };
+      if (reservation.bookKey) changes[`${fatePath}/bookClaims/${reservation.bookKey}`] = null;
+      await save(changes);
     },
-
-    setPermissions(permissions) {
-      return set(dbRef("societyRoom/circleOfFate/permissions"), permissions);
-    },
+    setPermissions: permissions => set(dbRef(`${fatePath}/permissions`), permissions),
   };
 }

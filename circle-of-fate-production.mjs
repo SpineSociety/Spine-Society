@@ -6,6 +6,7 @@ import {
   uniqueEligibleBooks,
 } from "./circle-fate-domain.mjs";
 import { createCircleFateRtdb } from "./circle-fate-rtdb.mjs";
+import { unifiedEligibleBooks } from "./circle-fate-unified.mjs";
 
 const ACCESS_VALUES = new Set(["allMembers", "ownerOnly"]);
 
@@ -102,14 +103,7 @@ export function createCircleFateHost({
 
   function eligibleBooks() {
     if (!snapshot || !permissionsReady()) return [];
-    return uniqueEligibleBooks({
-      collection: snapshot.collection,
-      nominations: snapshot.fate.nominations,
-      booksRead: snapshot.booksRead,
-      currentRead: snapshot.currentRead,
-      queuedRead: snapshot.queuedRead,
-      reservations: snapshot.fate.reservations,
-    });
+    return unifiedEligibleBooks(snapshot);
   }
 
   function syncBridge() {
@@ -188,42 +182,42 @@ export function createCircleFateHost({
       get isOwner() { return hasOwnerRole(); },
       can,
       randomIndex: size => unbiasedIndex(size),
-      draw(bookId) {
+      async draw(bookId) {
         requirePermission("shuffleBooks");
         const book = eligibleBooks().find(row => row.id === String(bookId));
         if (!book) throw new Error("That book is no longer eligible in this Circle.");
         const drawId = globalThis.crypto.randomUUID().replaceAll("-", "");
-        void runPersistentAction(
+        await runPersistentAction(
           `Saved ${book.title} as a Circle of Fate draw.`,
           () => repository.draw(book.id, drawId),
-        ).catch(() => {});
+        );
         return { drawId, book };
       },
-      confirm(drawId, bookId) {
+      async confirm(drawId, bookId) {
         requirePermission("confirmNextRead");
         const target = snapshot.currentRead ? "queued" : "current";
-        void runPersistentAction(
+        const result = await runPersistentAction(
           target === "queued" ? "Confirmed as the queued next read." : "Confirmed as the current read.",
           () => repository.confirm(drawId, bookId),
-        ).catch(() => {});
-        return { target };
+        );
+        return result;
       },
-      reserve(bookId) {
+      async reserve(bookId) {
         requirePermission("reserveBooks");
         const book = eligibleBooks().find(row => row.id === String(bookId));
         if (!book) throw new Error("That book is no longer eligible in this Circle.");
-        void runPersistentAction(
+        await runPersistentAction(
           `${book.title} was reserved for another chapter.`,
           () => repository.reserve(book.id, book),
-        ).catch(() => {});
+        );
         return true;
       },
-      unreserve(bookId) {
+      async unreserve(bookId) {
         requirePermission("reserveBooks");
-        void runPersistentAction(
+        await runPersistentAction(
           "The reservation was released.",
           () => repository.unreserve(String(bookId)),
-        ).catch(() => {});
+        );
         return true;
       },
       refresh() {
@@ -374,6 +368,9 @@ export function createCircleFateHost({
       "societyRoom/circleOfFate/nominations",
       "societyRoom/circleOfFate/draws",
       "societyRoom/circleOfFate/reservations",
+      "societyRoom/nominations",
+      "societyRoom/selections",
+      "societyRoom/circleOfFate/bookClaims",
     ];
     for (const [index, path] of paths.entries()) {
       const key = `circle-fate-host-${index}`;
@@ -496,5 +493,6 @@ export function createCircleFateHost({
     releaseReservation: (clubId, bookId) => runCircleAction(clubId, repo => repo.unreserve(String(bookId))),
     beginQueuedRead: clubId => runCircleAction(clubId, repo => repo.beginQueuedRead()),
     finishCurrentRead: clubId => runCircleAction(clubId, repo => repo.finishCurrentRead()),
+    confirmNomination: (clubId, nominationId) => runCircleAction(clubId, repo => repo.confirmNomination(nominationId)),
   };
 }
