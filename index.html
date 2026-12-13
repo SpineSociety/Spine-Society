@@ -1567,35 +1567,22 @@
   </div>
 
 </section>
-<section id="circleOfFateScreen" class="screen circle-of-fate-host-screen" aria-labelledby="circleOfFatePageTitle">
+<section id="circleOfFateScreen" class="screen circle-of-fate-host-screen" aria-label="The Circle of Fate">
   <div class="cf-host-page">
-    <header class="cf-host-topbar">
-      <button type="button" class="cf-back-button" data-cf-action="back">← Back to Circle</button>
-      <div>
-        <p class="cf-eyebrow">THE SPINE SOCIETY</p>
-        <h1 id="circleOfFatePageTitle">Circle of Fate</h1>
-      </div>
-      <div class="cf-circle-identity">
-        <strong id="circleOfFateClubName">Reading Circle</strong>
-        <span id="circleOfFateMemberRole"></span>
-      </div>
-    </header>
-    <div class="cf-host-layout">
-      <aside class="cf-control-panel" aria-label="Circle of Fate controls">
+    <iframe id="circleOfFateFrame" class="cf-scene-frame" title="Circle of Fate bookcase and shuffle" src="about:blank"></iframe>
+    <div id="circleOfFateSettingsModal" class="cf-settings-modal" hidden>
+      <div class="cf-settings-scrim" data-cf-action="close-settings"></div>
+      <section class="cf-settings-dialog" role="dialog" aria-modal="true" aria-labelledby="circleOfFateSettingsTitle">
+        <div class="cf-settings-head">
+          <div>
+            <p class="cf-eyebrow">OWNER SETTINGS</p>
+            <h2 id="circleOfFateSettingsTitle">Circle of Fate Permissions</h2>
+          </div>
+          <button type="button" class="cf-settings-close" data-cf-action="close-settings" aria-label="Close Circle of Fate settings">×</button>
+        </div>
         <p id="circleOfFateStatus" class="cf-status" role="status" aria-live="polite"></p>
         <section id="circleOfFateSetup" class="cf-panel-section" hidden></section>
         <section class="cf-panel-section">
-          <h2>Nominate a book</h2>
-          <p id="circleOfFateNominationNote" class="cf-help"></p>
-          <form id="circleOfFateNominationForm" data-cf-form="nomination" hidden>
-            <label for="circleOfFateBookChoice">From this Circle’s collection</label>
-            <select id="circleOfFateBookChoice" name="bookId" required></select>
-            <button class="cf-button" type="submit">Add nomination</button>
-          </form>
-          <ul id="circleOfFateNominations" class="cf-list"></ul>
-        </section>
-        <section class="cf-panel-section">
-          <h2>Circle permissions</h2>
           <p id="circleOfFateSettingsNote" class="cf-help"></p>
           <form id="circleOfFateSettingsForm" data-cf-form="permissions" hidden>
             <label for="cfPermissionNominate">Nominate books</label>
@@ -1618,27 +1605,13 @@
               <option value="ownerOnly">Owner Only</option>
               <option value="allMembers">All Members</option>
             </select>
-            <button class="cf-button" type="submit">Save permissions</button>
+            <div class="cf-settings-actions">
+              <button class="cf-button" type="submit">Save permissions</button>
+              <button class="cf-button cf-button-secondary" type="button" data-cf-action="close-settings">Close</button>
+            </div>
           </form>
         </section>
-        <section class="cf-panel-section">
-          <h2>Shared reading</h2>
-          <div class="cf-read-state"><span>Current</span><div id="circleOfFateCurrentRead"></div></div>
-          <div class="cf-read-state"><span>Queued</span><div id="circleOfFateQueuedRead"></div></div>
-          <p id="circleOfFateReadingNote" class="cf-help"></p>
-          <button class="cf-button" type="button" data-cf-action="begin-queued" hidden>Begin queued read</button>
-          <button class="cf-button cf-button-secondary" type="button" data-cf-action="finish-current" hidden>Finish this Circle of Fate read</button>
-        </section>
-        <section class="cf-panel-section">
-          <h2>Reserved books</h2>
-          <ul id="circleOfFateReservations" class="cf-list"></ul>
-        </section>
-        <section class="cf-panel-section">
-          <h2>Circle of Fate history</h2>
-          <ul id="circleOfFateHistory" class="cf-list"></ul>
-        </section>
-      </aside>
-      <iframe id="circleOfFateFrame" class="cf-scene-frame" title="Circle of Fate bookcase and shuffle" src="about:blank"></iframe>
+      </section>
     </div>
   </div>
 </section>

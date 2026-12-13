@@ -1,5 +1,5 @@
 #mainApp:has(#circleOfFateScreen.active) {
-  background: #241510 !important;
+  background: #301b14 !important;
 }
 
 body:has(#circleOfFateScreen.active) #mainNav {
@@ -17,43 +17,71 @@ body:has(#circleOfFateScreen.active) #mainNav {
   min-height: 100dvh;
   margin: 0 !important;
   padding: 0 !important;
-  background: #241510;
+  background: #301b14;
 }
 
 .cf-host-page {
+  position: relative;
+  width: 100%;
   min-height: 100dvh;
+  margin: 0;
+  padding: 0;
   color: #f0e5d0;
-  background:
-    radial-gradient(ellipse at 50% -10%, rgba(130, 76, 51, .25), transparent 55%),
-    #241510;
+  background: #301b14;
   font-family: Georgia, "Times New Roman", serif;
 }
 
-.cf-host-topbar {
-  min-height: 76px;
+.cf-scene-frame {
+  display: block;
+  width: 100%;
+  height: 100dvh;
+  min-height: 100dvh;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: #301b14;
+}
+
+.cf-settings-modal[hidden] {
+  display: none !important;
+}
+
+.cf-settings-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
   display: grid;
-  grid-template-columns: minmax(120px, 1fr) auto minmax(120px, 1fr);
-  align-items: center;
-  gap: 14px;
-  padding: max(12px, env(safe-area-inset-top)) max(18px, env(safe-area-inset-right)) 12px max(18px, env(safe-area-inset-left));
-  border-bottom: 1px solid rgba(189, 155, 91, .4);
-  background: linear-gradient(90deg, #1b100d, #3c211b 50%, #1b100d);
+  place-items: center;
+  padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
 }
 
-.cf-back-button {
-  justify-self: start;
-  min-height: 42px;
-  padding: 0 14px;
-  border: 1px solid rgba(189, 155, 91, .7);
-  border-radius: 2px 10px 2px 10px;
-  color: #f1dfbd;
-  background: #492330;
-  font: 13px Georgia, "Times New Roman", serif;
-  cursor: pointer;
+.cf-settings-scrim {
+  position: absolute;
+  inset: 0;
+  background: rgba(16, 8, 6, .76);
+  backdrop-filter: blur(3px);
 }
 
-.cf-host-topbar > div:nth-child(2) {
-  text-align: center;
+.cf-settings-dialog {
+  position: relative;
+  z-index: 1;
+  width: min(100%, 400px);
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+  border: 1px solid rgba(189, 155, 91, .62);
+  border-radius: 4px;
+  background: linear-gradient(155deg, rgba(64, 34, 26, .98), rgba(32, 18, 14, .99));
+  box-shadow: 0 18px 40px rgba(0, 0, 0, .55), inset 0 1px rgba(255, 224, 169, .08);
+}
+
+.cf-settings-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 15px 16px 12px;
+  border-bottom: 1px solid rgba(185, 145, 79, .26);
 }
 
 .cf-eyebrow {
@@ -63,62 +91,34 @@ body:has(#circleOfFateScreen.active) #mainNav {
   letter-spacing: .2em;
 }
 
-.cf-host-topbar h1 {
+.cf-settings-head h2 {
   margin: 0;
   color: #f0e3ca;
-  font: 500 25px/1.1 "Palatino Linotype", "Book Antiqua", Georgia, serif;
+  font: 500 20px/1.15 "Palatino Linotype", "Book Antiqua", Georgia, serif;
 }
 
-.cf-circle-identity {
-  justify-self: end;
-  min-width: 0;
-  text-align: right;
-}
-
-.cf-circle-identity strong,
-.cf-circle-identity span {
-  display: block;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.cf-circle-identity strong {
-  color: #efdfbd;
-  font-size: 14px;
-}
-
-.cf-circle-identity span {
-  margin-top: 3px;
-  color: #c2ab7b;
-  font-size: 11px;
-}
-
-.cf-host-layout {
-  display: grid;
-  grid-template-columns: minmax(290px, 350px) minmax(0, 1fr);
-  align-items: start;
-  gap: 18px;
-  width: min(100%, 1600px);
-  margin: 0 auto;
-  padding: 18px max(18px, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-left));
-}
-
-.cf-control-panel {
-  min-width: 0;
-  overflow: hidden;
-  border: 1px solid rgba(185, 145, 79, .5);
-  border-radius: 3px;
-  background: linear-gradient(150deg, rgba(75, 42, 31, .96), rgba(35, 20, 15, .98));
-  box-shadow: 0 12px 28px rgba(0, 0, 0, .32), inset 0 1px rgba(255, 224, 169, .06);
+.cf-settings-close {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border: 1px solid rgba(189, 155, 91, .52);
+  border-radius: 2px 8px 2px 8px;
+  color: #f0dfbd;
+  background: rgba(73, 31, 44, .75);
+  font: 20px/1 Georgia, serif;
+  cursor: pointer;
 }
 
 .cf-status {
   margin: 0;
-  padding: 11px 14px;
-  border-bottom: 1px solid rgba(185, 145, 79, .28);
+  padding: 10px 16px;
+  border-bottom: 1px solid rgba(185, 145, 79, .22);
   color: #d7c69f;
   font: 12px/1.45 Georgia, "Times New Roman", serif;
+}
+
+.cf-status:empty {
+  display: none;
 }
 
 .cf-status[data-kind="success"] { color: #c9d6a7; }
@@ -126,20 +126,14 @@ body:has(#circleOfFateScreen.active) #mainNav {
 .cf-status[data-kind="error"] { color: #efb5a6; }
 
 .cf-panel-section {
-  padding: 14px;
+  padding: 14px 16px 16px;
   border-bottom: 1px solid rgba(185, 145, 79, .2);
 }
 
 .cf-panel-section:last-child { border-bottom: 0; }
 
-.cf-panel-section h2 {
-  margin: 0 0 9px;
-  color: #e8d2a8;
-  font: 500 18px/1.2 "Palatino Linotype", "Book Antiqua", Georgia, serif;
-}
-
 .cf-panel-section p {
-  margin: 5px 0 10px;
+  margin: 0 0 10px;
   color: #cdbd9e;
   font: 12px/1.45 Georgia, "Times New Roman", serif;
 }
@@ -166,7 +160,7 @@ body:has(#circleOfFateScreen.active) #mainNav {
 
 .cf-panel-section select:focus-visible,
 .cf-panel-section button:focus-visible,
-.cf-back-button:focus-visible {
+.cf-settings-close:focus-visible {
   outline: 2px solid #e2c27f;
   outline-offset: 2px;
 }
@@ -177,11 +171,17 @@ body:has(#circleOfFateScreen.active) #mainNav {
   cursor: not-allowed;
 }
 
+.cf-settings-actions {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px;
+  margin-top: 14px;
+}
+
 .cf-button {
   width: 100%;
   min-height: 40px;
-  margin-top: 10px;
-  padding: 9px 12px;
+  padding: 9px 14px;
   border: 1px solid #b89a5e;
   border-radius: 2px 9px 2px 9px;
   color: #f3e4c4;
@@ -195,124 +195,120 @@ body:has(#circleOfFateScreen.active) #mainNav {
   background: rgba(34, 20, 16, .72);
 }
 
-.cr-circle-fate-entry {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 16px;
-  border: 1px solid rgba(189, 155, 91, .43);
-  background:
-    radial-gradient(ellipse at 100% 0%, rgba(126, 75, 46, .24), transparent 55%),
-    linear-gradient(140deg, rgba(48, 29, 22, .98), rgba(30, 19, 16, .96));
-}
-
-.cr-circle-fate-entry h2 { margin-bottom: 5px; }
-.cr-circle-fate-entry p:not(.cr-kicker) {
-  max-width: 480px;
-  margin: 0;
-  color: #c8b797;
-  font: 13px/1.5 Georgia, "Times New Roman", serif;
-}
-
-.cr-circle-fate-button {
-  min-height: 42px;
-  padding: 9px 15px;
-  border: 1px solid #b89a5e;
-  border-radius: 2px 10px 2px 10px;
-  color: #f1dfbd;
-  background: linear-gradient(180deg, #67402c, #482b21);
-  font: 13px Georgia, "Times New Roman", serif;
-  cursor: pointer;
-}
-
-.cr-circle-fate-button:hover,
 .cf-button:hover,
-.cf-back-button:hover {
+.cf-settings-close:hover {
   filter: brightness(1.12);
 }
 
-.cf-list {
+/* Reading Circle Society Shelf refinements */
+.society-circle-integration .cr-shelf-head-tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.society-circle-integration .cr-fate-settings-trigger {
+  min-height: 28px;
+  padding: 4px 10px;
+  border: 1px solid rgba(189, 155, 91, .45);
+  border-radius: 999px;
+  color: #d8c295;
+  background: rgba(38, 23, 18, .72);
+  font: 11px/1.2 Georgia, "Times New Roman", serif;
+  letter-spacing: .04em;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.society-circle-integration .cr-fate-settings-trigger:hover {
+  border-color: rgba(214, 178, 108, .78);
+  color: #f2e1be;
+}
+
+.society-circle-integration .cr-fate-settings-trigger:focus-visible {
+  outline: 2px solid #e2c27f;
+  outline-offset: 2px;
+}
+
+.society-circle-integration .cr-finish-fate-read {
+  margin-top: 12px;
+}
+
+.society-circle-integration .cr-reserved-books {
+  margin-top: 14px;
+  padding: 12px 14px;
+  border: 1px solid rgba(189, 155, 91, .3);
+  border-radius: 4px;
+  background: rgba(30, 19, 16, .62);
+}
+
+.society-circle-integration .cr-reserved-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.society-circle-integration .cr-reserved-head span {
+  color: #c7a968;
+  font: 10px/1.2 Georgia, "Times New Roman", serif;
+  letter-spacing: .16em;
+}
+
+.society-circle-integration .cr-reserved-head small {
+  color: #b7a485;
+  font: italic 11px/1.2 Georgia, "Times New Roman", serif;
+}
+
+.society-circle-integration .cr-reserved-list {
   display: grid;
-  gap: 7px;
-  margin: 8px 0 0;
+  gap: 8px;
+  margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.cf-list li {
+.society-circle-integration .cr-reserved-list li {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  color: #ecdfc4;
-  font: 12px/1.35 Georgia, "Times New Roman", serif;
+  padding-top: 8px;
+  border-top: 1px solid rgba(185, 145, 79, .16);
 }
 
-.cf-list li > span { min-width: 0; }
-.cf-list small { display: block; margin-top: 2px; color: #bfae90; font-size: 11px; }
-
-.cf-text-button {
-  flex: none;
-  padding: 5px 8px;
-  border: 1px solid rgba(187, 153, 96, .48);
-  border-radius: 2px;
-  color: #e1c78f;
-  background: transparent;
-  font: 11px Georgia, "Times New Roman", serif;
+.society-circle-integration .cr-reserved-list li:first-child {
+  padding-top: 0;
+  border-top: 0;
 }
 
-.cf-read-state {
-  display: grid;
-  grid-template-columns: 62px minmax(0, 1fr);
-  gap: 8px;
-  padding: 9px 0;
-  border-top: 1px solid rgba(185, 145, 79, .18);
-  color: #cbb88e;
-  font-size: 11px;
-}
-
-.cf-read-state div { min-width: 0; color: #efe0c1; }
-.cf-read-state strong { display: block; font-weight: 500; }
-.cf-read-state small { display: block; margin-top: 3px; color: #bfae90; }
-
-.cf-scene-frame {
-  display: block;
-  width: 100%;
+.society-circle-integration .cr-reserved-list li > span {
   min-width: 0;
-  height: min(1000px, calc(100dvh - 112px));
-  min-height: 720px;
-  border: 1px solid rgba(185, 145, 79, .5);
-  border-radius: 3px;
-  background: #301b14;
-  box-shadow: 0 12px 28px rgba(0, 0, 0, .4);
 }
 
-@media (max-width: 820px) {
-  .cf-host-layout {
-    grid-template-columns: minmax(0, 1fr);
-    padding: 12px max(12px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
-  }
-
-  .cf-control-panel { order: 0; }
-  .cf-scene-frame { order: 1; height: 900px; min-height: 760px; }
+.society-circle-integration .cr-reserved-list strong {
+  display: block;
+  color: #efe1c4;
+  font: 500 13px/1.3 Georgia, "Times New Roman", serif;
 }
 
-@media (max-width: 520px) {
-  .cf-host-topbar {
-    grid-template-columns: 1fr auto;
-    gap: 8px;
-    padding-right: max(12px, env(safe-area-inset-right));
-    padding-left: max(12px, env(safe-area-inset-left));
-  }
+.society-circle-integration .cr-reserved-list small {
+  display: block;
+  margin-top: 2px;
+  color: #bca889;
+  font: 11px/1.3 Georgia, "Times New Roman", serif;
+}
 
-  .cf-host-topbar > div:nth-child(2) { display: none; }
-  .cf-circle-identity { max-width: 48vw; }
-  .cf-circle-identity strong { font-size: 12px; }
-  .cf-back-button { min-height: 40px; padding: 0 10px; font-size: 12px; }
-  .cf-host-layout { gap: 12px; }
-  .cf-scene-frame { height: 900px; }
-  .cr-circle-fate-entry { grid-template-columns: minmax(0, 1fr); }
-  .cr-circle-fate-button { width: 100%; }
+.society-circle-integration .cr-reserved-list .cr-text-button {
+  width: auto;
+  flex: none;
+  min-height: 32px;
+  padding: 5px 12px;
+  font-size: 11px;
+  white-space: nowrap;
 }
 
 @media (prefers-reduced-motion: reduce) {

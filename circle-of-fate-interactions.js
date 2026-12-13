@@ -15,7 +15,12 @@
   const actions = document.querySelector("#book-actions");
   const modalStatus = document.querySelector("#modal-status");
   const selectedStage = document.querySelector(".selected-stage");
+  const settingsButton = document.querySelector("#fate-settings");
   const prefersReduced = matchMedia("(prefers-reduced-motion: reduce)");
+
+  function syncSettingsTrigger() {
+    if (settingsButton) settingsButton.hidden = !Boolean(circleFateDemo?.isOwner);
+  }
 
   // Shuffle foundation adapted from The Shelf of Fate: a flat track of seven
   // repeated loops glides once to a target slot and stays there (no re-centering
@@ -397,6 +402,16 @@
     if (state.sound) tone(523, .12, .01);
     status.textContent = state.sound ? "Sound is on for this visit." : "Sound is off.";
   });
+  if (settingsButton) {
+    settingsButton.addEventListener("click", () => {
+      if (window.parent !== window && circleFateDemo?.isOwner) {
+        window.parent.postMessage({
+          type: "circle-of-fate:open-settings",
+          clubId: new URLSearchParams(window.location.search).get("club"),
+        }, window.location.origin);
+      }
+    });
+  }
   document.querySelector("#back-circle").addEventListener("click", event => {
     if (window.parent !== window) {
       event.preventDefault();
@@ -429,6 +444,7 @@
   window.addEventListener("message", event => {
     if (event.source !== window.parent || event.origin !== window.location.origin ||
         event.data?.type !== "circle-of-fate:update") return;
+    syncSettingsTrigger();
     if (!state.busy && !state.selected) {
       rebuildTrack();
       setPhase("resting");
@@ -458,6 +474,7 @@
     }
   }
 
+  syncSettingsTrigger();
   rebuildTrack();
   applyRequestedView();
 })();

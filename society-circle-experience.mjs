@@ -262,6 +262,7 @@ export function renderSocietyCircleExperience(state) {
             <div class="cr-book-copy"><p class="cr-kicker">Reading together</p><h3>${escapeHtml(currentBook.title)}</h3><p class="cr-byline">${escapeHtml(currentBook.author || "Unknown author")}</p><p class="cr-chapter-goal">${chapterGoal}</p>
               <div class="cr-progress-label"><span>Shared progress · ${shared.participants} participating</span><strong>${shared.percent}%</strong></div>
               <div class="cr-progress cr-progress-shared" role="progressbar" aria-label="Shared reading progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${shared.percent}"><span style="width:${shared.percent}%"></span></div>
+              ${currentBook.sourceCircleOfFateDrawId && state.canConfirmFate ? `<button type="button" class="cr-text-button cr-finish-fate-read" data-action="finish-fate-read">Finish shared read</button>` : ""}
             </div>
           </article>` : `<div class="cr-empty-read">Your next shared story will appear here.</div>`}
           <div class="cr-individuals" id="circle-bookmarks" aria-label="Readers’ bookmarks">
@@ -279,21 +280,13 @@ export function renderSocietyCircleExperience(state) {
         </section>
 
         <section class="cr-section" id="society-shelf">
-          <div class="cr-section-head"><div><p class="cr-kicker">The Society Shelf</p><h2>What shall we read next?</h2></div><span class="cr-voting">VOTING OPEN</span></div>
+          <div class="cr-section-head"><div><p class="cr-kicker">The Society Shelf</p><h2>What shall we read next?</h2></div><div class="cr-shelf-head-tools"><span class="cr-voting">VOTING OPEN</span>${state.isOwner ? `<button type="button" class="cr-fate-settings-trigger" data-action="open-fate-settings" aria-label="Circle of Fate permissions and settings" title="Circle of Fate settings">⚙ Settings</button>` : ""}</div></div>
           <p class="cr-shelf-subtitle">A collection of possibilities, chosen together.</p>
           ${renderShelf(nominations)}
-          <div class="cr-shelf-actions"><button type="button" class="cr-nominate-button" data-action="open-nomination">＋ Nominate a book</button><button type="button" class="cr-draw-button" data-action="draw-book"${nominations.length && !state.nextSharedRead ? "" : " disabled"}>Draw a book</button></div>
+          <div class="cr-shelf-actions"><button type="button" class="cr-nominate-button" data-action="open-nomination">＋ Nominate a book</button><button type="button" class="cr-draw-button" data-action="open-circle-fate">Enter Circle of Fate</button></div>
           ${selectedNext ? `<div class="cr-next-read"><span>NEXT SHARED READ</span><strong>${escapeHtml(selectedNext.title)}</strong><small>The current read remains unchanged until the circle is ready.</small>${!currentBook ? `<button type="button" class="cr-start-next" data-action="start-next-read">Begin this shared read</button>` : ""}</div>` : ""}
+          ${(state.fateReservations || []).length ? `<div class="cr-reserved-books" aria-label="Reserved for another chapter"><div class="cr-reserved-head"><span>RESERVED FOR ANOTHER CHAPTER</span><small>${state.fateReservations.length} volume${state.fateReservations.length === 1 ? "" : "s"}</small></div><ul class="cr-reserved-list">${state.fateReservations.map(item => `<li><span><strong>${escapeHtml(item.title || "Reserved book")}</strong><small>${escapeHtml(item.author || "Unknown author")}</small></span>${state.canReserveFate ? `<button type="button" class="cr-text-button" data-action="release-fate-reservation" data-book-id="${escapeAttr(item.id)}">Release</button>` : ""}</li>`).join("")}</ul></div>` : ""}
           <p class="cr-shelf-footer">Let fate turn the next page.</p>
-        </section>
-
-        <section class="cr-section cr-circle-fate-entry" aria-labelledby="circle-fate-entry-title">
-          <div>
-            <p class="cr-kicker">A separate ritual for this Circle</p>
-            <h2 id="circle-fate-entry-title">Circle of Fate</h2>
-            <p>Choose from this Circle’s own collection. Its nominations and settings stay separate from your personal library and other Circles.</p>
-          </div>
-          <button type="button" class="cr-circle-fate-button" data-action="open-circle-fate">Enter Circle of Fate</button>
         </section>
 
         <section class="cr-section">
