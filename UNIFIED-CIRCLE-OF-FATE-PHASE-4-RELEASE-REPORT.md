@@ -53,6 +53,8 @@ All tests ran locally against fictional data and local Firebase emulators only (
 - **`tests/society-discussion-reply-authorization.mjs`:** Passed.
 - **`tests/profile-photo-emulator.test.mjs`:** Passed.
 - **`tests/shelf-fate-rules-emulator.test.mjs`:** Passed.
+- **`tests/library-arrangement-rules-emulator.mjs`:** Passed.
+- **Authenticated Society Room browser E2E:** Not completed. The existing script expects controls and forms from an older flow that are absent from the approved design. The rules-focused emulator and regression suites above passed; no product UI was changed to satisfy obsolete selectors.
 
 ## GitHub Pages Exclusions
 

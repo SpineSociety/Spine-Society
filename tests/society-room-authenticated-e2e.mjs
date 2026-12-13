@@ -410,7 +410,7 @@ async function openAs(user, { expectCircle = true } = {}) {
 }
 
 const rules = await readFile(
-  new URL("../rules/reader-release-1-3-circle-of-fate-candidate.json", import.meta.url),
+  new URL("../rules/reader-release-1-4-unified-nominations-candidate.json", import.meta.url),
   "utf8",
 );
 const environment = await initializeTestEnvironment({

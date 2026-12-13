@@ -1,6 +1,6 @@
 {
   "database": {
-    "rules": "rules/reader-release-1-2-society-room-candidate.json"
+    "rules": "rules/reader-release-1-4-unified-nominations-candidate.json"
   },
   "emulators": {
     "hub": {
