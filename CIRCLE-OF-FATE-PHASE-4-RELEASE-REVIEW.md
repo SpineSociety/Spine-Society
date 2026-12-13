@@ -97,6 +97,7 @@ diff test rejects changes outside the listed paths.
 
 The complete candidate file is `rules/reader-release-1-3-circle-of-fate-candidate.json`;
 the comparison baseline is `rules/reader-release-1-2-society-room-candidate.json`.
+Candidate SHA-256: `529d2b75e97aae28f61b2176896602a088ae80abe82e4a5cc541156ecae2c23e`.
 The exact changed leaf paths are:
 
 ```text
