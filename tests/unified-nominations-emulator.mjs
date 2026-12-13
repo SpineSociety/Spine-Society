@@ -157,5 +157,39 @@ try {
     await a.confirm("legacy-draw", "legacy");
     assert.equal((await get(ref(ownerDb, `${base}/nextRead`))).val().nominatedByName, "Earlier Owner");
   });
+  await check("cross-user beginQueuedRead, first bookmark startedAt, and legacy bypass denial", async () => {
+    // 1. Member confirms when confirmNextRead=allMembers; Owner can start the queued read.
+    await a.setPermissions({ ...DEFAULT_PERMISSIONS, confirmNextRead: "allMembers" });
+    await m.confirmNomination("one");
+    await a.beginQueuedRead();
+    assert.equal((await get(ref(ownerDb, `${base}/nextRead`))).val().title, "First Possibility");
+    // 2. Member saving first reading bookmark can record nextRead/startedAt once, but cannot overwrite it or sibling fields.
+    await assertSucceeds(update(ref(memberDb, base), {
+      [`societyRoom/bookmarks/${member}`]: { unit: "percentage", value: 25, total: 100, percent: 25, readKey: "shared_one", updatedAt: oldTime },
+      "nextRead/startedAt": oldTime,
+    }));
+    await assertFails(set(ref(memberDb, `${base}/nextRead/startedAt`), oldTime + 1));
+    await assertFails(set(ref(memberDb, `${base}/nextRead/title`), "Tampered"));
+    // 3. Finish read, then verify modified client cannot bypass bookClaims or ownerOnly via legacy nextSharedRead or legacy nextRead.
+    await a.finishCurrentRead();
+    await a.setPermissions({ ...DEFAULT_PERMISSIONS, confirmNextRead: "ownerOnly" });
+    await assertFails(set(ref(memberDb, `${base}/societyRoom/nextSharedRead`), {
+      sourceNominationId: "one", title: "First Possibility", author: "A. Fiction", selectedBy: member, selectedAt: oldTime,
+    }));
+    await assertFails(set(ref(memberDb, `${base}/nextRead`), {
+      title: "First Possibility", author: "A. Fiction", setAt: oldTime,
+    }));
+    // 4. Forged bookKey and standalone bookClaims writes are denied; special-character normalization matches RTDB rules.
+    await assertSucceeds(set(ref(memberDb, `${base}/societyRoom/nominations/special`),
+      nomination("The $100% [Book] #1 / A.B | C")));
+    await a.reserve("shared_special");
+    const specialKey = bookIdentity("The $100% [Book] #1 / A.B | C", "A. Fiction");
+    assert.equal((await get(ref(ownerDb, `${base}/societyRoom/circleOfFate/bookClaims/${specialKey}`))).val().state, "reserved");
+    await assertFails(set(ref(memberDb, `${base}/societyRoom/votes/special/${member}`), true));
+    await assertFails(set(ref(ownerDb, `${base}/societyRoom/circleOfFate/bookClaims/fake|key`), {
+      bookId: "shared_two", bookKey: "fake|key", title: "Second Possibility", author: "A. Fiction",
+      sourceNominationId: "two", state: "reserved", by: owner, at: oldTime,
+    }));
+  });
   console.log(`${passed} functionality and security scenarios passed.`);
 } finally { await environment.cleanup(); }

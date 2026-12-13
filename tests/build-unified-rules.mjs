@@ -92,7 +92,12 @@ function readWrite(node, postCircle, queued) {
   const moving = `${queuedNode}.child('bookKey').val() === ${val(n, "bookKey")} && !${postCircle}.child('societyRoom').child('nextSharedRead').exists()`;
   const drawMatch = `${F}.child('draws').child(${val(n, "sourceCircleOfFateDrawId")}).child('bookKey').val() === ${val(n, "bookKey")}`;
   const selection = `(${val(n, "selectionMethod")} === 'voting' || ${drawMatch})`;
-  const selectedMarker = `(!${child(n, "sourceNominationId")}.exists() || ${postCircle}.child('societyRoom').child('selections').child(${val(n, "sourceNominationId")}).child('selectedBy').val() === auth.uid)`;
+  const selectionRecord = `${postCircle}.child('societyRoom').child('selections').child(${val(n, "sourceNominationId")})`;
+  const existingSelectionAllowed = queued ? "false" : `((${moving}) || data.exists())`;
+  const selectedMarker = `(!${child(n, "sourceNominationId")}.exists() || ${selectionRecord}.child('selectedBy').val() === auth.uid || ((${existingSelectionAllowed}) && ${selectionRecord}.child('selectedBy').isString()))`;
+  const setByCheck = queued
+    ? `${val(n, "setBy")} === auth.uid`
+    : `(${val(n, "setBy")} === auth.uid || (data.exists() && ${val(n, "setBy")} === data.child('setBy').val()))`;
   const slotFree = queued
     ? free(n)
     : `((${free(n)} && !${queuedNode}.exists()) || (${moving}))`;
@@ -101,12 +106,24 @@ function readWrite(node, postCircle, queued) {
     : `${postCircle}.child('booksRead').child('unified_' + data.child('bookId').val()).child('bookKey').val() === data.child('bookKey').val()`;
   const unifiedWrite = `${member} && ${permission("confirmNextRead")} && ((!data.exists() && newData.exists() && ${child(n, "bookKey")}.isString() && ${slotFree}) || (data.child('bookKey').isString() && !newData.exists() && ${linkedDelete}))`;
   // Do not let a caller strip provenance to replace or delete a protected read.
-  node[".write"] = `((${unifiedWrite}) || (!data.child('bookKey').exists() && !newData.child('bookKey').exists() && (!data.exists() || !newData.exists()) && (${oldWrite})))`;
-  node[".validate"] = `((${child(n, "bookKey")}.exists() && ${unified(n)} && ${selection} && ${selectedMarker} && ${claimMatches(postCircle, n, "selected")} && ${val(n, "setBy")} === auth.uid && ${child(n, "setAt")}.isNumber() && ${val(n, "setAt")} >= 0 && ${val(n, "setAt")} <= now) || (!${child(n, "bookKey")}.exists() && (${oldValidate})))`;
+  // Legacy nextSharedRead fallback is delete-only (so pre-1.4 queued reads can still clear, while new queues require unified bookClaims).
+  // Legacy nextRead fallback blocks Fate draws without bookKey and blocks books already claimed in bookClaims.
+  const legacyWrite = queued
+    ? `(!data.child('bookKey').exists() && data.exists() && !newData.exists() && (${oldWrite}))`
+    : `(!data.child('bookKey').exists() && !newData.child('bookKey').exists() && (!data.exists() || !newData.exists()) && (!newData.exists() || (!${child(n, "sourceCircleOfFateDrawId")}.exists() && !${F}.child('bookClaims').child(${identity(n)}).exists())) && (${oldWrite}))`;
+  node[".write"] = `((${unifiedWrite}) || ${legacyWrite})`;
+  node[".validate"] = `((${child(n, "bookKey")}.exists() && ${unified(n)} && ${selection} && ${selectedMarker} && ${claimMatches(postCircle, n, "selected")} && ${setByCheck} && ${child(n, "setAt")}.isNumber() && ${val(n, "setAt")} >= 0 && ${val(n, "setAt")} <= now) || (!${child(n, "bookKey")}.exists() && (${oldValidate})))`;
   for (const key of ["nominatedByUid", "nominatedByName", "addedBy", "sourceCircleFateNominationBookId"]) {
     if (node[key]) node[key][".validate"] = `newData.parent().child('bookKey').exists() || (${node[key][".validate"]})`;
   }
   addFields(node, unifiedKeys);
+  if (!queued) {
+    // Allow members saving the first bookmark on a current read to record startedAt once without modifying any other field.
+    node.startedAt = {
+      ".write": `${member} && !data.exists() && newData.exists() && data.parent().exists()`,
+      ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= now",
+    };
+  }
 }
 readWrite(circle.nextRead, ancestor(1), false);
 readWrite(society.nextSharedRead, ancestor(2), true);

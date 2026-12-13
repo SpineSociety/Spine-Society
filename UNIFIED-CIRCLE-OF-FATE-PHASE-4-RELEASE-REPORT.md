@@ -1,0 +1,90 @@
+# Unified Society Shelf & Circle of Fate — Phase 4 Release Report
+
+## Scope and Preservation
+
+- **Approved baseline:** Commit `c24fe34` on branch `feature/circle-of-fate-layout-refinement` (ahead of `origin/main` commit `8a4826cf5596ac3ab03f471c9c1efe7e3d5658db`).
+- **UI & client preservation:** The approved design, layout, assets, and client functionality at `c24fe34` are preserved unchanged. No HTML, CSS, or production JavaScript files were modified during Phase 4 release preparation.
+- **Official website:** `https://spinesociety.github.io/Spine-Society/`
+- **Candidate rules file:** `rules/reader-release-1-4-unified-nominations-candidate.json`
+  - SHA-256: `f420ddd9d980eaa3367b0bd96fdb7edd97e78cb3fe656d452547ee262ba32630`
+- **Previous candidate baseline (`main`):** `rules/reader-release-1-3-circle-of-fate-candidate.json`
+  - SHA-256: `a594e0b7f39813abba248a9834ae96371eeca0ac539d394e1b067503c67b985f`
+
+## Main-Branch Compatibility
+
+- `origin/main` (`8a4826cf5596ac3ab03f471c9c1efe7e3d5658db`) is a direct ancestor of `c24fe34` and this release-preparation commit.
+- `git diff --check origin/main...HEAD` reported no whitespace or conflict-marker issues.
+
+## Final Security Review of Firebase RTDB Rule Changes
+
+Comparing `rules/reader-release-1-3-circle-of-fate-candidate.json` to `rules/reader-release-1-4-unified-nominations-candidate.json`:
+
+- **Total changed leaf paths:** 59 (the 58 original unified-nomination leaves plus 1 narrow write-once child rule at `readerCirclesV2/$clubId/nextRead/startedAt`).
+- **Changes outside `readerCirclesV2/$clubId/`:** 0. Personal libraries (`users/$uid/...`), shelf arrangements, profile photos, root `.read`/`.write`, and all other Reading Circles are completely untouched.
+- **Preserved restrictions inside `readerCirclesV2/$clubId/`:** Production discussion rules (`discussion/$postId/.write`), annual goals, finished book ratings, rituals, and existing role checks (`owner|member`, `email_verified === true`) are preserved verbatim.
+
+### Rules Hardening Applied in Phase 4 Audit
+
+During adversarial testing against the local Realtime Database emulator, three rules-only issues in `tests/build-unified-rules.mjs` were identified and fixed without touching any client code:
+
+1. **Closed legacy `nextSharedRead` re-queue bypass:** Previously, the legacy fallback on `societyRoom/nextSharedRead/.write` allowed a modified client omitting `bookKey` to re-queue an already-selected or finished nomination as any Circle member, bypassing both `confirmNextRead: "ownerOnly"` and `bookClaims`. The legacy fallback on `nextSharedRead` is now delete-only (allowing pre-1.4 queued reads to clear while requiring unified `bookClaims` on all new queues). The legacy `nextRead` create path also now blocks `sourceCircleOfFateDrawId` without `bookKey` and blocks books already claimed in `bookClaims`.
+2. **Fixed cross-user `beginQueuedRead()` transition:** When `confirmNextRead` is `allMembers`, an Owner (or second member) starting a queued read originally confirmed by another member previously failed `nextRead/.validate` because `selections/$nominationId/selectedBy` was compared to `auth.uid` even during queue promotion. Queue promotion now validates that the existing selection record has a valid `selectedBy` string while fresh confirmations still require `selectedBy === auth.uid`.
+3. **Fixed first-bookmark `nextRead/startedAt` update:** Saving the first reading bookmark on a unified current read atomically writes `societyRoom/bookmarks/$uid` and `nextRead/startedAt`. Added a narrow write-once child rule on `nextRead/startedAt` (`!data.exists() && newData.exists() && data.parent().exists()`) so members can record `startedAt` once without gaining write access to any other field on `nextRead`.
+
+### Identity, Claims, Concurrency, and Isolation Verification
+
+All verified against the local Firebase Realtime Database emulator with fictional data only:
+
+- **Normalized identity parity:** Special characters (`%`, `.`, `$`, `#`, `[`, `]`, `/`, `|`), uppercase/lowercase variants, spaces, tabs, and newlines produce identical `bookKey` values in `circle-fate-unified.mjs` and the RTDB security rules.
+- **Anti-tampering:** Forged `bookKey` values, standalone `bookClaims` writes (reserved, selected, or finished), standalone selection markers, forged draws, and key-stripping overwrites/deletes of unified `nextRead` or `nextSharedRead` are all denied.
+- **Voting & Fate serialization:** Voting is blocked on any claimed book or its normalized alias. Simultaneous voting and Fate confirmations for the same title—or competing different titles racing for an empty queue—produce exactly one winner without overwriting the active or queued read.
+- **Reservations, transitions, and backward compatibility:** Only the reserver or Circle Owner can release a reservation, restoring eligibility. Finishing a read atomically archives it once under `booksRead/unified_<bookId>`, clears `nextRead`, and marks `bookClaims/<bookKey>` as `finished`. Legacy Fate nominations, legacy reservations, legacy `nextRead`/`nextSharedRead` clears, and existing `booksRead` archives remain compatible.
+- **Protection of other data:** Outsiders, anonymous users, unverified accounts, and members of other Reading Circles are denied. Personal libraries (`users/$uid/books`, `shelfArrangementV2`) and profile photos remain protected.
+
+## Complete Test Suite Results
+
+All tests ran locally against fictional data and local Firebase emulators only (no production data accessed):
+
+- **Full non-emulator regression suite (32 `.test.mjs` files):** 129/129 passed (0 failed, 0 skipped).
+- **`tests/unified-nominations-emulator.mjs` (1.4 candidate rules):** 14/14 functionality and security scenarios passed.
+- **`tests/circle-of-fate-concurrency-emulator.mjs` (1.4 candidate rules):** Passed.
+- **`tests/society-room-rules-emulator.mjs`:** Passed.
+- **`tests/profile-photo-emulator.test.mjs`:** Passed.
+- **`tests/shelf-fate-rules-emulator.test.mjs`:** Passed.
+
+## GitHub Pages Exclusions
+
+`_config.yml` excludes all development configs, rules, tests, and release reports from the public GitHub Pages build:
+- `rules`
+- `tests`
+- `firebase.arrangement.json`
+- `firebase.circle-of-fate-release.json`
+- `firebase.society-e2e.json`
+- `CIRCLE-OF-FATE-ARTWORK-PROVENANCE.md`
+- `CIRCLE-OF-FATE-PHASE-4-RELEASE-REVIEW.md`
+- `UNIFIED-CIRCLE-OF-FATE-PHASE-4-RELEASE-REPORT.md`
+
+Verified by `tests/circle-of-fate-production.test.mjs`, which also verifies `script.js` ships no Firebase emulator bootstrap.
+
+## Release Gates (Must Complete Before Deployment / Merge)
+
+1. **Fresh Production Rules Comparison (BLOCKED — Required):** No fresh production Rules-only JSON export is available in this workspace, and Firebase CLI is not authenticated here. Immediately before any approved deployment, export the live production Rules JSON (rules only, no Reader data) from the Firebase Console and diff it against `rules/reader-release-1-4-unified-nominations-candidate.json` to confirm no unrelated production restrictions have drifted since `1.3`.
+2. **Explicit Approval:** Do not deploy Firebase rules, merge this PR, or publish until the fresh rules comparison is verified and explicitly approved.
+
+## Deployment Order (Once Approved)
+
+Deployment order is strict because the updated client reads `societyRoom/circleOfFate/bookClaims`:
+
+1. Save a timestamped backup of the live production Rules JSON export from Firebase Console.
+2. Confirm the diff between live production rules and `rules/reader-release-1-4-unified-nominations-candidate.json` contains only the expected `readerCirclesV2/$clubId/` changes.
+3. Publish `rules/reader-release-1-4-unified-nominations-candidate.json` in Firebase Console first.
+4. Merge the approved pull request into `main` to publish `https://spinesociety.github.io/Spine-Society/` via GitHub Pages.
+5. Verify the GitHub Pages build completes cleanly and live assets load without errors.
+
+## Rollback Instructions
+
+If an issue is discovered after release, roll back in **reverse order** so active clients do not receive `PERMISSION_DENIED` on `bookClaims`:
+
+1. **Revert the frontend first:** Revert the merge commit on `main` (via GitHub's Revert button or `git revert -m 1 <merge-sha>`) and wait for GitHub Pages to finish publishing `https://spinesociety.github.io/Spine-Society/`.
+2. **Restore Firebase rules second:** In Firebase Console -> Realtime Database -> Rules, paste and publish the pre-deployment production Rules JSON backup saved in step 1 of Deployment Order.
+3. **Data impact:** This rollback changes frontend code and RTDB rules only; it does not delete or modify any Reader records.

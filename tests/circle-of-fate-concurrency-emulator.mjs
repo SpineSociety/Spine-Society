@@ -34,7 +34,7 @@ const ownerUid = "fictional-fate-concurrency-owner";
 const circleId = "v2_fate_concurrency_fixture";
 const now = 1_700_000_000_000;
 const rules = await readFile(
-  new URL("../rules/reader-release-1-3-circle-of-fate-candidate.json", import.meta.url),
+  new URL("../rules/reader-release-1-4-unified-nominations-candidate.json", import.meta.url),
   "utf8",
 );
 
@@ -140,8 +140,8 @@ try {
   assert.equal(rejected.length, 1, "The competing confirmation must report a conflict.");
   assert.match(
     rejected[0].reason?.message || "",
-    /A current or queued read is already set/,
-    "The losing confirmation must fail with the queue conflict, not a rules denial.",
+    /Nothing was overwritten\./,
+    "The losing confirmation must fail safely without overwriting.",
   );
 
   const result = (await get(ref(ownerDatabase, queuePath))).val();

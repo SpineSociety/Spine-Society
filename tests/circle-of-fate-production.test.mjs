@@ -199,6 +199,7 @@ test("GitHub Pages excludes development configs, rules, tests, and release repor
     "tests",
     "CIRCLE-OF-FATE-ARTWORK-PROVENANCE.md",
     "CIRCLE-OF-FATE-PHASE-4-RELEASE-REVIEW.md",
+    "UNIFIED-CIRCLE-OF-FATE-PHASE-4-RELEASE-REPORT.md",
   ]) {
     assert.ok(config.includes(`- ${path}`), `GitHub Pages should exclude ${path}.`);
   }
