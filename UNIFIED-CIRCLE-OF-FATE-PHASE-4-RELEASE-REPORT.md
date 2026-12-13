@@ -17,9 +17,11 @@
 
 ## Final Security Review of Firebase RTDB Rule Changes
 
-Comparing `rules/reader-release-1-3-circle-of-fate-candidate.json` to `rules/reader-release-1-4-unified-nominations-candidate.json`:
+The uploaded production export contains only the top-level `rules` object, with no Reader data. It matches `rules/reader-release-1-3-circle-of-fate-candidate.json` exactly. Export SHA-256: `70448897ccdab6349eb478d0270c126da6d3335a84c18a0b67d102ad987c6959`.
 
-- **Total changed leaf paths:** 61 (the 58 original unified-nomination leaves plus 3 narrow `nextRead` child rules for `startedAt`, `progress`, and `updatedAt`).
+Comparing that production export to `rules/reader-release-1-4-unified-nominations-candidate.json`:
+
+- **Total changed leaf paths:** 79 (57 added leaf rules and 22 modified leaf rules; no leaf rules were removed). This full path-based count supersedes the earlier 61 count, which missed nested rule leaves.
 - **Changes outside `readerCirclesV2/$clubId/`:** 0. Personal libraries (`users/$uid/...`), shelf arrangements, profile photos, root `.read`/`.write`, and all other Reading Circles are completely untouched.
 - **Preserved restrictions inside `readerCirclesV2/$clubId/`:** Production discussion rules (`discussion/$postId/.write`), annual goals, finished book ratings, rituals, and existing role checks (`owner|member`, `email_verified === true`) are preserved verbatim.
 
@@ -72,8 +74,8 @@ Verified by `tests/circle-of-fate-production.test.mjs`, which also verifies `scr
 
 ## Release Gates (Must Complete Before Deployment / Merge)
 
-1. **Fresh Production Rules Comparison (BLOCKED — Required):** No fresh production Rules-only JSON export is available in this workspace, and Firebase CLI is not authenticated here. Immediately before any approved deployment, export the live production Rules JSON (rules only, no Reader data) from the Firebase Console and diff it against `rules/reader-release-1-4-unified-nominations-candidate.json` to confirm no unrelated production restrictions have drifted since `1.3`.
-2. **Explicit Approval:** Do not deploy Firebase rules, merge this PR, or publish until the fresh rules comparison is verified and explicitly approved.
+1. **Fresh Production Rules Comparison (COMPLETE):** The uploaded Rules-only export exactly matches the `1.3` main-branch baseline. Candidate `1.4` changes 79 leaf paths, all within `readerCirclesV2/$clubId/`, with no unrelated production restrictions changed.
+2. **Explicit Approval (REQUIRED):** Do not deploy Firebase rules, merge this PR, or publish until the user explicitly approves those actions.
 
 ## Deployment Order (Once Approved)
 
