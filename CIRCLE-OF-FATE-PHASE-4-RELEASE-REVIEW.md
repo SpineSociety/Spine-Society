@@ -148,7 +148,7 @@ Reader records.
 - Six Circle of Fate unit/static tests passed, including defaults, role checks,
   unique eligible IDs, unbiased selection, frozen asset references, and the narrow
   rules diff.
-- Fifteen Society Circle and Lounge compatibility tests passed.
+- Sixteen Society Circle and Lounge compatibility tests passed.
 - Local Realtime Database emulator tests passed for membership and cross-Circle
   isolation, verified versus unverified users, owner-only settings, explicit
   permission defaults, duplicate nominations, eligible-book checks, reservation
@@ -158,6 +158,10 @@ Reader records.
 - The candidate-rules concurrency test ran two confirmed Fate selections at once.
   Exactly one queued; the losing attempt reported a conflict, and the active shared
   read remained unchanged.
+- The existing personal Shelf of Fate model, mobile-browser, and isolated local
+  rules tests passed. Its legacy rules fixture confirmed owner-scoped updates and
+  continued denial of other readers, unverified owners, anonymous writes, and
+  deletion of the selected book; this test did not access production.
 - The full tracked app ran against local Auth and Realtime Database emulators with
   fictional Owner, Member, and outsider accounts. It exercised the real
   `rituals/suggestions` listener, active ritual suggestion/response flow, Circle of
