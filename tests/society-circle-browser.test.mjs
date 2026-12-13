@@ -137,7 +137,7 @@ test("Society Circle candidate fits mobile widths and keeps books on their ledge
         assert.ok(result.roomWidth > 0, `The room should be visible at ${width}px.`);
         assert.ok(result.scrollWidth <= width + 1, `The document must not scroll horizontally at ${width}px.`);
         assert.equal(result.overflowCount, 0, `Room elements must stay within the viewport at ${width}px.`);
-        assert.equal(result.sections, 6);
+        assert.equal(result.sections, 7, "The integrated Circle of Fate doorway adds one Society Room section.");
         assert.equal(result.readerButtons, 3);
         assert.equal(result.inviteSeats, 1);
         assert.equal(result.switcher, true);

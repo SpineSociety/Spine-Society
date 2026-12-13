@@ -95,35 +95,94 @@ The candidate does not modify the existing Society discussion, finished-book
 ratings, annual-goal validation, or collection validation rules. The static rule
 diff test rejects changes outside the listed paths.
 
-Review the candidate against a fresh authoritative rules export before any future
-production rules deployment. This branch does not establish what rules are live.
+The complete candidate file is `rules/reader-release-1-3-circle-of-fate-candidate.json`;
+the comparison baseline is `rules/reader-release-1-2-society-room-candidate.json`.
+The exact changed leaf paths are:
+
+```text
+readerCirclesV2/$clubId/collection/$bookId/.write
+readerCirclesV2/$clubId/nextRead/.write
+readerCirclesV2/$clubId/nextRead/.validate
+readerCirclesV2/$clubId/booksRead/$entryId/.write
+readerCirclesV2/$clubId/booksRead/$entryId/.validate
+readerCirclesV2/$clubId/societyRoom/nextSharedRead/.write
+readerCirclesV2/$clubId/societyRoom/nextSharedRead/.validate
+readerCirclesV2/$clubId/societyRoom/nextSharedRead/sourceCollectionBookId
+readerCirclesV2/$clubId/societyRoom/nextSharedRead/sourceCircleOfFateDrawId
+readerCirclesV2/$clubId/societyRoom/nextSharedRead/sourceCircleFateNominationBookId
+readerCirclesV2/$clubId/societyRoom/nextSharedRead/addedBy
+readerCirclesV2/$clubId/societyRoom/nextSharedRead/nominatedByUid
+readerCirclesV2/$clubId/societyRoom/nextSharedRead/nominatedByName
+readerCirclesV2/$clubId/societyRoom/nextSharedRead/setBy
+readerCirclesV2/$clubId/societyRoom/nextSharedRead/setAt
+readerCirclesV2/$clubId/societyRoom/circleOfFate
+```
+
+The full expressions for each changed rule are in the candidate JSON file; the
+static test compares the entire parsed rule trees and fails if any other path changes.
+There are no changes under `rituals/suggestions`.
+
+### Future deployment and rollback procedure
+
+No production rules were read or changed for this review. Before any separately
+authorized production deployment:
+
+1. Export the authoritative currently deployed Realtime Database rules. Do not use
+   this repository's 1.2 candidate as a substitute for that export.
+2. Compare that export with both candidate files and review every difference,
+   including the 16 paths listed above. Resolve any production-only rule changes
+   before preparing a release.
+3. Save the exact pre-deployment rules export and its checksum in the approved
+   release record. Re-run the emulator suite against the final reviewed candidate.
+4. Only after separate approval, deploy the reviewed rules candidate and verify the
+   deployed rules version and the authorized/denied fictional-account cases.
+
+If deployment must be rolled back, redeploy the exact saved pre-deployment export,
+then verify the deployed rules match that export. Do not assume the repository's
+1.2 candidate is the rollback version unless the authoritative comparison proves
+that it is identical. This rollback changes rules only; it does not restore or modify
+Reader records.
 
 ## Verification
 
 - Six Circle of Fate unit/static tests passed, including defaults, role checks,
   unique eligible IDs, unbiased selection, frozen asset references, and the narrow
   rules diff.
-- Sixteen existing Society Circle and Lounge tests passed.
+- Fifteen Society Circle and Lounge compatibility tests passed.
 - Local Realtime Database emulator tests passed for membership and cross-Circle
   isolation, verified versus unverified users, owner-only settings, explicit
   permission defaults, duplicate nominations, eligible-book checks, reservation
   conflicts, current-read preservation, queue overwrite protection, concurrent
   queue transactions, and preservation of personal libraries, personal shelves,
   another Circle, and legacy Society nominations.
-- A local browser preview used fictional verified Owner and Member accounts and two
-  fictional Circles. The Owner initialized the defaults, nominated a book, shuffled
-  it, and opened the hardcover. The Member could nominate but could not edit settings.
-  The second Circle had no leaked nominations or settings. The browser reported no
-  runtime exceptions.
+- The candidate-rules concurrency test ran two confirmed Fate selections at once.
+  Exactly one queued; the losing attempt reported a conflict, and the active shared
+  read remained unchanged.
+- The full tracked app ran against local Auth and Realtime Database emulators with
+  fictional Owner, Member, and outsider accounts. It exercised the real
+  `rituals/suggestions` listener, active ritual suggestion/response flow, Circle of
+  Fate setup, nomination, shuffle animation, hardcover, owner-only confirmation and
+  reservation, and the existing Society Room flows without skipping a listener.
+- The browser verified Owner aggregate suggestion reads, Member own-suggestion reads,
+  denial of member-wide enumeration, outsider access, and post-removal access. It
+  also verified member denial for settings changes, confirmation, and reservations;
+  duplicate nomination denial; the four permission defaults; and Circle isolation.
+- The app was rendered at a 390 × 844 mobile viewport with fictional data. The
+  authenticated integrated screenshot is generated at
+  `generated-artifacts/circle-of-fate-integrated-preview.png` and is excluded from
+  Git and deployment output.
 - The design comparison confirmed the eight raster asset hashes and normalized
   HTML/CSS parity with the approved checkpoint.
 
-The browser preview used a temporary, local-only adapter to point the app at the
-isolated emulators. It also skipped the unrelated existing `rituals/suggestions`
-listener because the current baseline candidate rules deny that read, which causes
-the broader Circle screen to close before Circle of Fate opens. No tracked production
-source or rule was changed for this preview. This baseline behavior needs a separate
-review before an end-to-end Circle launch using that same rules candidate.
+The earlier preview's permission failure came from a fictional Circle fixture that
+did not satisfy the complete V2 Owner authority checks. The app listener uses the
+existing `clubs/v2_*` path router, and the rules grant a verified Owner the aggregate
+suggestion read while limiting each Member to their own branch. After seeding an
+app-shaped V2 Circle with matching `authority.ownerUid`, `access.ownerUid`, and Owner
+membership, the full app passed the authenticated emulator run with the listener
+active and no suppression or bypass. No ritual rule change was needed. Expected
+permission-denied responses for members, outsiders, and removed members are asserted,
+not hidden.
 
 The user-reported physical iPhone acceptance checks for the frozen prototype remain
 the prior acceptance evidence; this release-candidate pass did not repeat them on a
@@ -132,10 +191,11 @@ physical device.
 ## Release gates
 
 1. Review the draft pull request and candidate rules.
-2. Resolve the existing `rituals/suggestions` rules/read mismatch without broadening
-   unrelated access.
+2. Compare the rules candidate against an authoritative deployed-rules export before
+   any future production deployment.
 3. Confirm commercial-use rights for the generated artwork and inherited Society
    monogram, as documented in `CIRCLE-OF-FATE-ARTWORK-PROVENANCE.md`.
-4. Before a later public release, verify the authoritative production rules and
-   follow the approved backup and deployment procedure. No production data or rules
-   were accessed or changed during this work.
+4. Repeat physical iPhone acceptance checks before any public release.
+
+No production Reader data was queried, no production Firebase rules were exported or
+deployed, and this branch was not merged or published.

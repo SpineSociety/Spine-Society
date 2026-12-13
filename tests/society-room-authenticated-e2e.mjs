@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { createServer } from "node:http";
-import { readFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { extname, resolve, sep } from "node:path";
 import { pause, root, startBrowser } from "./helpers/local-browser.mjs";
@@ -11,6 +11,7 @@ const projectId = "demo-spine-society-circle-e2e";
 const authOrigin = "http://127.0.0.1:31998";
 const databaseHost = "127.0.0.1";
 const databasePort = 31999;
+const e2eRunId = `${Date.now().toString(36)}-${process.pid}`;
 const circleId = "v2_society_e2e_fixture";
 const secondCircleId = "v2_society_e2e_second_fixture";
 const minimalCircleId = "v2_society_e2e_minimal_fixture";
@@ -42,8 +43,9 @@ const rulesPackage = [
 ].find(existsSync);
 if (!rulesPackage) throw new Error("The local rules-test dependencies are not installed in this workspace.");
 const require = createRequire(rulesPackage);
-const { initializeTestEnvironment } = require("@firebase/rules-unit-testing");
-const { ref, set, get } = require("firebase/database");
+const { initializeTestEnvironment, assertFails, assertSucceeds } =
+  require("@firebase/rules-unit-testing");
+const { ref, set, get, remove } = require("firebase/database");
 
 async function postJson(url, body) {
   const response = await fetch(url, {
@@ -170,6 +172,28 @@ async function clickText(browser, selector, text) {
   assert.equal(clicked, true, `Expected a control labeled: ${text}`);
 }
 
+async function clickCircleFateFrame(browser, selector) {
+  const clicked = await browser.evaluate(`(() => {
+    const frameDocument = window.document.getElementById("circleOfFateFrame")?.contentDocument;
+    const target = frameDocument?.querySelector(${JSON.stringify(selector)});
+    target?.click();
+    return Boolean(target);
+  })()`);
+  assert.equal(clicked, true, `Expected a Circle of Fate control: ${selector}`);
+}
+
+function waitForCircleFateFrame(browser, expression, label, timeoutMs = 20000) {
+  return waitForBrowser(
+    browser,
+    `(() => {
+      const document = window.document.getElementById("circleOfFateFrame")?.contentDocument;
+      return Boolean(document && (${expression}));
+    })()`,
+    label,
+    timeoutMs,
+  );
+}
+
 function waitForSelector(browser, selector, label) {
   return waitForBrowser(
     browser,
@@ -264,8 +288,17 @@ async function openAs(user, { expectCircle = true } = {}) {
     });
     await browser.send("Page.navigate", { url: `${baseUrl}/?firebaseEmulator=1` });
     await waitForBrowser(browser, `document.readyState === "complete"`, "the local app");
+    await waitForBrowser(
+      browser,
+      `typeof window.loginWithEmail === "function"`,
+      "the app's interactive scripts",
+    );
     await browser.evaluate(`document.getElementById("societyEntranceButton").click()`);
-    await pause(1200);
+    await waitForBrowser(
+      browser,
+      `document.getElementById("societyEntrance").style.display === "none"`,
+      "the Society entrance opening",
+    );
     await setField(browser, "#loginEmail", user.email);
     await setField(browser, "#loginPassword", "fictional-test-password-82");
     await browser.evaluate("window.loginWithEmail()");
@@ -323,7 +356,7 @@ async function openAs(user, { expectCircle = true } = {}) {
 }
 
 const rules = await readFile(
-  new URL("../rules/reader-release-1-2-society-room-candidate.json", import.meta.url),
+  new URL("../rules/reader-release-1-3-circle-of-fate-candidate.json", import.meta.url),
   "utf8",
 );
 const environment = await initializeTestEnvironment({
@@ -339,9 +372,9 @@ let outsiderBrowser;
 try {
   await environment.clearDatabase();
   const [owner, member, outsider] = await Promise.all([
-    createVerifiedUser("owner@society-e2e.test", "Fictional Owner"),
-    createVerifiedUser("member@society-e2e.test", "Fictional Member"),
-    createVerifiedUser("outsider@society-e2e.test", "Fictional Visitor"),
+    createVerifiedUser(`owner-${e2eRunId}@society-e2e.test`, "Fictional Owner"),
+    createVerifiedUser(`member-${e2eRunId}@society-e2e.test`, "Fictional Member"),
+    createVerifiedUser(`outsider-${e2eRunId}@society-e2e.test`, "Fictional Visitor"),
   ]);
   const finishedBookId = "fictional-finished-book";
   const futureMeetingId = "fictional-existing-meeting";
@@ -377,6 +410,19 @@ try {
         "fictional-current-book": {
           title: currentRead.title,
           author: currentRead.author,
+          status: "In Progress",
+        },
+        "fictional-fate-book-one": {
+          title: "The Glass Compass",
+          author: "M. Fiction",
+          addedBy: owner.uid,
+          status: "Want to Read",
+        },
+        "fictional-fate-book-two": {
+          title: "The Quiet Map",
+          author: "A. Story",
+          addedBy: owner.uid,
+          status: "Want to Read",
         },
       },
       nextRead: currentRead,
@@ -406,6 +452,20 @@ try {
             checkedIn: true,
             checkedInAt: 150,
             displayName: member.displayName,
+          },
+        },
+      },
+      rituals: {
+        activeRitualId: null,
+        suggestions: {
+          [member.uid]: {
+            "fictional-suggestion-001": {
+              authorUid: member.uid,
+              type: "sunday-bookmark",
+              prompt: "What small detail made you pause?",
+              createdAt: 330,
+              status: "pending",
+            },
           },
         },
       },
@@ -491,6 +551,27 @@ try {
 
   ownerBrowser = await openAs(owner);
   const ownerDb = environment.authenticatedContext(owner.uid, { email_verified: true }).database();
+  const memberSuggestionDb =
+    environment.authenticatedContext(member.uid, { email_verified: true }).database();
+  const outsiderSuggestionDb =
+    environment.authenticatedContext(outsider.uid, { email_verified: true }).database();
+  const suggestionRoot = `readerCirclesV2/${circleId}/rituals/suggestions`;
+  await assertSucceeds(get(ref(ownerDb, suggestionRoot)),
+    "The verified Circle Owner can read all private member suggestions.");
+  await assertSucceeds(get(ref(memberSuggestionDb, `${suggestionRoot}/${member.uid}`)),
+    "A verified member can read their own private suggestions.");
+  await assertFails(get(ref(memberSuggestionDb, suggestionRoot)),
+    "A member cannot enumerate other members' private suggestions.");
+  await assertFails(get(ref(memberSuggestionDb, `${suggestionRoot}/${owner.uid}`)),
+    "A member cannot read another member's private suggestion branch.");
+  await assertFails(get(ref(outsiderSuggestionDb, suggestionRoot)),
+    "A nonmember cannot read the Circle's private suggestions.");
+  await waitForBrowser(
+    ownerBrowser,
+    `document.getElementById("ritualOwnerSuggestions")?.hidden === false &&
+     document.getElementById("ritualSuggestionList")?.textContent.includes("What small detail made you pause?")`,
+    "the complete, owner-authorized private suggestion listener",
+  );
   const unverifiedClaimDb = environment.authenticatedContext(owner.uid, {
     email_verified: false,
   }).database();
@@ -682,6 +763,17 @@ try {
      document.getElementById("societyLoungeCircleCount")?.textContent === "2"`,
     "the owner's saved Circle state after a page reload",
   );
+  await waitForBrowser(
+    ownerBrowser,
+    `typeof window.loginWithEmail === "function"`,
+    "the reloaded app's interactive scripts",
+  );
+  await click(ownerBrowser, "#societyEntranceButton");
+  await waitForBrowser(
+    ownerBrowser,
+    `document.getElementById("societyEntrance").style.display === "none"`,
+    "the Society entrance opening after reload",
+  );
   await click(ownerBrowser, ".society-lounge-enter");
   await waitForBrowser(
     ownerBrowser,
@@ -829,6 +921,91 @@ try {
     await memberBrowser.evaluate(`document.querySelector(".cr-meeting-create") === null`),
     true,
     "A Circle member does not receive the owner-only meeting control.",
+  );
+  await memberBrowser.evaluate(`window.showClubRoomTab("current")`);
+  await waitForBrowser(
+    memberBrowser,
+    `document.getElementById("circleRitualsCard") !== null &&
+     document.getElementById("ritualOwnerSuggestions")?.hidden === true`,
+    "the member's private ritual suggestion form without the owner-only list",
+  );
+  await setField(
+    memberBrowser,
+    "#ritualSuggestionInput",
+    "What image from this chapter stayed with you?",
+  );
+  await click(memberBrowser, "#circleRitualsCard .ritual-suggestion-form button");
+  const memberSuggestions = await waitForDatabaseValue(
+    memberSuggestionDb,
+    `readerCirclesV2/${circleId}/rituals/suggestions/${member.uid}`,
+    value => Object.values(value || {}).some(row =>
+      row.prompt === "What image from this chapter stayed with you?" && row.status === "pending"),
+    "the member's private ritual suggestion",
+  );
+  assert.ok(Object.values(memberSuggestions).some(row =>
+    row.prompt === "What image from this chapter stayed with you?" && row.status === "pending"));
+  await ownerBrowser.evaluate(`window.showClubRoomTab("current")`);
+  await waitForBrowser(
+    ownerBrowser,
+    `document.getElementById("ritualOwnerSuggestions")?.hidden === false &&
+     document.getElementById("ritualSuggestionList")?.textContent.includes("What image from this chapter stayed with you?")`,
+    "the Owner's live view of the member's private suggestion",
+  );
+  const publishSuggestion = await ownerBrowser.evaluate(`(() => {
+    const card = [...document.querySelectorAll("#ritualSuggestionList .ritual-suggestion")]
+      .find(node => node.textContent.includes("What image from this chapter stayed with you?"));
+    const button = [...(card?.querySelectorAll("button") || [])]
+      .find(node => node.textContent.trim() === "Publish this prompt");
+    button?.click();
+    return Boolean(button);
+  })()`);
+  assert.equal(publishSuggestion, true, "Only the Owner can promote the suggestion to a ritual.");
+  const activeRitualId = await waitForDatabaseValue(
+    ownerDb,
+    `readerCirclesV2/${circleId}/rituals/activeRitualId`,
+    value => typeof value === "string",
+    "the Owner-published ritual",
+  );
+  const publishedPrompt = await waitForDatabaseValue(
+    ownerDb,
+    `readerCirclesV2/${circleId}/rituals/prompts/${activeRitualId}`,
+    value => value?.sourceSuggestionAuthorUid === member.uid,
+    "the published prompt linked to its private suggestion",
+  );
+  assert.equal(publishedPrompt.prompt, "What image from this chapter stayed with you?");
+  assert.equal(publishedPrompt.sourceSuggestionId.length >= 8, true);
+  await waitForBrowser(
+    memberBrowser,
+    `document.getElementById("ritualActiveContent")?.textContent.includes("What image from this chapter stayed with you?") &&
+     document.getElementById("ritualParticipation")?.hidden === false`,
+    "the authorized member's active ritual",
+  );
+  assert.equal(
+    await memberBrowser.evaluate(`document.getElementById("closeCircleRitualButton")?.hidden === true`),
+    true,
+    "A member cannot access the Owner-only ritual close control.",
+  );
+  await setField(memberBrowser, "#ritualResponseInput", "The lantern image stayed with me.");
+  await click(memberBrowser, "#ritualResponseSaveButton");
+  await waitForDatabaseValue(
+    memberSuggestionDb,
+    `readerCirclesV2/${circleId}/rituals/responses/${activeRitualId}/${member.uid}`,
+    value => value?.text === "The lantern image stayed with me.",
+    "the authorized member's private ritual response",
+  );
+  await click(ownerBrowser, "#closeCircleRitualButton");
+  await waitForDatabaseValue(
+    ownerDb,
+    `readerCirclesV2/${circleId}/rituals/activeRitualId`,
+    value => value === null,
+    "the Owner closing the active ritual",
+  );
+  await ownerBrowser.evaluate(`window.returnToSocietyRoom()`);
+  await memberBrowser.evaluate(`window.returnToSocietyRoom()`);
+  await waitForBrowser(
+    ownerBrowser,
+    `document.getElementById("societyCircleExperience")?.hidden === false`,
+    "returning to the Society Room after the ritual",
   );
   assert.equal(
     await memberBrowser.evaluate(`document.querySelector(".cr-goal-value")?.textContent.includes("18")`),
@@ -995,6 +1172,306 @@ try {
     "Starting the queued book consumes the queue only after explicit confirmation.",
   );
 
+  await ownerBrowser.evaluate(`window.returnToSocietyRoom()`);
+  await memberBrowser.evaluate(`window.returnToSocietyRoom()`);
+  await click(ownerBrowser, ".cr-circle-fate-button");
+  await waitForBrowser(
+    ownerBrowser,
+    `document.getElementById("circleOfFateScreen")?.classList.contains("active")`,
+    "the Owner opening Circle of Fate",
+  );
+  await waitForBrowser(
+    ownerBrowser,
+    `document.getElementById("circleOfFateSetup")?.textContent.includes("Initialize defaults")`,
+    "the Owner's explicit Circle of Fate setup",
+  );
+  await click(ownerBrowser, '#circleOfFateSetup [data-cf-action="initialize"]');
+  const fateRoot = `readerCirclesV2/${circleId}/societyRoom/circleOfFate`;
+  const initializedPermissions = await waitForDatabaseValue(
+    ownerDb,
+    `${fateRoot}/permissions`,
+    value => value?.nominateBooks === "allMembers" &&
+      value?.shuffleBooks === "allMembers" &&
+      value?.confirmNextRead === "ownerOnly" &&
+      value?.reserveBooks === "ownerOnly",
+    "the Owner-initialized Circle of Fate permission defaults",
+  );
+  assert.deepEqual(initializedPermissions, {
+    nominateBooks: "allMembers",
+    shuffleBooks: "allMembers",
+    confirmNextRead: "ownerOnly",
+    reserveBooks: "ownerOnly",
+  });
+  await waitForBrowser(
+    ownerBrowser,
+    `document.getElementById("circleOfFateSettingsForm")?.hidden === false`,
+    "the initialized Circle of Fate settings",
+  );
+  assert.deepEqual(
+    await ownerBrowser.evaluate(`({
+      nominate: document.getElementById("cfPermissionNominate")?.value,
+      shuffle: document.getElementById("cfPermissionShuffle")?.value,
+      confirm: document.getElementById("cfPermissionConfirm")?.value,
+      reserve: document.getElementById("cfPermissionReserve")?.value
+    })`),
+    { nominate: "allMembers", shuffle: "allMembers", confirm: "ownerOnly", reserve: "ownerOnly" },
+  );
+  assert.equal(
+    await ownerBrowser.evaluate(`Array.from(
+      document.querySelectorAll("#circleOfFateSettingsForm select, #circleOfFateSettingsForm button")
+    ).every(control => !control.disabled)`),
+    true,
+    "The Owner can edit Circle of Fate settings.",
+  );
+  await assertSucceeds(set(ref(ownerDb, `${fateRoot}/permissions`), initializedPermissions),
+    "The Owner can persist Circle of Fate permission settings.");
+  await click(memberBrowser, ".cr-circle-fate-button");
+  await waitForBrowser(
+    memberBrowser,
+    `document.getElementById("circleOfFateScreen")?.classList.contains("active") &&
+     document.getElementById("circleOfFateSettingsForm")?.hidden === false`,
+    "the Member opening the initialized Circle of Fate",
+  );
+  await waitForBrowser(
+    memberBrowser,
+    `document.querySelector("#circleOfFateNominationForm button[type=submit]")?.disabled === false &&
+     document.querySelector('#circleOfFateBookChoice option[value="fictional-fate-book-one"]') !== null`,
+    "the Member's enabled nomination for the eligible collection book",
+  );
+  assert.equal(
+    await memberBrowser.evaluate(`Array.from(
+      document.querySelectorAll("#circleOfFateSettingsForm select, #circleOfFateSettingsForm button")
+    ).every(control => control.disabled)`),
+    true,
+    "A member can see but cannot change Circle of Fate settings.",
+  );
+  await setField(memberBrowser, "#circleOfFateBookChoice", "fictional-fate-book-one");
+  await submit(memberBrowser, "#circleOfFateNominationForm");
+  await waitForDatabaseValue(
+    memberSuggestionDb,
+    `${fateRoot}/nominations/fictional-fate-book-one`,
+    value => value?.nominatedByUid === member.uid,
+    "the authorized Member nomination",
+  );
+  await assertFails(set(ref(memberSuggestionDb,
+    `${fateRoot}/nominations/fictional-fate-book-one`), {
+    bookId: "fictional-fate-book-one",
+    title: "The Glass Compass",
+    author: "M. Fiction",
+    nominatedByUid: member.uid,
+    nominatedByName: "Fictional Member",
+    createdAt: Date.now(),
+  }), "A Circle cannot store a second nomination for the same book ID.");
+  await waitForCircleFateFrame(
+    memberBrowser,
+    `document.querySelector("#shuffle")?.disabled === false`,
+    "the Member's authorized shuffle control",
+  );
+  await clickCircleFateFrame(memberBrowser, "#shuffle");
+  await waitForCircleFateFrame(
+    memberBrowser,
+    `document.querySelector(".room")?.dataset.phase === "selected"`,
+    "the Member's completed animated book selection",
+  );
+  await clickCircleFateFrame(memberBrowser, '.book[aria-label^="Open "]');
+  await waitForCircleFateFrame(
+    memberBrowser,
+    `document.querySelector("#book-modal")?.classList.contains("is-visible")`,
+    "the Member opening the selected hardcover",
+  );
+  await waitForCircleFateFrame(
+    memberBrowser,
+    `document.querySelector(".room")?.dataset.phase === "open" &&
+     document.querySelector("#open-spread")?.hidden === false`,
+    "the Member's completed hardcover-to-parchment animation",
+  );
+  assert.equal(
+    await memberBrowser.evaluate(`({
+      title: document.getElementById("circleOfFateFrame")?.contentDocument?.getElementById("book-title")?.textContent,
+      confirmDisabled: document.getElementById("circleOfFateFrame")?.contentDocument?.querySelector('[data-action="begin"]')?.disabled,
+      reserveDisabled: document.getElementById("circleOfFateFrame")?.contentDocument?.querySelector('[data-action="reserve"]')?.disabled
+    })`).then(value => value.title),
+    "The Glass Compass",
+    "The integrated iframe selects the Circle's nominated book.",
+  );
+  assert.equal(
+    await memberBrowser.evaluate(`document.getElementById("circleOfFateFrame")?.contentDocument
+      ?.querySelector('[data-action="begin"]')?.disabled`),
+    true,
+    "A member cannot confirm the next read under the Owner Only default.",
+  );
+  assert.equal(
+    await memberBrowser.evaluate(`document.getElementById("circleOfFateFrame")?.contentDocument
+      ?.querySelector('[data-action="reserve"]')?.disabled`),
+    true,
+    "A member cannot reserve a book under the Owner Only default.",
+  );
+  const memberDraws = (await get(ref(memberSuggestionDb, `${fateRoot}/draws`))).val() || {};
+  const memberDrawId = Object.keys(memberDraws)
+    .find(id => memberDraws[id].bookId === "fictional-fate-book-one");
+  assert.ok(memberDrawId, "The Member's unique eligible-book draw is saved.");
+  await assertFails(set(ref(memberSuggestionDb,
+    `${fateRoot}/permissions`), {
+    nominateBooks: "ownerOnly",
+    shuffleBooks: "ownerOnly",
+    confirmNextRead: "allMembers",
+    reserveBooks: "allMembers",
+  }), "A member cannot change Circle of Fate permissions.");
+  const memberReservation = {
+    bookId: "fictional-fate-book-one",
+    title: "The Glass Compass",
+    author: "M. Fiction",
+    reservedBy: member.uid,
+    reservedAt: Date.now(),
+  };
+  await assertFails(set(ref(memberSuggestionDb,
+    `${fateRoot}/reservations/fictional-fate-book-one`), memberReservation),
+    "A member cannot reserve a book under the Owner Only default.");
+  const memberConfirmRecord = {
+    sourceCollectionBookId: "fictional-fate-book-one",
+    sourceCircleOfFateDrawId: memberDrawId,
+    sourceCircleFateNominationBookId: "fictional-fate-book-one",
+    title: "The Glass Compass",
+    author: "M. Fiction",
+    addedBy: "",
+    nominatedByUid: member.uid,
+    nominatedByName: "Fictional Member",
+    setBy: member.uid,
+    setAt: Date.now(),
+    selectedBy: member.uid,
+    selectedAt: Date.now(),
+  };
+  await assertFails(set(ref(memberSuggestionDb,
+    `readerCirclesV2/${circleId}/societyRoom/nextSharedRead`), memberConfirmRecord),
+    "A member cannot confirm the next read under the Owner Only default.");
+
+  await setField(ownerBrowser, "#circleOfFateBookChoice", "fictional-fate-book-two");
+  await submit(ownerBrowser, "#circleOfFateNominationForm");
+  await waitForDatabaseValue(
+    ownerDb,
+    `${fateRoot}/nominations/fictional-fate-book-two`,
+    value => value?.nominatedByUid === owner.uid,
+    "the Owner nomination for a second eligible book",
+  );
+  await waitForCircleFateFrame(
+    ownerBrowser,
+    `document.querySelector("#shuffle")?.disabled === false`,
+    "the Owner's authorized shuffle control",
+  );
+  await clickCircleFateFrame(ownerBrowser, "#shuffle");
+  await waitForCircleFateFrame(
+    ownerBrowser,
+    `document.querySelector(".room")?.dataset.phase === "selected"`,
+    "the Owner's completed animated book selection",
+  );
+  await clickCircleFateFrame(ownerBrowser, '.book[aria-label^="Open "]');
+  await waitForCircleFateFrame(
+    ownerBrowser,
+    `document.querySelector("#book-modal")?.classList.contains("is-visible")`,
+    "the Owner opening the selected hardcover",
+  );
+  await waitForCircleFateFrame(
+    ownerBrowser,
+    `document.querySelector(".room")?.dataset.phase === "open" &&
+     document.querySelector("#open-spread")?.hidden === false`,
+    "the Owner's completed hardcover-to-parchment animation",
+  );
+  const ownerSelectedTitle = await ownerBrowser.evaluate(
+    `document.getElementById("circleOfFateFrame")?.contentDocument
+      ?.getElementById("book-title")?.textContent`,
+  );
+  assert.ok(
+    ["The Glass Compass", "The Quiet Map"].includes(ownerSelectedTitle),
+    "The Owner opens one of the Circle's uniquely nominated eligible books.",
+  );
+  const integratedPreviewState = await ownerBrowser.evaluate(`({
+    activeScreen: document.querySelector(".screen.active")?.id,
+    entranceDisplay: getComputedStyle(document.getElementById("societyEntrance")).display
+  })`);
+  assert.equal(integratedPreviewState.activeScreen, "circleOfFateScreen");
+  assert.equal(integratedPreviewState.entranceDisplay, "none");
+  await ownerBrowser.evaluate(
+    `document.getElementById("circleOfFateFrame")?.scrollIntoView({ block: "start" })`,
+  );
+  await ownerBrowser.evaluate(`new Promise(resolve =>
+    requestAnimationFrame(() => requestAnimationFrame(resolve)))`);
+  await pause(200);
+  const integratedPreview = await ownerBrowser.send("Page.captureScreenshot", {
+    format: "png",
+    captureBeyondViewport: false,
+    fromSurface: true,
+  });
+  await mkdir(new URL("../generated-artifacts/", import.meta.url), { recursive: true });
+  await writeFile(
+    new URL("../generated-artifacts/circle-of-fate-integrated-preview.png", import.meta.url),
+    Buffer.from(integratedPreview.data, "base64"),
+  );
+  const ownerSelectedBookId = ownerSelectedTitle === "The Glass Compass"
+    ? "fictional-fate-book-one" : "fictional-fate-book-two";
+  await clickCircleFateFrame(ownerBrowser, '[data-action="begin"]');
+  const fateQueue = await waitForDatabaseValue(
+    ownerDb,
+    `readerCirclesV2/${circleId}/societyRoom/nextSharedRead`,
+    value => value?.sourceCollectionBookId === ownerSelectedBookId &&
+      typeof value?.sourceCircleOfFateDrawId === "string",
+    "the Owner-confirmed Circle of Fate queue entry",
+  );
+  assert.equal(fateQueue.title, ownerSelectedTitle);
+  assert.equal(
+    (await get(ref(ownerDb, `readerCirclesV2/${circleId}/nextRead`))).val().title,
+    queuedRead.title,
+    "Confirming a Fate selection does not replace the active shared read.",
+  );
+  const reservedBookId = ownerSelectedBookId === "fictional-fate-book-one"
+    ? "fictional-fate-book-two" : "fictional-fate-book-one";
+  const reservedBookTitle = reservedBookId === "fictional-fate-book-one"
+    ? "The Glass Compass" : "The Quiet Map";
+  await click(ownerBrowser, '#circleOfFateScreen [data-cf-action="back"]');
+  await waitForBrowser(
+    ownerBrowser,
+    `document.getElementById("societyCircleExperience")?.hidden === false`,
+    "returning from the Fate selection to the Society Room",
+  );
+  await click(ownerBrowser, ".cr-circle-fate-button");
+  await waitForBrowser(
+    ownerBrowser,
+    `document.getElementById("circleOfFateScreen")?.classList.contains("active") &&
+     document.getElementById("circleOfFateNominationForm")?.hidden === false`,
+    "reopening the Circle of Fate with the updated shared-read state",
+  );
+  await waitForCircleFateFrame(
+    ownerBrowser,
+    `document.querySelector("#shuffle")?.disabled === false`,
+    "the remaining eligible book after queueing the first Fate selection",
+  );
+  await clickCircleFateFrame(ownerBrowser, "#shuffle");
+  await waitForCircleFateFrame(
+    ownerBrowser,
+    `document.querySelector(".room")?.dataset.phase === "selected"`,
+    "the remaining book's completed animated selection",
+  );
+  await clickCircleFateFrame(ownerBrowser, '.book[aria-label^="Open "]');
+  await waitForCircleFateFrame(
+    ownerBrowser,
+    `document.querySelector("#book-modal")?.classList.contains("is-visible") &&
+     document.querySelector("#book-title")?.textContent === ${JSON.stringify(reservedBookTitle)}`,
+    "the second eligible Circle of Fate selection",
+  );
+  await waitForCircleFateFrame(
+    ownerBrowser,
+    `document.querySelector(".room")?.dataset.phase === "open" &&
+     document.querySelector("#open-spread")?.hidden === false`,
+    "the second book's completed parchment animation",
+  );
+  await clickCircleFateFrame(ownerBrowser, '[data-action="reserve"]');
+  const fateReservation = await waitForDatabaseValue(
+    ownerDb,
+    `${fateRoot}/reservations/${reservedBookId}`,
+    value => value?.reservedBy === owner.uid,
+    "the Owner-only Circle of Fate reservation",
+  );
+  assert.equal(fateReservation.title, reservedBookTitle);
+
   const outsiderDb = environment.authenticatedContext(outsider.uid, { email_verified: true }).database();
   const outsiderAvatar = (await get(ref(outsiderDb, `users/${member.uid}/avatarPhoto`))).val();
   assert.equal(
@@ -1139,8 +1616,26 @@ try {
     currentRead.title,
     "Existing Circle collection data remains unchanged.",
   );
+  assert.equal(
+    (await get(ref(requesterDb,
+      `readerCirclesV2/${newCircleId}/societyRoom/circleOfFate/nominations`))).val(),
+    null,
+    "A different Circle has no Circle of Fate nominations.",
+  );
+  await assertSucceeds(get(ref(memberSuggestionDb, `${fateRoot}/nominations`)),
+    "The member can read Circle Fate nominations before removal.");
+  await environment.withSecurityRulesDisabled(async context => {
+    await remove(ref(context.database(),
+      `readerCirclesV2/${circleId}/access/members/${member.uid}`));
+  });
+  await assertFails(get(ref(memberSuggestionDb,
+    `readerCirclesV2/${circleId}/rituals/suggestions/${member.uid}`)),
+  "A removed member cannot read their former private suggestion branch.");
+  await assertFails(get(ref(memberSuggestionDb,
+    `${fateRoot}/nominations`)),
+  "A removed member cannot read the former Circle of Fate data.");
 
-  console.log("Authenticated Society Circle browser E2E passed against Auth and Realtime Database emulators: verified owner/member sign-in and token refresh, V2 rule-denial behavior, minimal empty-Circle access without writes, live Circle and invitation counts, verified-reader profile-photo visibility, create/join/invite, independent Circle data, shared progress, self-only bookmarks, goal editing, discussion, nomination/voting/draw, completion and explicit queued-read start, archive ratings/reflections/memories, owner-only meeting creation, member RSVP, outsider denial, and existing-data preservation.");
+  console.log("Authenticated Society Circle browser E2E passed against Auth and Realtime Database emulators: verified owner/member sign-in and token refresh, full ritual suggestion listener access, owner/member/outsider/removed-member rule boundaries, Circle Fate permission defaults, nomination, shuffle, owner-only confirmation and reservation, unique book selection, Circle isolation, shared reads, Society Shelf preservation, and personal library preservation.");
 } finally {
   await Promise.all([ownerBrowser, memberBrowser, outsiderBrowser]
     .filter(Boolean)
