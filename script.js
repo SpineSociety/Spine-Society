@@ -7,10 +7,10 @@ import {
   renderSocietyCircleExperience,
   renderSocietyLoungeCircleCards
 } from "./society-circle-experience.mjs";
+import { createCircleFateHost } from "./circle-of-fate-production.mjs";
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import {
   getAuth,
-  connectAuthEmulator,
   createUserWithEmailAndPassword,
   signInWithEmailAndPassword,
   signInWithPopup,
@@ -24,7 +24,6 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import {
   getDatabase,
-  connectDatabaseEmulator,
   ref as firebaseRef,
   set,
   get,
@@ -76,30 +75,11 @@ const productionFirebaseConfig = {
   appId: "1:873293049506:web:11e8406d7d6d38bfb8b1fb",
   measurementId: "G-FPB0PRLR5G"
 };
-const localEmulatorProjectId = "demo-spine-society-circle-e2e";
-const localEmulatorHost = ["127.0.0.1", "localhost"].includes(location.hostname);
-const useLocalFirebaseEmulators = localEmulatorHost &&
-  new URLSearchParams(location.search).get("firebaseEmulator") === "1";
-const firebaseConfig = useLocalFirebaseEmulators
-  ? {
-      apiKey: "demo-api-key",
-      authDomain: "localhost",
-      databaseURL: `http://${location.hostname}:31999/?ns=${localEmulatorProjectId}`,
-      projectId: localEmulatorProjectId,
-      storageBucket: "demo.local",
-      appId: "1:000000000000:web:000000000000000000000000"
-    }
-  : productionFirebaseConfig;
+const firebaseConfig = productionFirebaseConfig;
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const provider = new GoogleAuthProvider();
 const database = getDatabase(app);
-if (useLocalFirebaseEmulators) {
-  // This mode is restricted to loopback origins and a deliberate query flag.
-  // Its Firebase config is a demo project, so it cannot fall back to production.
-  connectAuthEmulator(auth, `http://${location.hostname}:31998`, { disableWarnings: true });
-  connectDatabaseEmulator(database, location.hostname, 31999);
-}
 // Friends code/data remain preserved, but this release candidate performs no
 // Friends reads or writes until the rules are verified and the feature is approved.
 const FRIENDS_ACTIONS_ENABLED = false;
@@ -133,6 +113,7 @@ let currentCollectionBooks = [];
 let currentClubBooks = [];
 let currentClubOwner = null;
 let currentClubId = null;
+let circleFateHost = null;
 let currentMemberAvatarsHTML = "";
 let pendingCircleAccessClubId = null;
 let circleRequestRows = new Map();
@@ -261,6 +242,7 @@ function clearCircleDisplays() {
   currentClubBooks = [];
   currentCollectionBooks = [];
   currentClubOwner = null;
+  circleFateHost?.close();
   currentCircleRitualOwner = false;
   societyCircleExperienceState = null;
   societyCirclePendingDrawId = null;
@@ -460,6 +442,22 @@ function listenCircle(key, clubId, path, onSnapshot) {
     (next, fail) => onValue(ref(database, `clubs/${clubId}/${path}`), next, fail),
     onSnapshot);
 }
+
+circleFateHost = createCircleFateHost({
+  database,
+  ref,
+  get,
+  onValue,
+  set,
+  remove,
+  runTransaction,
+  update,
+  getCircleContext: () => circleSession.capture({requireCircle:true}),
+  listenCircle,
+  stopListener: key => circleSession.stop(key),
+  showScreen,
+  notify: showToast,
+});
 
 async function runCircleOperation(action, accountOnly = false) {
   const operation = circleSession.capture({requireCircle:!accountOnly});
@@ -668,6 +666,7 @@ function scheduleDiscoveryWainscotingHeight() {
 
 window.showScreen = showScreen;
 function showScreen(screenName) {
+  if (screenName !== "circleOfFate" && circleFateHost?.isOpen) circleFateHost.close();
   if (screenName !== "nook") nookCircleDialogController?.close();
   const targetInbox = screenName === "societyLounge"
     ? document.getElementById("societyLoungeInvitationTarget")
@@ -697,7 +696,7 @@ function showScreen(screenName) {
   const screen = document.getElementById(activeScreenName + "Screen");
   if (screen) {
     screen.classList.add("active");
-    if (["nook", "collection", "societyLounge", "club"].includes(activeScreenName)) screen.scrollTop = 0;
+    if (["nook", "collection", "societyLounge", "club", "circleOfFate"].includes(activeScreenName)) screen.scrollTop = 0;
     if (libraryView === "collection") requestAnimationFrame(() => {
       const viewport = screen.querySelector(".personal-shelf-viewport");
       // Inactive screens are display:none. Measure only after first reveal,
@@ -731,7 +730,7 @@ function showScreen(screenName) {
     });
   }
 
-  const navigationTab = libraryView || ["societyLounge", "club"].includes(activeScreenName)
+  const navigationTab = libraryView || ["societyLounge", "club", "circleOfFate"].includes(activeScreenName)
     ? "nook"
     : activeScreenName;
   const tab = document.getElementById(navigationTab + "Tab");
@@ -2806,6 +2805,19 @@ async function handleSocietyExperienceClick(event) {
   }
   if (action === "open-legacy") {
     showClubRoomTab("current");
+    return;
+  }
+  if (action === "open-circle-fate") {
+    const state = getSocietyExperienceState();
+    if (!state || !circleSession.isActive(circleSession.view)) {
+      showToast("Open an active Reading Circle before starting Circle of Fate.", "error");
+      return;
+    }
+    try {
+      await circleFateHost.open(state.clubId || window.currentClubId);
+    } catch (error) {
+      showToast(error?.message || "Circle of Fate could not be opened for this Circle.", "error");
+    }
     return;
   }
   if (action === "open-goal") {

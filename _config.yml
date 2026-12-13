@@ -1,0 +1,15 @@
+exclude:
+  - .sass-cache
+  - .jekyll-cache
+  - gemfiles
+  - Gemfile
+  - Gemfile.lock
+  - node_modules
+  - vendor
+  - CIRCLE-OF-FATE-ARTWORK-PROVENANCE.md
+  - CIRCLE-OF-FATE-PHASE-4-RELEASE-REVIEW.md
+  - firebase.arrangement.json
+  - firebase.circle-of-fate-release.json
+  - firebase.society-e2e.json
+  - rules
+  - tests

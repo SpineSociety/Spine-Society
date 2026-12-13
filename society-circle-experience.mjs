@@ -287,6 +287,15 @@ export function renderSocietyCircleExperience(state) {
           <p class="cr-shelf-footer">Let fate turn the next page.</p>
         </section>
 
+        <section class="cr-section cr-circle-fate-entry" aria-labelledby="circle-fate-entry-title">
+          <div>
+            <p class="cr-kicker">A separate ritual for this Circle</p>
+            <h2 id="circle-fate-entry-title">Circle of Fate</h2>
+            <p>Choose from this Circle’s own collection. Its nominations and settings stay separate from your personal library and other Circles.</p>
+          </div>
+          <button type="button" class="cr-circle-fate-button" data-action="open-circle-fate">Enter Circle of Fate</button>
+        </section>
+
         <section class="cr-section">
           <div class="cr-section-head"><div><p class="cr-kicker">The next chapter</p><h2>A promise made together</h2></div></div>
           <div class="cr-ritual-grid">
