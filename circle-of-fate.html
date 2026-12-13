@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#301B14">
+    <meta name="description" content="The Circle of Fate — A Private Society Ritual">
+    <title>The Circle of Fate — The Spine Society</title>
+    <link rel="stylesheet" href="./circle-of-fate.css">
+  </head>
+  <body>
+    <div class="app-shell" id="app">
+      <header class="masthead">
+        <a class="society-mark" href="#room" aria-label="The Spine Society">
+          <img class="society-monogram" src="./assets/circle-of-fate/spine-society-monogram.png" alt="" width="40" height="40">
+          <span><strong>The Spine Society</strong><small>A private reading refuge</small></span>
+        </a>
+        <button class="back-button" type="button" id="back-circle">Back to Circle</button>
+      </header>
+
+      <main id="room" class="room" data-phase="resting">
+        <section class="intro" aria-labelledby="title">
+          <p class="eyebrow">THE READING CIRCLE · AN INVITATION</p>
+          <h1 id="title">The Circle <i>of Fate</i></h1>
+          <p class="subtitle">A Private Society Ritual</p>
+          <p class="tagline">One circle. One story. A chapter chosen together.</p>
+          <div class="rule-flourish" aria-hidden="true"><span></span><b>✧</b><span></span></div>
+        </section>
+
+        <section class="library" aria-label="The Circle of Fate's mahogany bookcase">
+          <div class="bookcase">
+            <img class="crown" src="./assets/circle-of-fate/mahogany-arched-crown.webp" alt="" aria-hidden="true" width="960" height="431">
+            <div class="case-body">
+              <div class="shelf-back" aria-hidden="true"></div>
+              <div class="shelf-light" aria-hidden="true"></div>
+              <div class="bookshelf" id="bookshelf" role="group" aria-label="Books on the society shelf"></div>
+              <div class="pilaster left" aria-hidden="true"></div><div class="pilaster right" aria-hidden="true"></div>
+              <div class="sconce sconce-left" aria-hidden="true"><i class="sconce-glow"></i><img src="./assets/circle-of-fate/antique-brass-sconce.webp" alt="" width="242" height="420"></div>
+              <div class="sconce sconce-right" aria-hidden="true"><i class="sconce-glow"></i><img src="./assets/circle-of-fate/antique-brass-sconce.webp" alt="" width="242" height="420"></div>
+            </div>
+            <div class="shelf-edge" aria-hidden="true"></div>
+            <div class="lower-case" aria-hidden="true">
+              <div class="pilaster left"></div><div class="pilaster right"></div>
+              <div class="drawer"><span class="drawer-pull"></span></div>
+              <div class="drawer"><span class="drawer-pull"></span></div>
+            </div>
+          </div>
+        </section>
+
+        <section class="cabinet" id="cabinet" aria-label="Selection controls">
+          <div class="cabinet-panel">
+          <p class="scene-caption" id="caption">A dozen stories await the circle's choosing</p>
+          <div class="cabinet-heading"><span></span><p>THE SOCIETY'S CATALOGUE</p><span></span></div>
+          <div class="filter-recess">
+            <label class="filter-field"><span>Choose a Shelf</span>
+              <select id="shelf-filter" aria-label="Choose a Shelf">
+                <option value="All Shelves">All Shelves</option>
+                <option value="Want to Read">Want to Read</option>
+                <option value="In Progress">In Progress</option>
+                <option value="Finished">Finished</option>
+              </select>
+            </label>
+            <label class="filter-field"><span>Choose a Genre</span>
+              <select id="genre-filter" aria-label="Choose a Genre">
+                <option value="All Genres">All Genres</option>
+                <option>Literary Fiction</option><option>Mystery</option>
+                <option>Historical Fiction</option><option>Gothic</option>
+                <option>Romance</option><option>Essays</option>
+              </select>
+            </label>
+            <p class="eligible-count" id="eligible-count" aria-live="polite"></p>
+          </div>
+          <button class="fate-button" type="button" id="shuffle">
+            <span class="button-seal" aria-hidden="true"><img src="./assets/circle-of-fate/spine-society-monogram.png" alt=""></span>
+            <span class="button-copy"><small>BY THE WILL OF THE CIRCLE</small><strong>Let fate unite our next chapter.</strong></span>
+            <span class="button-arrow" aria-hidden="true">›</span>
+          </button>
+          <div class="cabinet-footer">
+            <button class="sound-toggle" id="sound-toggle" type="button" aria-pressed="false" aria-label="Sound Off">
+              <span class="sound-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><path d="M4 10v4h4l5 4V6l-5 4H4Z"/><path class="sound-wave" d="M16 9a5 5 0 0 1 0 6m2-9a9 9 0 0 1 0 12"/></svg>
+              </span><span>Sound</span><i class="toggle-track"><b></b></i>
+            </button>
+            <div class="wax-seal cabinet-seal" aria-hidden="true"><span class="seal-impression seal-hi"></span><span class="seal-impression"></span></div>
+            <p class="local-note">A private ritual for this reading circle</p>
+          </div>
+          <p class="status" id="status" role="status" aria-live="polite"></p>
+          </div>
+        </section>
+        <footer class="page-footer"><span>THE SPINE SOCIETY</span><span>EST. IN GOOD COMPANY</span></footer>
+      </main>
+
+      <div class="book-modal" id="book-modal" aria-hidden="true">
+        <div class="modal-scrim" data-close></div>
+        <section class="book-dialog" role="dialog" aria-modal="true" aria-labelledby="book-title">
+          <button type="button" class="close-book" aria-label="Return to Shelf" data-close>×</button>
+          <div class="room-peek" aria-hidden="true"></div>
+          <div class="selected-stage" aria-hidden="true">
+            <div class="hardcover" id="hardcover">
+              <span class="hc-back"></span>
+              <span class="hc-spine"><b class="hc-spine-title"></b></span>
+              <span class="hc-pages"><span class="hc-page-face"><i>✧</i><b class="hc-page-title"></b></span></span>
+              <span class="hc-front">
+                <span class="hc-cover"><i>THE SPINE SOCIETY</i><b class="cover-title"></b><small class="cover-author"></small><em class="cover-monogram"></em></span>
+                <span class="hc-inside"></span>
+              </span>
+            </div>
+          </div>
+          <div class="open-spread" id="open-spread" hidden>
+            <article class="page page-left">
+              <div class="wax-seal page-seal" aria-hidden="true"><span class="seal-impression seal-hi"></span><span class="seal-impression"></span></div>
+              <p class="page-kicker">A volume chosen together</p>
+              <div class="title-rule"></div>
+              <h2 id="book-title"></h2><p class="book-author"></p>
+              <div class="nomination">NOMINATED BY <strong id="nomination"></strong></div>
+              <p class="imprint">THE CIRCLE OF FATE · PRIVATE CATALOGUE</p>
+            </article>
+            <article class="page page-right">
+              <p class="page-kicker">THE SOCIETY'S CATALOGUE</p>
+              <dl class="book-meta" id="book-meta"></dl>
+              <h3>From the story</h3><p class="synopsis" id="synopsis"></p>
+              <div class="page-bottom-rule"><span>✧</span></div>
+            </article>
+          </div>
+          <div class="book-actions" id="book-actions" hidden>
+            <button class="action-primary" type="button" data-action="begin">Begin Our Chapter</button>
+            <button type="button" data-action="reserve">Reserve for Another Chapter</button>
+            <button type="button" data-action="return">Return to Shelf</button>
+            <button type="button" data-action="shuffle">Shuffle Again</button>
+          </div>
+          <p class="modal-status" id="modal-status" role="status" aria-live="polite"></p>
+        </section>
+      </div>
+    </div>
+    <script src="./circle-of-fate-interactions.js"></script>
+  </body>
+</html>

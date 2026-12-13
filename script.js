@@ -7,6 +7,7 @@ import {
   renderSocietyCircleExperience,
   renderSocietyLoungeCircleCards
 } from "./society-circle-experience.mjs";
+import { createCircleFateHost } from "./circle-of-fate-production.mjs";
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import {
   getAuth,
@@ -133,6 +134,7 @@ let currentCollectionBooks = [];
 let currentClubBooks = [];
 let currentClubOwner = null;
 let currentClubId = null;
+let circleFateHost = null;
 let currentMemberAvatarsHTML = "";
 let pendingCircleAccessClubId = null;
 let circleRequestRows = new Map();
@@ -261,6 +263,7 @@ function clearCircleDisplays() {
   currentClubBooks = [];
   currentCollectionBooks = [];
   currentClubOwner = null;
+  circleFateHost?.close();
   currentCircleRitualOwner = false;
   societyCircleExperienceState = null;
   societyCirclePendingDrawId = null;
@@ -460,6 +463,22 @@ function listenCircle(key, clubId, path, onSnapshot) {
     (next, fail) => onValue(ref(database, `clubs/${clubId}/${path}`), next, fail),
     onSnapshot);
 }
+
+circleFateHost = createCircleFateHost({
+  database,
+  ref,
+  get,
+  onValue,
+  set,
+  remove,
+  runTransaction,
+  update,
+  getCircleContext: () => circleSession.capture({requireCircle:true}),
+  listenCircle,
+  stopListener: key => circleSession.stop(key),
+  showScreen,
+  notify: showToast,
+});
 
 async function runCircleOperation(action, accountOnly = false) {
   const operation = circleSession.capture({requireCircle:!accountOnly});
@@ -668,6 +687,7 @@ function scheduleDiscoveryWainscotingHeight() {
 
 window.showScreen = showScreen;
 function showScreen(screenName) {
+  if (screenName !== "circleOfFate" && circleFateHost?.isOpen) circleFateHost.close();
   if (screenName !== "nook") nookCircleDialogController?.close();
   const targetInbox = screenName === "societyLounge"
     ? document.getElementById("societyLoungeInvitationTarget")
@@ -697,7 +717,7 @@ function showScreen(screenName) {
   const screen = document.getElementById(activeScreenName + "Screen");
   if (screen) {
     screen.classList.add("active");
-    if (["nook", "collection", "societyLounge", "club"].includes(activeScreenName)) screen.scrollTop = 0;
+    if (["nook", "collection", "societyLounge", "club", "circleOfFate"].includes(activeScreenName)) screen.scrollTop = 0;
     if (libraryView === "collection") requestAnimationFrame(() => {
       const viewport = screen.querySelector(".personal-shelf-viewport");
       // Inactive screens are display:none. Measure only after first reveal,
@@ -731,7 +751,7 @@ function showScreen(screenName) {
     });
   }
 
-  const navigationTab = libraryView || ["societyLounge", "club"].includes(activeScreenName)
+  const navigationTab = libraryView || ["societyLounge", "club", "circleOfFate"].includes(activeScreenName)
     ? "nook"
     : activeScreenName;
   const tab = document.getElementById(navigationTab + "Tab");
@@ -2806,6 +2826,19 @@ async function handleSocietyExperienceClick(event) {
   }
   if (action === "open-legacy") {
     showClubRoomTab("current");
+    return;
+  }
+  if (action === "open-circle-fate") {
+    const state = getSocietyExperienceState();
+    if (!state || !circleSession.isActive(circleSession.view)) {
+      showToast("Open an active Reading Circle before starting Circle of Fate.", "error");
+      return;
+    }
+    try {
+      await circleFateHost.open(state.clubId || window.currentClubId);
+    } catch (error) {
+      showToast(error?.message || "Circle of Fate could not be opened for this Circle.", "error");
+    }
     return;
   }
   if (action === "open-goal") {
