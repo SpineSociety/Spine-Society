@@ -164,3 +164,27 @@ test("new Circle of Fate writes require the stored settings and owner role", asy
       `${branch} must not rely on an uninitialized default`);
   }
 });
+
+test("the production script does not ship Firebase emulator bootstrap", async () => {
+  const script = await read("script.js");
+  assert.match(script, /const firebaseConfig = productionFirebaseConfig/);
+  assert.doesNotMatch(
+    script,
+    /connectAuthEmulator|connectDatabaseEmulator|firebaseEmulator|demo-spine-society-circle-e2e|31998|31999/,
+  );
+});
+
+test("GitHub Pages excludes development configs, rules, tests, and release reports", async () => {
+  const config = await read("_config.yml");
+  for (const path of [
+    "firebase.arrangement.json",
+    "firebase.circle-of-fate-release.json",
+    "firebase.society-e2e.json",
+    "rules",
+    "tests",
+    "CIRCLE-OF-FATE-ARTWORK-PROVENANCE.md",
+    "CIRCLE-OF-FATE-PHASE-4-RELEASE-REVIEW.md",
+  ]) {
+    assert.ok(config.includes(`- ${path}`), `GitHub Pages should exclude ${path}.`);
+  }
+});

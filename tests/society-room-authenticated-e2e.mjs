@@ -246,6 +246,57 @@ async function submit(browser, selector) {
   assert.equal(submitted, true, `Expected a form: ${selector}`);
 }
 
+function replaceExactly(source, before, after, label) {
+  if (!source.includes(before)) {
+    throw new Error(`The local E2E could not inject its emulator config at ${label}.`);
+  }
+  return source.replace(before, after);
+}
+
+function configureEmulatorScript(source) {
+  let script = source;
+  script = replaceExactly(
+    script,
+    "  getAuth,\n",
+    "  getAuth,\n  connectAuthEmulator,\n",
+    "Firebase Auth import",
+  );
+  script = replaceExactly(
+    script,
+    "  getDatabase,\n",
+    "  getDatabase,\n  connectDatabaseEmulator,\n",
+    "Firebase Database import",
+  );
+  script = replaceExactly(
+    script,
+    "const firebaseConfig = productionFirebaseConfig;",
+    `const firebaseConfig = {
+  apiKey: "demo-api-key",
+  authDomain: "localhost",
+  databaseURL: "http://127.0.0.1:31999/?ns=demo-spine-society-circle-e2e",
+  projectId: "demo-spine-society-circle-e2e",
+  storageBucket: "demo.local",
+  appId: "1:000000000000:web:000000000000000000000000"
+};`,
+    "Firebase config selection",
+  );
+  script = replaceExactly(
+    script,
+    "const auth = getAuth(app);",
+    `const auth = getAuth(app);
+connectAuthEmulator(auth, "http://127.0.0.1:31998", { disableWarnings: true });`,
+    "Firebase Auth initialization",
+  );
+  script = replaceExactly(
+    script,
+    "const database = getDatabase(app);",
+    `const database = getDatabase(app);
+connectDatabaseEmulator(database, "127.0.0.1", 31999);`,
+    "Realtime Database initialization",
+  );
+  return script;
+}
+
 function startStaticServer() {
   const server = createServer(async (request, response) => {
     try {
@@ -256,7 +307,10 @@ function startStaticServer() {
         response.writeHead(403).end();
         return;
       }
-      const body = await readFile(file);
+      const fileBody = await readFile(file);
+      const body = pathname === "/script.js"
+        ? Buffer.from(configureEmulatorScript(fileBody.toString("utf8")))
+        : fileBody;
       response.writeHead(200, {
         "content-type": mime[extname(file)] || "application/octet-stream",
         "cache-control": "no-store",
@@ -286,7 +340,7 @@ async function openAs(user, { expectCircle = true } = {}) {
         "https://securetoken.googleapis.com/*",
       ],
     });
-    await browser.send("Page.navigate", { url: `${baseUrl}/?firebaseEmulator=1` });
+    await browser.send("Page.navigate", { url: `${baseUrl}/` });
     await waitForBrowser(browser, `document.readyState === "complete"`, "the local app");
     await waitForBrowser(
       browser,

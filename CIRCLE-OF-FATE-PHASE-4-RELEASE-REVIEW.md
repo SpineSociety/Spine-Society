@@ -122,33 +122,88 @@ The full expressions for each changed rule are in the candidate JSON file; the
 static test compares the entire parsed rule trees and fails if any other path changes.
 There are no changes under `rituals/suggestions`.
 
+The candidate-level inheritance review found no broad `.read` or `.write` at the
+database root, `readerCirclesV2` root, `societyRoom`, or Circle of Fate root. The
+existing Circle-root `.write` remains restricted to creation of a new verified V2
+Circle. Collection, shared-read, and new Fate paths keep their membership checks;
+Fate writes additionally check the action permission and eligible source records.
+This establishes no broad grant relative to the repository candidate only, not the
+unknown deployed production tree.
+
+## Authoritative production rules comparison
+
+The deployed production RTDB rules were not obtained. No Firebase integration is
+connected, and the available Firebase CLI has no rules-export command. Its
+`database:settings:get` command only accepts operational settings; using a database
+data command would exceed the requested scope, so no production data command was run.
+
+The 16-path comparison above is against the repository's 1.2 Society Room candidate,
+not an authoritative production export. It cannot establish whether production has
+additional ancestor permissions, customized rules, or other changes. Realtime
+Database grants are inherited from parent paths, so the production export is required
+before claiming the candidate preserves every deployed protection.
+
+To provide the authoritative comparison safely:
+
+1. In Firebase Console, select project `spine-society-b2a3c`, then open **Build →
+   Realtime Database**.
+2. Select the database whose URL is
+   `spine-society-b2a3c-default-rtdb.firebaseio.com`, then open its **Rules** tab.
+3. Copy the complete rules JSON from the Rules editor. Do not open or export the
+   **Data** tab, and do not press **Publish**.
+4. Save only that JSON as `production-rtdb-rules.json`, note the database URL and
+   retrieval time separately, and attach the file for comparison.
+
+## GitHub Pages and emulator boundary
+
+GitHub Pages is configured for a legacy build from `main` at repository root. The
+currently published site returns HTTP 200 for existing emulator configuration, test,
+and rules files. These contain development configuration and fictional fixtures,
+not Reader records or credentials. The production candidate now removes emulator
+bootstrap from `script.js`; the full-app E2E injects emulator configuration only into
+its local test-server response.
+
+The new `_config.yml` excludes Firebase emulator configs, test files, candidate rules,
+and release-review documents from the future Pages output. The candidate's web
+preview also uses only its local `prototype.js` and has no Firebase connection. No
+merge or Pages build was performed, so the currently published main site is unchanged;
+the configured exclusions must be verified in the Pages output after a separately
+approved merge.
+
 ### Future deployment and rollback procedure
 
 No production rules were read or changed for this review. Before any separately
 authorized production deployment:
 
-1. Export the authoritative currently deployed Realtime Database rules. Do not use
-   this repository's 1.2 candidate as a substitute for that export.
+1. Export the authoritative currently deployed Realtime Database rules using the
+   Console procedure above. Do not use this repository's 1.2 candidate as a substitute.
 2. Compare that export with both candidate files and review every difference,
    including the 16 paths listed above. Resolve any production-only rule changes
    before preparing a release.
-3. Save the exact pre-deployment rules export and its checksum in the approved
-   release record. Re-run the emulator suite against the final reviewed candidate.
-4. Only after separate approval, deploy the reviewed rules candidate and verify the
-   deployed rules version and the authorized/denied fictional-account cases.
+3. Save the exact pre-deployment rules JSON outside the Pages source and record its
+   SHA-256 checksum, database URL, and retrieval time. Re-run the emulator suite
+   against the final reviewed candidate.
+4. Only after separate final approval, deploy the reviewed candidate with:
+   `firebase deploy --only database --project spine-society-b2a3c --config firebase.circle-of-fate-release.json`.
+5. Verify the Rules tab contains the approved rules and re-run the authorized/denied
+   checks using fictional accounts only.
 
 If deployment must be rolled back, redeploy the exact saved pre-deployment export,
 then verify the deployed rules match that export. Do not assume the repository's
 1.2 candidate is the rollback version unless the authoritative comparison proves
 that it is identical. This rollback changes rules only; it does not restore or modify
-Reader records.
+Reader records. A rollback config should point its `database.rules` field to the
+saved export, and the rollback command should use the same project and database
+instance only after separate approval.
 
 ## Verification
 
-- Six Circle of Fate unit/static tests passed, including defaults, role checks,
+- Eight Circle of Fate unit/static tests passed, including defaults, role checks,
   unique eligible IDs, unbiased selection, frozen asset references, and the narrow
-  rules diff.
+  rules diff and production packaging exclusions.
 - Sixteen Society Circle and Lounge compatibility tests passed.
+- All 24 targeted static/browser tests passed after removing emulator bootstrap from
+  the production script.
 - Local Realtime Database emulator tests passed for membership and cross-Circle
   isolation, verified versus unverified users, owner-only settings, explicit
   permission defaults, duplicate nominations, eligible-book checks, reservation
@@ -175,6 +230,10 @@ Reader records.
   authenticated integrated screenshot is generated at
   `generated-artifacts/circle-of-fate-integrated-preview.png` and is excluded from
   Git and deployment output.
+- The direct visual smoke-test preview is
+  `https://420192b2-d1b1-4eaa-827d-11e7a51e013a-00-1laeahr11u4dj.kirk.replit.dev/circle-of-fate-design/index.html`.
+  It returned HTTP 200, includes a mobile viewport declaration, and is standalone
+  without Firebase connectivity.
 - The design comparison confirmed the eight raster asset hashes and normalized
   HTML/CSS parity with the approved checkpoint.
 
@@ -195,11 +254,12 @@ physical device.
 ## Release gates
 
 1. Review the draft pull request and candidate rules.
-2. Compare the rules candidate against an authoritative deployed-rules export before
-   any future production deployment.
-3. Confirm commercial-use rights for the generated artwork and inherited Society
+2. Attach the authoritative production rules JSON so the 16-path delta and inherited
+   permissions can be compared against the deployed rules.
+3. Verify the configured Pages exclusions in a future build after approval.
+4. Confirm commercial-use rights for the generated artwork and inherited Society
    monogram, as documented in `CIRCLE-OF-FATE-ARTWORK-PROVENANCE.md`.
-4. Repeat physical iPhone acceptance checks before any public release.
+5. Repeat physical iPhone acceptance checks before any public release.
 
 No production Reader data was queried, no production Firebase rules were exported or
 deployed, and this branch was not merged or published.
