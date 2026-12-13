@@ -497,6 +497,33 @@ try {
           bookTitle: "The Lantern We Remember",
           createdAt: 250,
         },
+        "fictional-discussion-edit-target": {
+          message: "This post cannot be edited.",
+          authorId: member.uid,
+          createdAt: 251,
+        },
+        "fictional-discussion-owner-delete": {
+          message: "The Owner may remove a reply-free post.",
+          authorId: member.uid,
+          createdAt: 252,
+        },
+        "fictional-discussion-with-replies": {
+          message: "A post with a reply cannot be removed.",
+          authorId: member.uid,
+          createdAt: 253,
+          replies: {
+            "fictional-existing-reply": {
+              message: "This reply remains part of the thread.",
+              authorId: owner.uid,
+              createdAt: 254,
+            },
+          },
+        },
+        "fictional-owner-discussion": {
+          message: "Members cannot remove another author's post.",
+          authorId: owner.uid,
+          createdAt: 255,
+        },
       },
       featuredVolume: {
         currentGoal: "Chapters 1–5",
@@ -609,6 +636,24 @@ try {
     environment.authenticatedContext(member.uid, { email_verified: true }).database();
   const outsiderSuggestionDb =
     environment.authenticatedContext(outsider.uid, { email_verified: true }).database();
+  await assertFails(set(ref(memberSuggestionDb,
+    `readerCirclesV2/${circleId}/discussion/fictional-discussion-edit-target`), {
+    message: "A member attempted to edit an existing post.",
+    authorId: member.uid,
+    createdAt: 251,
+  }), "Production policy allows discussion creation/deletion, not post edits.");
+  await assertSucceeds(remove(ref(memberSuggestionDb,
+    `readerCirclesV2/${circleId}/discussion/fictional-discussion-edit-target`)),
+  "The verified author may delete their own post when no replies exist.");
+  await assertSucceeds(remove(ref(ownerDb,
+    `readerCirclesV2/${circleId}/discussion/fictional-discussion-owner-delete`)),
+  "The verified Circle Owner may delete a reply-free member post.");
+  await assertFails(remove(ref(memberSuggestionDb,
+    `readerCirclesV2/${circleId}/discussion/fictional-discussion-with-replies`)),
+  "Posts with replies remain protected from deletion.");
+  await assertFails(remove(ref(memberSuggestionDb,
+    `readerCirclesV2/${circleId}/discussion/fictional-owner-discussion`)),
+  "Members cannot delete another author's post.");
   const suggestionRoot = `readerCirclesV2/${circleId}/rituals/suggestions`;
   await assertSucceeds(get(ref(ownerDb, suggestionRoot)),
     "The verified Circle Owner can read all private member suggestions.");

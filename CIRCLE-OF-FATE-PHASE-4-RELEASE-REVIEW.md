@@ -91,13 +91,13 @@ The candidate also makes narrow changes to existing paths:
 - `booksRead/{entryId}` validates and authorizes Fate completion records without
   changing personal reading history.
 
-The candidate does not modify the existing Society discussion, finished-book
-ratings, annual-goal validation, or collection validation rules. The static rule
-diff test rejects changes outside the listed paths.
+The candidate preserves the supplied production discussion create/delete-only rule.
+It does not change that behavior relative to production, or modify finished-book
+ratings, annual-goal validation, or collection validation rules.
 
 The complete candidate file is `rules/reader-release-1-3-circle-of-fate-candidate.json`;
 the comparison baseline is `rules/reader-release-1-2-society-room-candidate.json`.
-Candidate SHA-256: `529d2b75e97aae28f61b2176896602a088ae80abe82e4a5cc541156ecae2c23e`.
+Candidate SHA-256: `a594e0b7f39813abba248a9834ae96371eeca0ac539d394e1b067503c67b985f`.
 The exact changed leaf paths are:
 
 ```text
@@ -123,37 +123,34 @@ The full expressions for each changed rule are in the candidate JSON file; the
 static test compares the entire parsed rule trees and fails if any other path changes.
 There are no changes under `rituals/suggestions`.
 
-The candidate-level inheritance review found no broad `.read` or `.write` at the
-database root, `readerCirclesV2` root, `societyRoom`, or Circle of Fate root. The
-existing Circle-root `.write` remains restricted to creation of a new verified V2
-Circle. Collection, shared-read, and new Fate paths keep their membership checks;
-Fate writes additionally check the action permission and eligible source records.
-This establishes no broad grant relative to the repository candidate only, not the
-unknown deployed production tree.
-
 ## Authoritative production rules comparison
 
-The deployed production RTDB rules were not obtained. No Firebase integration is
-connected, and the available Firebase CLI has no rules-export command. Its
-`database:settings:get` command only accepts operational settings; using a database
-data command would exceed the requested scope, so no production data command was run.
+The supplied rules-only JSON parsed successfully and matches the project/database
+named in the request. No production Reader records or other Firebase endpoints were
+queried. The message's retrieval date/time metadata remained a placeholder; record
+the actual timestamp with any future release backup.
 
-The 16-path comparison above is against the repository's 1.2 Society Room candidate,
-not an authoritative production export. It cannot establish whether production has
-additional ancestor permissions, customized rules, or other changes. Realtime
-Database grants are inherited from parent paths, so the production export is required
-before claiming the candidate preserves every deployed protection.
+Compared with the repository's 1.2 Society Room candidate, production has one
+additional leaf rule at
+`readerCirclesV2/$clubId/discussion/$postId/.write`. The production rule permits
+creating a post as its author and deleting a reply-free post by its author or the
+Circle Owner; it does not permit editing an existing post. The repository baseline
+and the original Circle of Fate candidate allowed an author or Owner to edit a
+reply-free post. That would have broadened existing production behavior. The final
+candidate now preserves the production expression exactly.
 
-To provide the authoritative comparison safely:
+Against repository baseline 1.2, the candidate has 17 changed leaves: the preserved
+production discussion rule plus the 16 Circle of Fate changes. Against the supplied
+production export, it differs at exactly the 16 Circle of Fate paths listed above.
+The root rules remain
+`.read: false` and `.write: false`; no broad `.read` or `.write` was added at
+`readerCirclesV2`, the Society Room, or the Circle of Fate root. The V2 Circle-root
+write remains limited to verified Circle creation. Member reads and all feature writes
+remain gated by verified membership; Fate writes also check the action permission and
+eligible source records. No rules changed under `rituals/suggestions`.
 
-1. In Firebase Console, select project `spine-society-b2a3c`, then open **Build →
-   Realtime Database**.
-2. Select the database whose URL is
-   `spine-society-b2a3c-default-rtdb.firebaseio.com`, then open its **Rules** tab.
-3. Copy the complete rules JSON from the Rules editor. Do not open or export the
-   **Data** tab, and do not press **Publish**.
-4. Save only that JSON as `production-rtdb-rules.json`, note the database URL and
-   retrieval time separately, and attach the file for comparison.
+The exact comparison was performed locally on the attached rules JSON. The JSON file
+was not copied into the repository or used to query Firebase.
 
 ## GitHub Pages and emulator boundary
 
@@ -173,29 +170,24 @@ approved merge.
 
 ### Future deployment and rollback procedure
 
-No production rules were read or changed for this review. Before any separately
-authorized production deployment:
+No production rules were deployed or changed. Before any separately authorized
+deployment:
 
-1. Export the authoritative currently deployed Realtime Database rules using the
-   Console procedure above. Do not use this repository's 1.2 candidate as a substitute.
-2. Compare that export with both candidate files and review every difference,
-   including the 16 paths listed above. Resolve any production-only rule changes
-   before preparing a release.
-3. Save the exact pre-deployment rules JSON outside the Pages source and record its
-   SHA-256 checksum, database URL, and retrieval time. Re-run the emulator suite
-   against the final reviewed candidate.
+1. Re-export the current Rules JSON from Firebase Console immediately before release
+   to detect drift from the supplied export. Do not open/export the Data tab.
+2. Save that exact pre-deployment JSON outside the Pages source; record its SHA-256,
+   database URL, actual retrieval time, and production project ID.
+3. Re-run the emulator suite against the reviewed final candidate and compare it
+   against the fresh export. Do not substitute the repository's 1.2 candidate.
 4. Only after separate final approval, deploy the reviewed candidate with:
    `firebase deploy --only database --project spine-society-b2a3c --config firebase.circle-of-fate-release.json`.
 5. Verify the Rules tab contains the approved rules and re-run the authorized/denied
    checks using fictional accounts only.
 
 If deployment must be rolled back, redeploy the exact saved pre-deployment export,
-then verify the deployed rules match that export. Do not assume the repository's
-1.2 candidate is the rollback version unless the authoritative comparison proves
-that it is identical. This rollback changes rules only; it does not restore or modify
-Reader records. A rollback config should point its `database.rules` field to the
-saved export, and the rollback command should use the same project and database
-instance only after separate approval.
+then verify the deployed rules match its checksum. Create a rollback config whose
+`database.rules` field points to that saved JSON and use the same project/instance.
+This rollback changes rules only; it does not restore or modify Reader records.
 
 ## Verification
 
@@ -227,6 +219,9 @@ instance only after separate approval.
   denial of member-wide enumeration, outsider access, and post-removal access. It
   also verified member denial for settings changes, confirmation, and reservations;
   duplicate nomination denial; the four permission defaults; and Circle isolation.
+- Emulator checks also verified the preserved production discussion policy: edits
+  are denied, authors and Owners may delete reply-free posts, members cannot delete
+  another author's post, and posts with replies cannot be deleted.
 - The app was rendered at a 390 × 844 mobile viewport with fictional data. The
   authenticated integrated screenshot is generated at
   `generated-artifacts/circle-of-fate-integrated-preview.png` and is excluded from
@@ -255,12 +250,13 @@ physical device.
 ## Release gates
 
 1. Review the draft pull request and candidate rules.
-2. Attach the authoritative production rules JSON so the 16-path delta and inherited
-   permissions can be compared against the deployed rules.
+2. Re-export the production Rules JSON immediately before any approved deployment,
+   confirm no drift from the supplied export, and record the actual retrieval time.
 3. Verify the configured Pages exclusions in a future build after approval.
 4. Confirm commercial-use rights for the generated artwork and inherited Society
    monogram, as documented in `CIRCLE-OF-FATE-ARTWORK-PROVENANCE.md`.
 5. Repeat physical iPhone acceptance checks before any public release.
 
-No production Reader data was queried, no production Firebase rules were exported or
-deployed, and this branch was not merged or published.
+No production Reader data was queried. The supplied rules-only export was reviewed,
+but no production rules were changed or deployed, and this branch was not merged or
+published.

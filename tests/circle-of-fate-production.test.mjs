@@ -94,7 +94,7 @@ test("Circle of Fate defaults and existing owner/member roles stay explicit", ()
   }, "nominateBooks"), false);
 });
 
-test("the rules candidate is a narrow additive change over the current official candidate", async () => {
+test("the rules candidate preserves the deployed discussion rule and adds only Circle paths", async () => {
   const [base, candidate] = await Promise.all([
     parse("rules/reader-release-1-2-society-room-candidate.json"),
     parse("rules/reader-release-1-3-circle-of-fate-candidate.json"),
@@ -114,6 +114,7 @@ test("the rules candidate is a narrow additive change over the current official 
   compare(base.rules, candidate.rules);
 
   const allowed = [
+    "readerCirclesV2/$clubId/discussion/$postId/.write",
     "readerCirclesV2/$clubId/collection/$bookId/.write",
     "readerCirclesV2/$clubId/nextRead/",
     "readerCirclesV2/$clubId/booksRead/$entryId/",
@@ -121,10 +122,18 @@ test("the rules candidate is a narrow additive change over the current official 
     "readerCirclesV2/$clubId/societyRoom/circleOfFate",
   ];
   assert.ok(changed.length > 0);
+  assert.equal(changed.length, 17,
+    "16 Circle of Fate changes plus one production-only discussion rule must remain.");
   assert.ok(changed.every(path => allowed.some(prefix =>
     prefix.endsWith("/") ? path.startsWith(prefix) : path === prefix || path.startsWith(`${prefix}/`))),
   `unexpected RTDB rule change: ${changed.find(path => !allowed.some(prefix =>
     prefix.endsWith("/") ? path.startsWith(prefix) : path === prefix || path.startsWith(`${prefix}/`)))}`);
+  const productionDiscussionWrite = "readerCirclesV2/$clubId/discussion/$postId/.write";
+  assert.equal(
+    getPath(candidate.rules, productionDiscussionWrite),
+    "auth != null && auth.token.email_verified === true && root.child('readerCirclesV2').child($clubId).child('access').child('members').child(auth.uid).child('role').val().matches(/^(owner|member)$/) && ((!data.exists() && newData.exists() && newData.child('authorId').val() === auth.uid) || (data.exists() && !newData.exists() && !data.child('replies').exists() && (root.child('readerCirclesV2').child($clubId).child('access').child('ownerUid').val() === auth.uid || data.child('authorId').val() === auth.uid)))",
+    "the stricter production create/delete-only discussion rule must be preserved exactly.",
+  );
 
   for (const path of [
     ".read",
