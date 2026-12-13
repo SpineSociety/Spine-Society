@@ -4,7 +4,7 @@ import { createRequire } from "node:module";
 
 const require = createRequire(
   new URL(
-    "../../../../artifacts/spine-society-phase3-integration/security-testing-rtdb-rules-2026-11-11/package.json",
+    "../../../artifacts/spine-society-phase3-integration/security-testing-rtdb-rules-2026-11-11/package.json",
     import.meta.url,
   ),
 );

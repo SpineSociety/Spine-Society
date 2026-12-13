@@ -101,16 +101,17 @@ function readWrite(node, postCircle, queued) {
   const slotFree = queued
     ? free(n)
     : `((${free(n)} && !${queuedNode}.exists()) || (${moving}))`;
+  const legacyQueueNode = `${C}.child('societyRoom').child('nextSharedRead')`;
+  const legacyQueueMove = `(${legacyQueueNode}.exists() && !${legacyQueueNode}.child('bookKey').exists() && ${val(n, "sourceNominationId")} === ${legacyQueueNode}.child('sourceNominationId').val() && ${val(n, "title")} === ${legacyQueueNode}.child('title').val() && ${val(n, "author")} === ${legacyQueueNode}.child('author').val() && ${C}.child('societyRoom').child('selections').child(${val(n, "sourceNominationId")}).exists())`;
   const linkedDelete = queued
     ? `${postCircle}.child('nextRead').child('bookKey').val() === data.child('bookKey').val()`
     : `${postCircle}.child('booksRead').child('unified_' + data.child('bookId').val()).child('bookKey').val() === data.child('bookKey').val()`;
   const unifiedWrite = `${member} && ${permission("confirmNextRead")} && ((!data.exists() && newData.exists() && ${child(n, "bookKey")}.isString() && ${slotFree}) || (data.child('bookKey').isString() && !newData.exists() && ${linkedDelete}))`;
-  // Do not let a caller strip provenance to replace or delete a protected read.
-  // Legacy nextSharedRead fallback is delete-only (so pre-1.4 queued reads can still clear, while new queues require unified bookClaims).
-  // Legacy nextRead fallback blocks Fate draws without bookKey and blocks books already claimed in bookClaims.
+  // Legacy nextSharedRead fallback is delete-only. Legacy nextRead fallback permits deletion
+  // and exact promotion of an already-existing legacy queue, but no new unkeyed read can bypass bookClaims.
   const legacyWrite = queued
     ? `(!data.child('bookKey').exists() && data.exists() && !newData.exists() && (${oldWrite}))`
-    : `(!data.child('bookKey').exists() && !newData.child('bookKey').exists() && (!data.exists() || !newData.exists()) && (!newData.exists() || (!${child(n, "sourceCircleOfFateDrawId")}.exists() && !${F}.child('bookClaims').child(${identity(n)}).exists())) && (${oldWrite}))`;
+    : `(!data.child('bookKey').exists() && !newData.child('bookKey').exists() && ((data.exists() && !newData.exists()) || (!data.exists() && newData.exists() && ${legacyQueueMove})) && (${oldWrite}))`;
   node[".write"] = `((${unifiedWrite}) || ${legacyWrite})`;
   node[".validate"] = `((${child(n, "bookKey")}.exists() && ${unified(n)} && ${selection} && ${selectedMarker} && ${claimMatches(postCircle, n, "selected")} && ${setByCheck} && ${child(n, "setAt")}.isNumber() && ${val(n, "setAt")} >= 0 && ${val(n, "setAt")} <= now) || (!${child(n, "bookKey")}.exists() && (${oldValidate})))`;
   for (const key of ["nominatedByUid", "nominatedByName", "addedBy", "sourceCircleFateNominationBookId"]) {
@@ -121,6 +122,15 @@ function readWrite(node, postCircle, queued) {
     // Allow members saving the first bookmark on a current read to record startedAt once without modifying any other field.
     node.startedAt = {
       ".write": `${member} && !data.exists() && newData.exists() && data.parent().exists()`,
+      ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= now",
+    };
+    // Preserve the existing Circle progress controls as narrow, typed child updates only.
+    node.progress = {
+      ".write": `${member} && data.parent().exists() && newData.exists()`,
+      ".validate": "newData.isString() && newData.val().length <= 500",
+    };
+    node.updatedAt = {
+      ".write": `${member} && data.parent().exists() && newData.exists()`,
       ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= now",
     };
   }

@@ -6,7 +6,7 @@
 - **UI & client preservation:** The approved design, layout, assets, and client functionality at `c24fe34` are preserved unchanged. No HTML, CSS, or production JavaScript files were modified during Phase 4 release preparation.
 - **Official website:** `https://spinesociety.github.io/Spine-Society/`
 - **Candidate rules file:** `rules/reader-release-1-4-unified-nominations-candidate.json`
-  - SHA-256: `f420ddd9d980eaa3367b0bd96fdb7edd97e78cb3fe656d452547ee262ba32630`
+  - SHA-256: `c200eb872673b6371756bb3b2a2d0e1dd3a136f1448e116c26d79ecf9cdb7678`
 - **Previous candidate baseline (`main`):** `rules/reader-release-1-3-circle-of-fate-candidate.json`
   - SHA-256: `a594e0b7f39813abba248a9834ae96371eeca0ac539d394e1b067503c67b985f`
 
@@ -19,17 +19,18 @@
 
 Comparing `rules/reader-release-1-3-circle-of-fate-candidate.json` to `rules/reader-release-1-4-unified-nominations-candidate.json`:
 
-- **Total changed leaf paths:** 59 (the 58 original unified-nomination leaves plus 1 narrow write-once child rule at `readerCirclesV2/$clubId/nextRead/startedAt`).
+- **Total changed leaf paths:** 61 (the 58 original unified-nomination leaves plus 3 narrow `nextRead` child rules for `startedAt`, `progress`, and `updatedAt`).
 - **Changes outside `readerCirclesV2/$clubId/`:** 0. Personal libraries (`users/$uid/...`), shelf arrangements, profile photos, root `.read`/`.write`, and all other Reading Circles are completely untouched.
 - **Preserved restrictions inside `readerCirclesV2/$clubId/`:** Production discussion rules (`discussion/$postId/.write`), annual goals, finished book ratings, rituals, and existing role checks (`owner|member`, `email_verified === true`) are preserved verbatim.
 
 ### Rules Hardening Applied in Phase 4 Audit
 
-During adversarial testing against the local Realtime Database emulator, three rules-only issues in `tests/build-unified-rules.mjs` were identified and fixed without touching any client code:
+During adversarial testing against the local Realtime Database emulator, rules-only issues in `tests/build-unified-rules.mjs` were identified and fixed without touching any client code:
 
-1. **Closed legacy `nextSharedRead` re-queue bypass:** Previously, the legacy fallback on `societyRoom/nextSharedRead/.write` allowed a modified client omitting `bookKey` to re-queue an already-selected or finished nomination as any Circle member, bypassing both `confirmNextRead: "ownerOnly"` and `bookClaims`. The legacy fallback on `nextSharedRead` is now delete-only (allowing pre-1.4 queued reads to clear while requiring unified `bookClaims` on all new queues). The legacy `nextRead` create path also now blocks `sourceCircleOfFateDrawId` without `bookKey` and blocks books already claimed in `bookClaims`.
+1. **Closed unkeyed read bypasses:** Legacy `societyRoom/nextSharedRead` writes are delete-only. New unkeyed `nextRead` records are denied, except exact promotion of an already-existing legacy queued Society read with its existing selection marker. Existing legacy current reads can still be deleted/finished. This prevents modified clients from bypassing `bookClaims` or `confirmNextRead` by omitting `bookKey`.
 2. **Fixed cross-user `beginQueuedRead()` transition:** When `confirmNextRead` is `allMembers`, an Owner (or second member) starting a queued read originally confirmed by another member previously failed `nextRead/.validate` because `selections/$nominationId/selectedBy` was compared to `auth.uid` even during queue promotion. Queue promotion now validates that the existing selection record has a valid `selectedBy` string while fresh confirmations still require `selectedBy === auth.uid`.
-3. **Fixed first-bookmark `nextRead/startedAt` update:** Saving the first reading bookmark on a unified current read atomically writes `societyRoom/bookmarks/$uid` and `nextRead/startedAt`. Added a narrow write-once child rule on `nextRead/startedAt` (`!data.exists() && newData.exists() && data.parent().exists()`) so members can record `startedAt` once without gaining write access to any other field on `nextRead`.
+3. **Preserved first-bookmark `startedAt`:** Saving the first reading bookmark on a unified current read atomically writes `societyRoom/bookmarks/$uid` and `nextRead/startedAt`. A narrow write-once child rule lets members set `startedAt` once without gaining write access to other fields.
+4. **Preserved existing progress controls:** Members can update only the typed `nextRead/progress` and `nextRead/updatedAt` fields on existing reads; title and other identity/provenance fields remain protected.
 
 ### Identity, Claims, Concurrency, and Isolation Verification
 
@@ -38,7 +39,7 @@ All verified against the local Firebase Realtime Database emulator with fictiona
 - **Normalized identity parity:** Special characters (`%`, `.`, `$`, `#`, `[`, `]`, `/`, `|`), uppercase/lowercase variants, spaces, tabs, and newlines produce identical `bookKey` values in `circle-fate-unified.mjs` and the RTDB security rules.
 - **Anti-tampering:** Forged `bookKey` values, standalone `bookClaims` writes (reserved, selected, or finished), standalone selection markers, forged draws, and key-stripping overwrites/deletes of unified `nextRead` or `nextSharedRead` are all denied.
 - **Voting & Fate serialization:** Voting is blocked on any claimed book or its normalized alias. Simultaneous voting and Fate confirmations for the same title—or competing different titles racing for an empty queue—produce exactly one winner without overwriting the active or queued read.
-- **Reservations, transitions, and backward compatibility:** Only the reserver or Circle Owner can release a reservation, restoring eligibility. Finishing a read atomically archives it once under `booksRead/unified_<bookId>`, clears `nextRead`, and marks `bookClaims/<bookKey>` as `finished`. Legacy Fate nominations, legacy reservations, legacy `nextRead`/`nextSharedRead` clears, and existing `booksRead` archives remain compatible.
+- **Reservations, transitions, and backward compatibility:** Only the reserver or Circle Owner can release a reservation, restoring eligibility. Finishing a read atomically archives it once under `booksRead/unified_<bookId>`, clears `nextRead`, and marks `bookClaims/<bookKey>` as `finished`. Legacy Fate nominations/reservations, exact promotion of an already-existing legacy queued Society read, legacy current-read progress and clearing, and existing `booksRead` archives remain compatible.
 - **Protection of other data:** Outsiders, anonymous users, unverified accounts, and members of other Reading Circles are denied. Personal libraries (`users/$uid/books`, `shelfArrangementV2`) and profile photos remain protected.
 
 ## Complete Test Suite Results
@@ -46,9 +47,10 @@ All verified against the local Firebase Realtime Database emulator with fictiona
 All tests ran locally against fictional data and local Firebase emulators only (no production data accessed):
 
 - **Full non-emulator regression suite (32 `.test.mjs` files):** 129/129 passed (0 failed, 0 skipped).
-- **`tests/unified-nominations-emulator.mjs` (1.4 candidate rules):** 14/14 functionality and security scenarios passed.
+- **`tests/unified-nominations-emulator.mjs` (1.4 candidate rules):** 16/16 functionality and security scenarios passed.
 - **`tests/circle-of-fate-concurrency-emulator.mjs` (1.4 candidate rules):** Passed.
 - **`tests/society-room-rules-emulator.mjs`:** Passed.
+- **`tests/society-discussion-reply-authorization.mjs`:** Passed.
 - **`tests/profile-photo-emulator.test.mjs`:** Passed.
 - **`tests/shelf-fate-rules-emulator.test.mjs`:** Passed.
 

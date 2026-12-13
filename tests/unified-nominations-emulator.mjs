@@ -157,12 +157,47 @@ try {
     await a.confirm("legacy-draw", "legacy");
     assert.equal((await get(ref(ownerDb, `${base}/nextRead`))).val().nominatedByName, "Earlier Owner");
   });
+  await check("a legacy queued Society read can still be promoted to current", async () => {
+    await environment.withSecurityRulesDisabled(async c => update(ref(c.database(), base), {
+      "societyRoom/selections/one": { selectedBy: member, selectedAt: oldTime },
+      "societyRoom/nextSharedRead": {
+        sourceNominationId: "one", title: "First Possibility", author: "A. Fiction",
+        selectedBy: member, selectedAt: oldTime,
+      },
+    }));
+    await a.beginQueuedRead();
+    const current = (await get(ref(ownerDb, `${base}/nextRead`))).val();
+    assert.equal(current.title, "First Possibility");
+    assert.equal(current.sourceNominationId, "one");
+    assert.equal((await get(ref(ownerDb, `${base}/societyRoom/nextSharedRead`))).exists(), false);
+  });
+  await check("legacy current-read progress and completion fields remain usable", async () => {
+    await environment.withSecurityRulesDisabled(async c => set(ref(c.database(), `${base}/nextRead`), {
+      title: "Existing Reader Read", author: "Old Data", setAt: oldTime, startedAt: oldTime,
+    }));
+    await assertSucceeds(update(ref(memberDb, base), {
+      "nextRead/progress": "Chapters 1–3",
+      "nextRead/updatedAt": oldTime,
+    }));
+    await assertFails(set(ref(memberDb, `${base}/nextRead/title`), "Tampered"));
+  });
   await check("cross-user beginQueuedRead, first bookmark startedAt, and legacy bypass denial", async () => {
+    await assertFails(set(ref(memberDb, `${base}/nextRead`), {
+      title: "First Possibility", author: "A. Fiction", setAt: oldTime,
+    }));
+    await assertFails(set(ref(memberDb, `${base}/societyRoom/nextSharedRead`), {
+      sourceNominationId: "one", title: "First Possibility", author: "A. Fiction", selectedBy: member, selectedAt: oldTime,
+    }));
     // 1. Member confirms when confirmNextRead=allMembers; Owner can start the queued read.
     await a.setPermissions({ ...DEFAULT_PERMISSIONS, confirmNextRead: "allMembers" });
     await m.confirmNomination("one");
     await a.beginQueuedRead();
     assert.equal((await get(ref(ownerDb, `${base}/nextRead`))).val().title, "First Possibility");
+    await assertSucceeds(update(ref(memberDb, `${base}/nextRead`), {
+      progress: "Chapters 1–3",
+      updatedAt: oldTime,
+    }));
+    await assertFails(set(ref(memberDb, `${base}/nextRead/title`), "Tampered"));
     // 2. Member saving first reading bookmark can record nextRead/startedAt once, but cannot overwrite it or sibling fields.
     await assertSucceeds(update(ref(memberDb, base), {
       [`societyRoom/bookmarks/${member}`]: { unit: "percentage", value: 25, total: 100, percent: 25, readKey: "shared_one", updatedAt: oldTime },
