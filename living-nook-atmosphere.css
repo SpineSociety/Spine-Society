@@ -1,9 +1,9 @@
-/* Living Nook layers share the supplied 1086×1448 (3:4) room coordinate
+/* Living Nook layers share the supplied 1448×1086 (4:3) wide-room coordinate
    system. The app-content image remains a no-JavaScript daytime fallback. */
 .app-content:has(#mainApp[style*="block"] #nookScreen.active)::after {
-  background: url("assets/nook-living-room-final.webp") center top / var(--ln-art-size) auto no-repeat !important;
-  -webkit-mask-image: linear-gradient(180deg, black 0, black calc(var(--ln-art-size) * 1.02), transparent calc(var(--ln-art-size) * 1.3333)) !important;
-  mask-image: linear-gradient(180deg, black 0, black calc(var(--ln-art-size) * 1.02), transparent calc(var(--ln-art-size) * 1.3333)) !important;
+  background: url("assets/nook-living-room-final.webp") 53% top / clamp(515px, 140vw, 1180px) auto no-repeat !important;
+  -webkit-mask-image: linear-gradient(180deg, black 0, black 340px, transparent 480px) !important;
+  mask-image: linear-gradient(180deg, black 0, black 340px, transparent 480px) !important;
 }
 .app-content:has(#mainApp[style*="block"] #nookScreen.active):has(> #nookAtmosphere:not(:empty))::after {
   background: none !important;
@@ -20,7 +20,7 @@
   bottom: 0;
   left: 50%;
   display: block;
-  width: var(--ln-room-w);
+  width: min(100vw, 1180px);
   overflow: hidden;
   transform: translateX(-50%);
   pointer-events: none;
@@ -28,15 +28,40 @@
 }
 .app-content:has(#mainApp[style*="block"] #nookScreen.active) > #mainApp { z-index: 2 !important; }
 
+/* Responsive 4:3 wide-room framing:
+   - Desktop & tablet (>= 641px): displays 100% of the full 1448×1086 room
+     (bookshelves, armchair, full window + ceiling molding, table/lamp, and the
+     complete open right-hand wall & floor seasonal decoration space).
+   - Mobile (<= 640px): frames the armchair, complete window, table/lamp, and
+     the open right-hand decoration area together without awkward center-crop,
+     black margins, or horizontal overflow. */
 .nook-atmosphere-art {
   position: absolute;
   top: 0;
   left: 50%;
-  width: var(--ln-art-size);
-  aspect-ratio: 1086 / 1448;
+  width: 100%;
+  aspect-ratio: 1448 / 1086;
   transform: translateX(-50%);
   -webkit-mask-image: linear-gradient(180deg, black 0, black 78%, transparent 100%);
   mask-image: linear-gradient(180deg, black 0, black 78%, transparent 100%);
+}
+@media (min-width: 1180px) {
+  .app-content:has(#mainApp[style*="block"] #nookScreen.active) > .nook-atmosphere {
+    -webkit-mask-image: linear-gradient(90deg, transparent 0, black 5%, black 95%, transparent 100%);
+    mask-image: linear-gradient(90deg, transparent 0, black 5%, black 95%, transparent 100%);
+  }
+}
+@media (max-width: 640px) {
+  .app-content:has(#mainApp[style*="block"] #nookScreen.active) > .nook-atmosphere {
+    width: 100vw;
+  }
+  .nook-atmosphere-art {
+    left: 53%;
+    width: clamp(515px, 140vw, 660px);
+    transform: translateX(-53%);
+    -webkit-mask-image: linear-gradient(180deg, black 0, black 76%, transparent 100%);
+    mask-image: linear-gradient(180deg, black 0, black 76%, transparent 100%);
+  }
 }
 .nook-room-art {
   position: absolute;
@@ -140,18 +165,18 @@
 .nook-window-clouds { overflow: hidden; mix-blend-mode: screen; }
 .nook-window-clouds::before {
   position: absolute;
-  top: 0;
+  top: 14%;
   left: 0;
   width: 200%;
-  height: 56%;
+  height: 36%;
   content: "";
   background:
-    radial-gradient(ellipse 28% 18% at 15% 16%, rgba(232, 236, 240, .38), transparent 74%),
-    radial-gradient(ellipse 34% 20% at 40% 10%, rgba(224, 228, 234, .34), transparent 74%),
-    radial-gradient(ellipse 28% 16% at 65% 18%, rgba(230, 234, 238, .36), transparent 74%),
-    radial-gradient(ellipse 34% 20% at 90% 10%, rgba(224, 228, 234, .34), transparent 74%),
-    radial-gradient(ellipse 26% 14% at 28% 36%, rgba(218, 222, 228, .22), transparent 76%),
-    radial-gradient(ellipse 26% 14% at 78% 36%, rgba(218, 222, 228, .22), transparent 76%);
+    radial-gradient(ellipse 28% 18% at 15% 18%, rgba(232, 236, 240, .38), transparent 74%),
+    radial-gradient(ellipse 34% 20% at 40% 12%, rgba(224, 228, 234, .34), transparent 74%),
+    radial-gradient(ellipse 28% 16% at 65% 20%, rgba(230, 234, 238, .36), transparent 74%),
+    radial-gradient(ellipse 34% 20% at 90% 12%, rgba(224, 228, 234, .34), transparent 74%),
+    radial-gradient(ellipse 26% 14% at 28% 42%, rgba(218, 222, 228, .22), transparent 76%),
+    radial-gradient(ellipse 26% 14% at 78% 42%, rgba(218, 222, 228, .22), transparent 76%);
   filter: blur(5px);
   will-change: transform;
   animation: nook-cloud-drift 84s linear infinite;
@@ -180,13 +205,13 @@
 .nook-atmosphere[data-weather="rain"] .nook-rain-field { opacity: 1; }
 .nook-atmosphere[data-weather="snow"] .nook-snow-field { opacity: 1; }
 
-/* Realistic multi-depth fine translucent rainfall (varied lengths/speeds). */
+/* Realistic multi-depth fine translucent rainfall (aligned to centered window). */
 .nook-rain-layer {
   position: absolute;
-  top: -54%;
-  left: 55%;
-  width: 48%;
-  height: 112%;
+  top: -22%;
+  left: 39%;
+  width: 25%;
+  height: 86%;
   will-change: transform;
 }
 .nook-rain-layer--far {
@@ -242,13 +267,13 @@
   100% { opacity: 0;   transform: translate3d(0, 80px, 0) scale(var(--dscale)); }
 }
 
-/* Delicate 3-depth softly blurred snowfall (no hard white circular dots). */
+/* Delicate 3-depth softly blurred snowfall (aligned to centered window). */
 .nook-snow-layer {
   position: absolute;
-  top: -36%;
-  left: 52%;
-  width: 54%;
-  height: 118%;
+  top: -12%;
+  left: 38%;
+  width: 27%;
+  height: 78%;
   will-change: transform;
 }
 .nook-snow-layer--far {
@@ -306,10 +331,10 @@
 .nook-window-fog { overflow: hidden; }
 .nook-window-fog::before {
   position: absolute;
-  top: 0;
+  top: 16%;
   left: 0;
   width: 185%;
-  height: 58%;
+  height: 44%;
   content: "";
   background:
     linear-gradient(180deg, rgba(218, 224, 228, .12) 0%, rgba(216, 222, 226, .3) 56%, rgba(214, 220, 224, .44) 100%),
@@ -343,34 +368,33 @@
 .nook-atmosphere[data-time="morning"] .nook-room-light {
   opacity: .06;
   mix-blend-mode: soft-light;
-  background: radial-gradient(ellipse 70% 55% at 78% 28%, rgba(255, 245, 224, .88), transparent 72%);
+  background: radial-gradient(ellipse 64% 52% at 51% 36%, rgba(255, 245, 224, .88), transparent 72%);
 }
 .nook-atmosphere[data-time="sunset"] .nook-room-light {
   opacity: .14;
   mix-blend-mode: soft-light;
-  background: radial-gradient(ellipse 78% 60% at 78% 32%, rgba(244, 172, 114, .84), rgba(212, 132, 92, .3) 48%, transparent 74%);
+  background: radial-gradient(ellipse 72% 58% at 51% 38%, rgba(244, 172, 114, .84), rgba(212, 132, 92, .3) 48%, transparent 74%);
 }
 .nook-lamp-glow {
   position: absolute;
   inset: 0;
   opacity: 0;
   pointer-events: none;
-  background: radial-gradient(circle at 85.5% 35%, rgba(255, 224, 172, .26) 0, rgba(245, 188, 114, .11) 14%, rgba(216, 148, 76, .03) 26%, transparent 40%);
+  background: radial-gradient(circle at 53.5% 46.8%, rgba(255, 224, 172, .26) 0, rgba(245, 188, 114, .11) 12%, rgba(216, 148, 76, .03) 24%, transparent 38%);
   mix-blend-mode: screen;
   transition: opacity 1.6s ease;
 }
 .nook-atmosphere[data-time="sunset"] .nook-lamp-glow { opacity: .12; }
 .nook-atmosphere[data-time="night"] .nook-lamp-glow { opacity: .16; }
 
-/* Photorealistic soft-blurred translucent vapor plumes rising from the vintage
-   teacup rim (center X 73.5%, rim Y 55.0% on the 1086×1448 canvas) — zero
-   visible SVG outlines or sharp strokes. */
+/* Photorealistic soft-blurred translucent vapor plumes rising from the antique
+   teacup rim (center X 45.86%, rim Y 59.39% on the 1448×1086 canvas). */
 .nook-teacup-steam {
   position: absolute;
-  left: 69.0%;
-  top: 42.4%;
-  width: 9.2%;
-  height: 13.0%;
+  left: 43.2%;
+  top: 50.6%;
+  width: 5.4%;
+  height: 9.2%;
   overflow: visible;
   pointer-events: none;
 }
@@ -422,13 +446,23 @@
   .nook-teacup-steam .nook-steam-plume--one { opacity: .22; transform: translate3d(-1px, -14px, 0) scale(.9, .95); }
 }
 
-/* Holiday accents aligned to the English window frame and sill. */
-.nook-decor-layer { position: absolute; inset: 0; }
+/* Reserved seasonal decoration placement system anchored to the shared
+   1448×1086 room canvas:
+   - right-floor: open hardwood floor & wainscoted corner on the right for
+     future tall seasonal items (Christmas tree, stacked pumpkins, lanterns).
+   - right-wall: framed antique wall molding panel on the right for wreaths
+     or seasonal wall accents.
+   - window-sill: centered window header & sill slot for subtle accents. */
+.nook-decor-layer { position: absolute; inset: 0; pointer-events: none; }
+.nook-decor-slot { position: absolute; pointer-events: none; }
+.nook-decor-slot--right-wall { left: 74.5%; top: 13.0%; width: 19.5%; height: 42.0%; }
+.nook-decor-slot--right-floor { left: 71.5%; top: 34.0%; width: 23.0%; height: 52.0%; }
+.nook-decor-slot--window-sill { left: 38.5%; top: 13.0%; width: 25.0%; height: 48.0%; }
 .nook-decor { position: absolute; overflow: visible; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .45)); }
-.nook-decor-garland { left: 55%; top: 7%; width: 44.5%; height: 6.5%; }
-.nook-decor-wreath { left: 61%; top: 13.5%; width: 12.5%; height: auto; opacity: .94; }
-.nook-decor-pumpkins { left: 58.5%; top: 52.5%; width: 14.5%; height: auto; }
-.nook-decor-vase { left: 61%; top: 43.5%; width: 6.5%; height: auto; }
+.nook-decor-garland { left: 4%; top: 4%; width: 92%; height: 11%; }
+.nook-decor-wreath { left: 32%; top: 18%; width: 36%; height: auto; opacity: .94; }
+.nook-decor-pumpkins { left: 26%; top: 76%; width: 46%; height: auto; }
+.nook-decor-vase { left: 34%; top: 64%; width: 20%; height: auto; }
 .nook-light { animation: nook-twinkle 3.6s ease-in-out infinite alternate; animation-delay: calc(var(--i) * -.7s); }
 @keyframes nook-twinkle { from { opacity: .55; } to { opacity: 1; } }
 .nook-lantern-glow { animation: nook-lantern 3s ease-in-out infinite alternate; }

@@ -164,7 +164,7 @@ for (const [width, height] of [[375, 812], [390, 844]]) {
       assert.doesNotMatch(m.shellBackground, /url\(/,
         "No enlarged wall image should remain behind the lower Nook");
       assert.equal(Math.round(m.bottom), 110, "Masthead height should stay unchanged with the iPhone safe area");
-      assert.ok(m.artSize.includes(`${width}px auto`), `Room art should use the preview's original width: ${m.artSize}`);
+      assert.ok(parseFloat(m.artSize) >= width && m.artSize.includes("auto"), `Room art should preserve responsive wide-room framing without shrinking below viewport width: ${m.artSize}`);
       assert.equal(Math.round(m.welcomeHeight), 355, "Welcome section should match the approved preview height");
       assert.ok(m.greetingBottom <= m.welcomeBottom, "Welcome and personalized greeting must remain inside the intro");
       assert.ok(Math.abs(m.journeyTop - m.welcomeBottom - 4) <= 1, "Your Reading Journey should follow the welcome");

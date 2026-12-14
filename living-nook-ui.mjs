@@ -79,23 +79,23 @@ export function renderAtmosphereLayer(layer, scene) {
       [30,28,38,.95,.34],[92,106,42,.9,.3],[158,44,36,1.0,.35],[202,146,40,.9,.31],
       [62,194,37,.95,.32],[128,224,41,.9,.29],[184,18,35,.95,.33],[12,162,39,.9,.28],
     ];
-    // Occasional realistic water droplets gliding slowly down the glass panes
+    // Occasional realistic water droplets gliding slowly down the centered window panes (1448x1086)
     const drops = [
-      [64.5, 11, 13.1, -1.8, 1.0],
-      [71.8, 26, 17.9, -7.4, 0.85],
-      [89.4, 9,  15.3, -4.2, 1.05],
-      [94.2, 24, 19.1, -11.6, 0.9],
-      [68.2, 38, 14.7, -9.1, 0.8],
-      [84.6, 16, 16.7, -13.5, 0.95],
+      [43.8, 21, 13.1, -1.8, 1.0],
+      [48.2, 31, 17.9, -7.4, 0.85],
+      [54.6, 20, 15.3, -4.2, 1.05],
+      [58.1, 30, 19.1, -11.6, 0.9],
+      [45.4, 40, 14.7, -9.1, 0.8],
+      [56.2, 37, 16.7, -13.5, 0.95],
     ];
 
     layer.innerHTML = `
       <div class="nook-atmosphere-art">
-        <img class="nook-room-art nook-room-art--day" src="assets/nook-living-room-final.webp" alt="" width="1086" height="1448" aria-hidden="true" decoding="async">
-        <img class="nook-room-art nook-room-art--night" src="assets/nook-living-room-night.webp" alt="" width="1086" height="1448" aria-hidden="true" decoding="async">
+        <img class="nook-room-art nook-room-art--day" src="assets/nook-living-room-final.webp" alt="" width="1448" height="1086" aria-hidden="true" decoding="async">
+        <img class="nook-room-art nook-room-art--night" src="assets/nook-living-room-night.webp" alt="" width="1448" height="1086" aria-hidden="true" decoding="async">
         <div class="nook-window" aria-hidden="true">
           <div class="nook-window-sky"></div>
-          <img class="nook-window-sky-cover" src="assets/nook-night-sky-cover.webp" alt="" width="1086" height="1448" aria-hidden="true" decoding="async">
+          <img class="nook-window-sky-cover" src="assets/nook-night-sky-cover.webp" alt="" width="1448" height="1086" aria-hidden="true" decoding="async">
           <div class="nook-window-clouds"></div>
           <div class="nook-window-precip">
             <div class="nook-rain-field">
@@ -124,7 +124,11 @@ export function renderAtmosphereLayer(layer, scene) {
           <span class="nook-steam-plume nook-steam-plume--three"></span>
           <span class="nook-steam-plume nook-steam-plume--four"></span>
         </div>
-        <div class="nook-decor-layer"></div>
+        <div class="nook-decor-layer" aria-hidden="true">
+          <div class="nook-decor-slot nook-decor-slot--right-wall" data-decor-slot="right-wall"></div>
+          <div class="nook-decor-slot nook-decor-slot--right-floor" data-decor-slot="right-floor"></div>
+          <div class="nook-decor-slot nook-decor-slot--window-sill" data-decor-slot="window-sill"></div>
+        </div>
       </div>`;
 
     const nightArt = layer.querySelector(".nook-room-art--night");
@@ -141,7 +145,8 @@ export function renderAtmosphereLayer(layer, scene) {
   const decor = layer.querySelector(".nook-decor-layer");
   if (decor && decor.dataset.holiday !== (scene.holiday || "none")) {
     decor.dataset.holiday = scene.holiday || "none";
-    decor.innerHTML = scene.holiday ? DECOR[scene.holiday] || "" : "";
+    const sillSlot = decor.querySelector('[data-decor-slot="window-sill"]');
+    if (sillSlot) sillSlot.innerHTML = scene.holiday ? DECOR[scene.holiday] || "" : "";
   }
 }
 

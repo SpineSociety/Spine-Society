@@ -581,6 +581,49 @@ test("layered 2.5D atmosphere previews, weather masking, teacup steam, and day-t
     assert.equal(motionAndAuto.pausedState, "paused", "Hidden tabs must pause decorative CSS animations");
     assert.equal(motionAndAuto.enabled, true);
     assert.equal(motionAndAuto.selected, motionAndAuto.expected, "Automatic day/night must follow local time");
+
+    // Verify reserved seasonal decoration placement slots + desktop (1280×800) responsive framing
+    const slotsMobile = await browser.evaluate(`(() => {
+      const art = document.querySelector(".nook-atmosphere-art").getBoundingClientRect();
+      const rf = document.querySelector('[data-decor-slot="right-floor"]').getBoundingClientRect();
+      const rw = document.querySelector('[data-decor-slot="right-wall"]').getBoundingClientRect();
+      return {
+        overflowX: document.documentElement.scrollWidth - window.innerWidth,
+        rightFloorVisibleOnMobile: rf.left < window.innerWidth - 20 && rf.right > rf.left,
+        rightWallInsideArt: rw.left >= art.left && rw.right <= art.right + 1,
+        rightFloorInsideArt: rf.left >= art.left && rf.right <= art.right + 1,
+      };
+    })()`);
+    assert.ok(slotsMobile.overflowX <= 0, `Mobile must have zero horizontal overflow (got ${slotsMobile.overflowX})`);
+    assert.equal(slotsMobile.rightFloorVisibleOnMobile, true, "Mobile framing must preserve the open right-hand seasonal decoration area");
+    assert.equal(slotsMobile.rightWallInsideArt, true, "Right-wall seasonal slot must stay anchored inside the room canvas");
+    assert.equal(slotsMobile.rightFloorInsideArt, true, "Right-floor seasonal slot must stay anchored inside the room canvas");
+
+    // Capture desktop (1280×800) daytime and nighttime comparison screenshots + verify zero overflow
+    const desktop = await startBrowser(1280, 800);
+    try {
+      for (const [time, shotName] of [["afternoon", "1280-nook-atmosphere-afternoon"], ["night", "1280-nook-atmosphere-night"]]) {
+        await openSignedIn(desktop, port, `${base}&time=${time}&weather=clear`);
+        await pause(1950);
+        const desk = await desktop.evaluate(`(() => {
+          const art = document.querySelector(".nook-atmosphere-art").getBoundingClientRect();
+          const rf = document.querySelector('[data-decor-slot="right-floor"]').getBoundingClientRect();
+          return {
+            overflowX: document.documentElement.scrollWidth - window.innerWidth,
+            artWidth: Math.round(art.width),
+            rightFloorVisible: rf.left >= 0 && rf.right <= window.innerWidth + 1,
+          };
+        })()`);
+        assert.ok(desk.overflowX <= 0, `Desktop ${time} must have zero horizontal overflow`);
+        assert.ok(desk.artWidth >= 1000, `Desktop must show the full wide room (got width=${desk.artWidth})`);
+        assert.equal(desk.rightFloorVisible, true, "Desktop must display the entire open right-hand seasonal decoration area");
+        await saveShot(desktop, shotName);
+      }
+      assert.equal(desktop.exceptions.length, 0, `Unexpected desktop browser exceptions: ${JSON.stringify(desktop.exceptions)}`);
+    } finally {
+      await desktop.close();
+    }
+
     assert.equal(browser.exceptions.length, 0, `Unexpected browser exceptions: ${JSON.stringify(browser.exceptions)}`);
   } finally {
     await browser.close();
