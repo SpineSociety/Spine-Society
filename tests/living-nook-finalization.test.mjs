@@ -203,7 +203,9 @@ test("Living Nook Finalization browser flows: welcome, bell, journey, carousel, 
   const browser = await startBrowser(390, 844);
   try {
     // 1. Populated state: 5 books (2 completed, 3 in progress), 3 bookmarks, 2 circles, 2 invitations, annual goal 12
-    await openSignedIn(browser, port, "books=5&completed=2&bookmarks=3&circles=2&invitations=2&goal=12");
+    await openSignedIn(browser, port, "books=5&completed=2&bookmarks=3&circles=2&invitations=2&goal=12&time=night&weather=clear");
+    assert.equal(await browser.evaluate("document.querySelector('#nookAtmosphere').dataset.time"), "night",
+      "The fictional preview URL must apply the requested atmosphere before the Nook opens");
 
     // Welcome & rain-wording removal
     const welcome = await browser.evaluate(`(() => ({
@@ -451,6 +453,81 @@ test("Living Nook Finalization browser flows: welcome, bell, journey, carousel, 
     assert.equal(emptyState.bellUnread, false);
     assert.equal(emptyState.journeyEmptyVisible, true);
     assert.match(emptyState.carouselEmpty, /No book is open just now/);
+    assert.equal(browser.exceptions.length, 0, `Unexpected browser exceptions: ${JSON.stringify(browser.exceptions)}`);
+  } finally {
+    await browser.close();
+    server.close();
+  }
+});
+
+test("atmosphere preview URLs apply distinct manual scenes and capture five comparison states", async () => {
+  const server = await startLocalApp();
+  const port = server.address().port;
+  const browser = await startBrowser(390, 844);
+  try {
+    const base = "books=5&completed=2&bookmarks=3&circles=2&invitations=2&goal=12";
+    const states = [];
+
+    await openSignedIn(browser, port, `${base}&atmosphere=original`);
+    const original = await browser.evaluate(`(() => ({
+      time: document.querySelector("#nookAtmosphere").dataset.time,
+      weather: document.querySelector("#nookAtmosphere").dataset.weather,
+      source: JSON.parse(localStorage.getItem("spineSociety.nookAtmosphere.v1")),
+      preview: document.documentElement.dataset.nookAtmospherePreview,
+      overlays: getComputedStyle(document.querySelector(".nook-atmosphere-art")).visibility,
+    }))()`);
+    assert.equal(original.time, "afternoon");
+    assert.equal(original.weather, "clear");
+    assert.equal(original.source.time, "afternoon", "Preview must use the app's actual preference key");
+    assert.equal(original.source.dayNight, false);
+    assert.equal(original.source.liveWeather, false);
+    assert.equal(original.preview, "original");
+    assert.equal(original.overlays, "hidden", "Original comparison must hide only atmospheric overlays");
+    await saveShot(browser, "390-nook-atmosphere-original");
+
+    for (const time of ["morning", "afternoon", "sunset", "night"]) {
+      await openSignedIn(browser, port, `${base}&time=${time}&weather=clear`);
+      await pause(1450);
+      const state = await browser.evaluate(`(() => {
+        const layer = document.querySelector("#nookAtmosphere");
+        const source = JSON.parse(localStorage.getItem("spineSociety.nookAtmosphere.v1"));
+        return {
+          time: layer.dataset.time,
+          weather: layer.dataset.weather,
+          source,
+          celestialOpacity: getComputedStyle(document.querySelector(".nook-window-sun")).opacity,
+          rootPreview: document.documentElement.dataset.nookAtmospherePreview || "",
+        };
+      })()`);
+      assert.equal(state.time, time, `The ${time} preview URL must select ${time}`);
+      assert.equal(state.weather, "clear");
+      assert.equal(state.source.time, time);
+      assert.equal(state.source.weather, "clear");
+      assert.equal(state.source.dayNight, false, "Direct time previews must disable automatic day/night");
+      assert.equal(state.source.liveWeather, false, "Direct time previews must disable live weather");
+      assert.equal(state.rootPreview, "");
+      if (time === "morning" || time === "afternoon") {
+        assert.equal(state.celestialOpacity, "0", "Moon and stars must be hidden during daylight");
+      }
+      states.push(state.time);
+      await saveShot(browser, `390-nook-atmosphere-${time}`);
+    }
+    assert.deepEqual(states, ["morning", "afternoon", "sunset", "night"]);
+
+    const automaticTime = await browser.evaluate(`(async () => {
+      const dayNight = document.querySelector("#nookDayNight");
+      dayNight.checked = true;
+      dayNight.dispatchEvent(new Event("change", { bubbles: true }));
+      await new Promise(resolve => setTimeout(resolve, 20));
+      const { timeOfDay } = await import("/living-nook.mjs");
+      return {
+        selected: document.querySelector("#nookAtmosphere").dataset.time,
+        expected: timeOfDay(new Date()),
+        enabled: document.querySelector("#nookDayNight").checked,
+      };
+    })()`);
+    assert.equal(automaticTime.enabled, true);
+    assert.equal(automaticTime.selected, automaticTime.expected, "Automatic day/night must follow local time");
     assert.equal(browser.exceptions.length, 0, `Unexpected browser exceptions: ${JSON.stringify(browser.exceptions)}`);
   } finally {
     await browser.close();

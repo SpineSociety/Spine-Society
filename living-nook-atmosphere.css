@@ -5,9 +5,7 @@
 
 /* ------------------------------------------- approved room background */
 .app-content:has(#mainApp[style*="block"] #nookScreen.active)::after {
-  background:
-    linear-gradient(180deg, rgba(20, 14, 10, .38) 0%, rgba(20, 14, 10, .24) 36%, rgba(20, 14, 10, .48) 84%, rgba(20, 14, 10, .72) 100%),
-    url("assets/nook-living-room-final.webp") center top / var(--ln-art-size) auto no-repeat !important;
+  background: url("assets/nook-living-room-final.webp") center top / var(--ln-art-size) auto no-repeat !important;
   -webkit-mask-image: linear-gradient(180deg, black 0, black calc(var(--ln-art-size) * 1.02), transparent calc(var(--ln-art-size) * 1.3333)) !important;
   mask-image: linear-gradient(180deg, black 0, black calc(var(--ln-art-size) * 1.02), transparent calc(var(--ln-art-size) * 1.3333)) !important;
 }
@@ -56,40 +54,40 @@
   height: var(--nw-height);
   overflow: hidden;
   border-radius: 0;
-  /* Softly feather the left curtain edge and bottom sill/lamp area so weather
-     and sky stay naturally confined to the window glass. */
+  /* Feather the sheer curtain and sill edges, and leave a soft opening for
+     the foreground brass lampshade so night shading does not dim the lamp. */
   -webkit-mask-image:
+    radial-gradient(ellipse 27% 17% at 70% 62%, transparent 70%, black 100%),
     linear-gradient(90deg, transparent 0%, black 11%, black 100%),
     linear-gradient(180deg, black 0%, black 80%, transparent 100%);
-  -webkit-mask-composite: source-in;
+  -webkit-mask-composite: source-in, source-in;
   mask-image:
+    radial-gradient(ellipse 27% 17% at 70% 62%, transparent 70%, black 100%),
     linear-gradient(90deg, transparent 0%, black 11%, black 100%),
     linear-gradient(180deg, black 0%, black 80%, transparent 100%);
-  mask-composite: intersect;
+  mask-composite: intersect, intersect;
 }
 .nook-window > div { position: absolute; inset: 0; }
 
 /* Sky: blends subtly with the sunlit window panes for realistic time-of-day shifts. */
 .nook-window-sky { opacity: 0; transition: opacity 1.2s ease, background 1.2s ease; }
 .nook-atmosphere[data-time="morning"] .nook-window-sky {
-  opacity: .16;
+  opacity: .12;
   mix-blend-mode: soft-light;
   background: linear-gradient(180deg, #e4dfd4 0%, #efe1c4 65%, #f3e6cc 100%);
 }
 .nook-atmosphere[data-time="afternoon"] .nook-window-sky {
-  opacity: .1;
-  mix-blend-mode: soft-light;
-  background: linear-gradient(180deg, #dde3e4 0%, #eae6dc 65%, #f1ece0 100%);
+  opacity: 0;
 }
 .nook-atmosphere[data-time="sunset"] .nook-window-sky {
-  opacity: .56;
-  mix-blend-mode: multiply;
-  background: linear-gradient(180deg, #74607a 0%, #b87566 46%, #d69862 82%, #b67a4e 100%);
+  opacity: .5;
+  mix-blend-mode: soft-light;
+  background: linear-gradient(180deg, #c17d6c 0%, #ce8b70 46%, #e1a26c 82%, #bd8052 100%);
 }
 .nook-atmosphere[data-time="night"] .nook-window-sky {
-  opacity: .76;
-  mix-blend-mode: multiply;
-  background: linear-gradient(180deg, #131b30 0%, #192238 60%, #232736 100%);
+  opacity: .9;
+  mix-blend-mode: normal;
+  background: linear-gradient(180deg, rgba(10, 18, 34, .78) 0%, rgba(15, 22, 38, .72) 60%, rgba(22, 26, 38, .68) 100%);
 }
 /* Cloud cover mutes the window glass without washing out the room. */
 .nook-atmosphere[data-weather="partly-cloudy"] .nook-window-sky { filter: saturate(.88); }
@@ -98,25 +96,26 @@
 .nook-atmosphere[data-weather="snow"] .nook-window-sky { filter: saturate(.25) brightness(.96); }
 .nook-atmosphere[data-weather="fog"] .nook-window-sky { filter: saturate(.2) brightness(.92); }
 
-/* Sun, moon, and faint night stars through clear or partly cloudy glass. */
+/* Moon and stars only appear at night; daytime retains the source artwork. */
 .nook-window-sun { opacity: 0; mix-blend-mode: screen; transition: opacity 1.2s ease; }
-.nook-atmosphere:is([data-weather="clear"], [data-weather="partly-cloudy"]) .nook-window-sun { opacity: 1; }
+.nook-atmosphere:is([data-weather="clear"], [data-weather="partly-cloudy"])[data-time="sunset"] .nook-window-sun,
+.nook-atmosphere:is([data-weather="clear"], [data-weather="partly-cloudy"])[data-time="night"] .nook-window-sun { opacity: 1; }
 .nook-atmosphere[data-time="morning"] .nook-window-sun {
-  background: radial-gradient(circle at 36% 24%, rgba(255, 245, 224, .34) 0 7%, rgba(255, 232, 194, .12) 20%, transparent 46%);
+  background: none;
 }
 .nook-atmosphere[data-time="afternoon"] .nook-window-sun {
-  background: radial-gradient(circle at 68% 18%, rgba(255, 250, 238, .26) 0 7%, rgba(255, 244, 220, .1) 20%, transparent 46%);
+  background: none;
 }
 .nook-atmosphere[data-time="sunset"] .nook-window-sun {
   background: radial-gradient(circle at 46% 58%, rgba(255, 200, 134, .6) 0 9%, rgba(242, 152, 92, .24) 26%, transparent 54%);
 }
 .nook-atmosphere[data-time="night"] .nook-window-sun {
   background:
-    radial-gradient(1px 1px at 22% 14%, rgba(255, 250, 236, .78) 96%, transparent),
-    radial-gradient(1px 1px at 66% 10%, rgba(246, 239, 216, .72) 96%, transparent),
-    radial-gradient(1.2px 1.2px at 42% 24%, rgba(255, 255, 255, .72) 96%, transparent),
-    radial-gradient(1px 1px at 84% 20%, rgba(233, 236, 247, .68) 96%, transparent),
-    radial-gradient(circle at 71% 16%, rgba(246, 240, 222, .72) 0 1.9%, rgba(218, 222, 236, .14) 5.2%, transparent 11.5%);
+    radial-gradient(1px 1px at 22% 36%, rgba(255, 250, 236, .78) 96%, transparent),
+    radial-gradient(1px 1px at 66% 31%, rgba(246, 239, 216, .72) 96%, transparent),
+    radial-gradient(1.2px 1.2px at 42% 56%, rgba(255, 255, 255, .72) 96%, transparent),
+    radial-gradient(1px 1px at 84% 48%, rgba(233, 236, 247, .68) 96%, transparent),
+    radial-gradient(circle at 71% 44%, rgba(250, 246, 231, .78) 0 1.7%, rgba(218, 222, 236, .12) 4.4%, transparent 9%);
 }
 
 /* Clouds: soft drifting banks. */
@@ -185,39 +184,20 @@
 .nook-atmosphere[data-weather="fog"][data-time="night"] .nook-window-fog { filter: blur(2px) brightness(.36); }
 @keyframes nook-fog { from { background-position: 0 0, 0 0, 0 0; } to { background-position: 0 0, -60% 0, 40% 0; } }
 
-/* Whole-room time-of-day light and the fringed brass lamp's glow. */
+/* The source artwork is left unfiltered. Time changes stay in the window and
+   in a localized glow around the existing fringed brass lamp. */
 .nook-room-light { position: absolute; inset: 0; opacity: 0; transition: opacity 1.4s ease, background 1.4s ease; }
-.nook-atmosphere[data-time="morning"] .nook-room-light {
-  opacity: .26; mix-blend-mode: soft-light;
-  background: radial-gradient(ellipse 75% 55% at 72% 28%, rgba(255, 238, 208, .44), rgba(255, 228, 188, .12) 60%, transparent 86%);
-}
-.nook-atmosphere[data-time="afternoon"] .nook-room-light {
-  opacity: .18; mix-blend-mode: soft-light;
-  background: radial-gradient(ellipse 75% 55% at 74% 30%, rgba(255, 250, 238, .36), rgba(255, 245, 226, .1) 60%, transparent 86%);
-}
-.nook-atmosphere[data-time="sunset"] .nook-room-light {
-  opacity: .64; mix-blend-mode: multiply;
-  background:
-    radial-gradient(ellipse 70% 55% at 78% 36%, rgba(238, 166, 108, .44), rgba(154, 92, 66, .34) 65%, rgba(62, 40, 28, .4) 100%);
-}
-.nook-atmosphere[data-time="night"] .nook-room-light {
-  opacity: .72; mix-blend-mode: multiply;
-  background:
-    radial-gradient(circle at var(--lamp-x) var(--lamp-y), rgba(255, 226, 178, .08) 0, rgba(92, 66, 44, .32) 22%, rgba(44, 31, 22, .52) 48%, rgba(24, 18, 15, .7) 84%);
-}
-.nook-atmosphere:is([data-weather="overcast"], [data-weather="rain"], [data-weather="fog"]):not([data-time="night"]) .nook-room-light { filter: saturate(.55); opacity: .42; }
 .nook-lamp-glow {
   position: absolute;
   inset: 0;
-  opacity: .24;
+  opacity: 0;
   background:
-    radial-gradient(circle at var(--lamp-x) var(--lamp-y), rgba(255, 222, 160, .52) 0, rgba(244, 184, 104, .24) 16%, rgba(216, 146, 74, .09) 34%, transparent 54%);
+    radial-gradient(circle at var(--lamp-x) var(--lamp-y), rgba(255, 211, 142, .68) 0, rgba(245, 177, 94, .38) 18%, rgba(216, 143, 70, .16) 40%, transparent 62%);
   mix-blend-mode: screen;
   transition: opacity 1.4s ease;
 }
-.nook-atmosphere[data-time="sunset"] .nook-lamp-glow { opacity: .62; }
-.nook-atmosphere[data-time="night"] .nook-lamp-glow { opacity: .94; animation: nook-lamp 7s ease-in-out infinite alternate; }
-.nook-atmosphere:is([data-time="morning"], [data-time="afternoon"]) .nook-lamp-glow { opacity: .12; }
+.nook-atmosphere[data-time="sunset"] .nook-lamp-glow { opacity: .38; }
+.nook-atmosphere[data-time="night"] .nook-lamp-glow { opacity: .9; animation: nook-lamp 7s ease-in-out infinite alternate; }
 @keyframes nook-lamp { from { opacity: .86; } to { opacity: .96; } }
 
 /* Holiday accents aligned to the English window frame and sill. */
@@ -234,6 +214,11 @@
 @media (prefers-reduced-motion: reduce) {
   .nook-atmosphere *, .nook-atmosphere *::before, .nook-atmosphere *::after { animation: none !important; transition: none !important; }
 }
+
+/* Local visual comparison mode used only by the isolated fictional-data
+   preview fixture. It reveals the unchanged artwork without atmospheric
+   overlays and is never set by production application code. */
+:root[data-nook-atmosphere-preview="original"] .nook-atmosphere-art { visibility: hidden; }
 
 /* ------------------------------------------------------ notification bell */
 #nookScreen .living-nook-masthead { justify-content: space-between; }
@@ -537,9 +522,9 @@
 #nookScreen .living-nook-shelf.phase4b1-nook-card { margin: 4px 0 0 !important; }
 #nookScreen .living-nook-shelf .living-nook-section-heading { margin-bottom: 0 !important; }
 #nookScreen .living-nook-bookshelf { position: relative; }
-#nookScreen .living-nook-bookshelf #nookCollectionShelf { height: 108px !important; }
-#nookScreen .living-nook-bookshelf #nookCollectionShelf .personal-shelf-track { height: 108px !important; }
-#nookScreen .living-nook-bookshelf #nookCollectionShelf .personal-shelf-book { max-height: 104px; }
+#nookScreen .living-nook-bookshelf #nookCollectionShelf { height: 108px !important; overflow: visible !important; }
+#nookScreen .living-nook-bookshelf #nookCollectionShelf .personal-shelf-track { height: 108px !important; overflow: visible; }
+#nookScreen .living-nook-bookshelf #nookCollectionShelf .personal-shelf-book { max-height: 118px; }
 
 #nookScreen .living-nook-circles.nook-circles-section {
   padding: 6px 0 0 !important;

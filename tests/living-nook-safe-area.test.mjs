@@ -153,7 +153,8 @@ for (const [width, height] of [[375, 812], [390, 844]]) {
       assert.notEqual(m.navFillMask, "none",
         "The leather texture should remain clipped to the curved silhouette");
       assert.equal(m.artPosition, "absolute");
-      assert.equal(m.artAttachment, "scroll, scroll");
+      assert.equal(m.artAttachment, "scroll",
+        "The single source-art layer should remain anchored to the stationary app shell");
       assert.match(m.shellBackground, /linear-gradient\(rgb\(48, 36, 28\) 0%, rgb\(23, 17, 14\) 100%\)/,
         "The room should fade into the smooth espresso-brown shell");
       assert.doesNotMatch(m.shellBackground, /url\(/,

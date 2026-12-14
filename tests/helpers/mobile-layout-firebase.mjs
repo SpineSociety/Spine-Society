@@ -10,19 +10,25 @@ const invitationCount = Math.max(0, Math.min(4, Number(params.get("invitations")
 const goalTarget = Number(params.get("goal") || 0);
 const previewTime = params.get("time");
 const previewWeather = params.get("weather");
-if (previewTime || previewWeather) {
+const previewAtmosphere = params.get("atmosphere");
+if (previewAtmosphere === "original") {
+  document.documentElement.dataset.nookAtmospherePreview = "original";
+}
+if (previewTime || previewWeather || previewAtmosphere === "original") {
   try {
     const allowedTimes = new Set(["morning", "afternoon", "sunset", "night"]);
     const allowedWeathers = new Set(["clear", "partly-cloudy", "overcast", "rain", "snow", "fog"]);
-    const existing = JSON.parse(localStorage.getItem("spineSocietyNookAtmosphereV1") || "{}");
+    const existing = JSON.parse(localStorage.getItem("spineSociety.nookAtmosphere.v1") || "{}");
     const next = {
       liveWeather: false,
       dayNight: false,
-      holidays: Boolean(existing.holidays),
-      time: allowedTimes.has(previewTime) ? previewTime : (existing.time || "morning"),
+      holidays: false,
+      time: previewAtmosphere === "original"
+        ? "afternoon"
+        : (allowedTimes.has(previewTime) ? previewTime : (existing.time || "afternoon")),
       weather: allowedWeathers.has(previewWeather) ? previewWeather : (existing.weather || "clear"),
     };
-    localStorage.setItem("spineSocietyNookAtmosphereV1", JSON.stringify(next));
+    localStorage.setItem("spineSociety.nookAtmosphere.v1", JSON.stringify(next));
   } catch {}
 }
 const titles = [
