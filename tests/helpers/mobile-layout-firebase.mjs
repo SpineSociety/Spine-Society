@@ -8,6 +8,23 @@ const completedCount = Math.max(0, Math.min(count, Number(params.get("completed"
 const circleCount = Math.max(0, Math.min(4, Number(params.get("circles") || 0)));
 const invitationCount = Math.max(0, Math.min(4, Number(params.get("invitations") || 0)));
 const goalTarget = Number(params.get("goal") || 0);
+const previewTime = params.get("time");
+const previewWeather = params.get("weather");
+if (previewTime || previewWeather) {
+  try {
+    const allowedTimes = new Set(["morning", "afternoon", "sunset", "night"]);
+    const allowedWeathers = new Set(["clear", "partly-cloudy", "overcast", "rain", "snow", "fog"]);
+    const existing = JSON.parse(localStorage.getItem("spineSocietyNookAtmosphereV1") || "{}");
+    const next = {
+      liveWeather: false,
+      dayNight: false,
+      holidays: Boolean(existing.holidays),
+      time: allowedTimes.has(previewTime) ? previewTime : (existing.time || "morning"),
+      weather: allowedWeathers.has(previewWeather) ? previewWeather : (existing.weather || "clear"),
+    };
+    localStorage.setItem("spineSocietyNookAtmosphereV1", JSON.stringify(next));
+  } catch {}
+}
 const titles = [
   "The Lantern at Fenwick", "A Map of Quiet Rooms", "The Orchard Clock",
   "Letters from Alder House", "The Blue Thread Almanac", "Winter at Bellweather",

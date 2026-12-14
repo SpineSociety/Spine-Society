@@ -390,8 +390,11 @@ test("Living Nook Finalization browser flows: welcome, bell, journey, carousel, 
     assert.equal(scene.holiday, "winter-holidays");
     await saveShot(browser, "390-nook-sunset-snow-holiday");
 
-    // Morning + Clear screenshot
+    // Morning, Afternoon, and Sunset clear screenshots (without holiday accents)
     await browser.evaluate(`(() => {
+      const holiday = document.querySelector('#nookHolidayThemes');
+      holiday.checked = false;
+      holiday.dispatchEvent(new Event('change', { bubbles: true }));
       const weather = document.querySelector('#nookManualWeather');
       weather.value = 'clear';
       weather.dispatchEvent(new Event('change', { bubbles: true }));
@@ -401,6 +404,29 @@ test("Living Nook Finalization browser flows: welcome, bell, journey, carousel, 
     })()`);
     await pause(200);
     await saveShot(browser, "390-nook-morning-clear");
+
+    await browser.evaluate(`(() => {
+      const time = document.querySelector('#nookManualTime');
+      time.value = 'afternoon';
+      time.dispatchEvent(new Event('change', { bubbles: true }));
+    })()`);
+    await pause(200);
+    await saveShot(browser, "390-nook-afternoon-clear");
+
+    await browser.evaluate(`(() => {
+      const time = document.querySelector('#nookManualTime');
+      time.value = 'sunset';
+      time.dispatchEvent(new Event('change', { bubbles: true }));
+    })()`);
+    await pause(200);
+    await saveShot(browser, "390-nook-sunset-clear");
+
+    await browser.evaluate(`(() => {
+      const time = document.querySelector('#nookManualTime');
+      time.value = 'morning';
+      time.dispatchEvent(new Event('change', { bubbles: true }));
+    })()`);
+    await pause(150);
 
     // 768px tablet viewport
     await browser.send("Emulation.setDeviceMetricsOverride", { width: 768, height: 1024, deviceScaleFactor: 1, mobile: true });
