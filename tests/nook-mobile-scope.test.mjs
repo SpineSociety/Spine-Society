@@ -52,19 +52,35 @@ async function currentFromGit(path) {
 
 test("the approved Nook and main navigation remain unchanged beyond its Society Lounge entrance", async () => {
   const html = await current("index.html"), oldHtml = baseline("index.html");
+  // Living Nook finalization: the welcome, bell, Reading Journey and the
+  // Create/Join move to the Lounge are the only intended Nook markup changes.
   const currentNook = segment(html, '<section id="nookScreen"', '<section id="societyLoungeScreen"')
     .replace(/<article class="society-lounge-portal"[\s\S]*?<\/article>\s*/, "")
     .replace(
       /<div id="nookCircleInvitationTarget">\s*(<div id="circleInvitationInbox"[\s\S]*?<\/div>)\s*<\/div>/,
       "$1",
-    );
-  assert.equal(currentNook,
-    segment(oldHtml, '<section id="nookScreen"', '<section id="collectionScreen"'));
+    )
+    .replace(/\s*<div class="nook-notifications">[\s\S]*?<\/div>\s*<\/div>\n(?=\s*<\/header>)/, "\n")
+    .replace(/\s*<section id="nookJourney"[\s\S]*?<\/section>\n/, "\n");
+  const approvedNook = segment(oldHtml, '<section id="nookScreen"', '<section id="collectionScreen"')
+    .replace('<h1 id="phase4b1-nook-title">Welcome to<br /><em>your Nook.</em></h1>',
+      '<h1 id="phase4b1-nook-title">Welcome back, <br /><em id="nookReaderName">Reader</em></h1>')
+    .replace("Rain at the window. A story within reach. Stay awhile.", "A story within reach. Stay awhile.")
+    .replace(/\s*<p class="phase4b1-nook-greeting living-nook-greeting">[\s\S]*?<\/p>/, "")
+    .replace(/\s*<button\s+type="button"\s+class="nook-create-join-btn"[\s\S]*?<\/button>/, "")
+    .replace(/\s*<div id="nookCircleForm"[\s\S]*?<div id="circleAccessStatus"[^>]*><\/div>\s*<\/div>\s*<\/div>/, "");
+  assert.equal(currentNook, approvedNook);
+  assert.match(html, /A LITTLE ROOM OF YOUR OWN|A little room of your own/);
+  assert.doesNotMatch(segment(html, '<section id="nookScreen"', '<section id="societyLoungeScreen"'), /rain/i);
+  assert.match(segment(html, '<section id="societyLoungeScreen"', '</section>\n\n<section'),
+    /id="societyLoungeCircleToggle"/);
+  assert.match(html, /<section id="societyLoungeScreen"[\s\S]*id="nookCircleForm"/);
   assert.match(segment(html, '<section id="nookScreen"', '<section id="societyLoungeScreen"'),
     /class="society-lounge-portal"/);
   assert.equal(segment(html, '<nav id="mainNav"', '</nav>'), segment(oldHtml, '<nav id="mainNav"', '</nav>'));
   // Auth entry artwork, SDK configuration, photo controls and bindings remain.
-  assert.equal(segment(html, '<div id="authScreen"', '<section id="nookScreen"'),
+  assert.equal(segment(html, '<div id="authScreen"', '<section id="nookScreen"')
+      .replace('<div id="nookAtmosphere" class="nook-atmosphere" aria-hidden="true"></div>\n', ""),
     segment(oldHtml, '<div id="authScreen"', '<section id="nookScreen"'));
   assert.match(html, /id="phase3g-collection-title">My Library/);
   assert.match(html, /data-library-view="collection"/);

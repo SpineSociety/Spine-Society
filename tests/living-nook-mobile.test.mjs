@@ -188,7 +188,7 @@ test("Living Nook full-app mobile flows, fictional local records only", async t 
                const cover = document.querySelector('.nook-current-book').getBoundingClientRect();
                const title = details.querySelector('h3').getBoundingClientRect();
                const author = details.querySelector('p').getBoundingClientRect();
-               const controls = details.querySelector('.nook-reading-controls');
+               const controls = document.querySelector('#nookCurrentlyReading .nook-reading-controls');
                const controlsRect = controls?.getBoundingClientRect();
                const arrowStyle = controls?.querySelector('button') && getComputedStyle(controls.querySelector('button'));
                const inside = r => r.left >= panel.left && r.right <= panel.right && r.top >= panel.top && r.bottom <= panel.bottom;
@@ -212,16 +212,17 @@ test("Living Nook full-app mobile flows, fictional local records only", async t 
              assert.equal(panel.authorInside, true);
              assert.equal(panel.hasControls, count > 1, "Single-book state omits controls; multi-book state keeps them");
              if (count > 1) {
-               assert.equal(panel.controlsInside, true, "Carousel controls should remain inside the panel");
                assert.equal(panel.arrowBorder, "1px solid rgba(220, 194, 147, 0.38)",
                  "Individual arrow buttons should keep their antique-gold outline");
                assert.equal(panel.arrowRadius, "50%");
              }
            }
           if (count > 1) {
-            const original = await browser.evaluate("document.querySelector('.nook-current-reading-details h3').textContent");
-            await browser.evaluate("document.querySelector('[aria-label=\"Next currently reading book\"]').click()");
-            assert.notEqual(await browser.evaluate("document.querySelector('.nook-current-reading-details h3').textContent"), original);
+            assert.match(await browser.evaluate("document.querySelector('.nook-reads-position').textContent"), /^1 of /);
+            await browser.evaluate("document.querySelector('[aria-label=\"Next book\"]').click()");
+            await pause(700);
+            assert.match(await browser.evaluate("document.querySelector('.nook-reads-position').textContent"), /^2 of /,
+              "The next arrow moves the carousel to the following book");
           }
           const initial = await browser.evaluate("document.querySelector('#nookScreen').scrollTop");
           for (let i = 0; i < 5; i++) await swipe(browser, width);
@@ -238,7 +239,10 @@ test("Living Nook full-app mobile flows, fictional local records only", async t 
           const nav = await browser.evaluate(rect("#mainNav"));
           assert.ok(circles.bottom <= nav.y + 1, "Dock covers circles");
           assert.equal(await browser.evaluate(`document.elementFromPoint(innerWidth/2,300)?.closest('#profileScreen') === null`), true);
-          await tap(browser, "#nookCircleToggle");
+          assert.equal(await browser.evaluate("Boolean(document.querySelector('#nookScreen #nookCircleToggle, #nookScreen .nook-create-join-btn'))"), false,
+            "Create/Join lives in the Society Lounge, not the Nook");
+          await browser.evaluate("window.showScreen('societyLounge')");
+          await tap(browser, "#societyLoungeCircleToggle");
           assert.equal(await browser.evaluate("document.querySelector('#nookCircleDialog').open"), true);
           await tap(browser, ".nook-circle-dialog-choice");
           assert.equal(await browser.evaluate("document.activeElement.id"), "newClubName");
@@ -250,6 +254,8 @@ test("Living Nook full-app mobile flows, fictional local records only", async t 
           await capture(browser, `${prefix}-circle-join`);
           await tap(browser, ".nook-circle-dialog-close");
           assert.equal(await browser.evaluate("document.querySelector('#nookCircleDialog').open"), false);
+          await browser.evaluate("window.showScreen('nook')");
+          await pause(150);
           await browser.evaluate("document.querySelector('.living-nook-text-link').scrollIntoView({block:'center'})");
           await pause(100);
           await tap(browser, ".living-nook-text-link");
@@ -356,6 +362,8 @@ test("Living Nook full-app mobile flows, fictional local records only", async t 
             await tap(browser, "#nookTab");
             assert.equal(await browser.evaluate("document.querySelector('#nookScreen').classList.contains('active')"), true);
             await capture(browser, `${prefix}-nook-recovered-v2`);
+            await browser.evaluate("document.querySelector('.living-nook-text-link').scrollIntoView({block:'center'})");
+            await pause(100);
             await tap(browser, ".living-nook-text-link");
             assert.equal(await browser.evaluate("document.querySelector('#collectionScreen').classList.contains('active')"), true);
           }

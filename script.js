@@ -67,6 +67,13 @@ import {
   routeCircleDatabasePath
 } from "./circle-paths.mjs";
 import { readCircleWithVerifiedTokenRefresh } from "./circle-auth-read.mjs";
+import { buildCurrentReads, readingJourney, sanitizeAnnualGoal } from "./living-nook.mjs";
+import {
+  createNookAtmosphere,
+  renderCurrentReadsCarousel,
+  renderJourney,
+  renderNotificationBell
+} from "./living-nook-ui.mjs";
 const productionFirebaseConfig = {
   apiKey: "AIzaSyBd88e6kcNUTytSkLy14uQq5-fQti4dawE",
   authDomain: "spine-society-b2a3c.firebaseapp.com",
@@ -94,6 +101,15 @@ let readerAccountGeneration = 0;
 const discussionProfilePhotoCache = new Map();
 let nookReadingState = { uid: null, book: null, books: [], status: "idle" };
 let nookReadingSelection = null;
+let nookCircleReads = [];
+let nookCircleReadsNotice = "";
+let nookCircleReadsGeneration = 0;
+let nookNotificationState = { invitations: 0, available: true };
+let nookAnnualGoal = { status: "loading", goal: null };
+let nookAnnualGoalUnsubscribe = null;
+let nookAnnualGoalToken = 0;
+let nookGoalEditing = false;
+let nookAtmosphere = null;
 let libraryViewportInitialized = new WeakSet();
 const readerRoom = createReaderBridge({
   subscribe: (path, callback, onError) => onValue(ref(database, path), callback, onError),
@@ -206,6 +222,10 @@ function clearCircleList() {
     accessStatus.hidden = true;
   }
   document.getElementById("circleInvitationInbox")?.replaceChildren();
+  societyCircleAvailable = [];
+  clearNookCircleReads();
+  nookNotificationState = { invitations: 0, available: true };
+  updateNookNotifications();
   circleRequestRows = new Map();
   circleRequestListenerKeys = new Set();
   circleRequestRenderGeneration++;
@@ -234,6 +254,8 @@ function markCircleListUnavailable(key) {
     if (invitationCountLabel) invitationCountLabel.textContent = "invitations unavailable";
     if (invitationSection) invitationSection.hidden = false;
     if (inbox) inbox.innerHTML = `<p class="society-lounge-data-status">Invitations could not be verified. Please refresh or check your account access.</p>`;
+    nookNotificationState = { invitations: 0, available: false };
+    updateNookNotifications();
   }
 }
 
@@ -669,7 +691,12 @@ function scheduleDiscoveryWainscotingHeight() {
 window.showScreen = showScreen;
 function showScreen(screenName) {
   if (screenName !== "circleOfFate" && circleFateHost?.isOpen) circleFateHost.close();
-  if (screenName !== "nook") nookCircleDialogController?.close();
+  nookCircleDialogController?.close();
+  closeNookNotifications();
+  if (screenName === "nook") {
+    nookAtmosphere?.refreshWeather();
+    refreshNookCircleReads();
+  }
   const targetInbox = screenName === "societyLounge"
     ? document.getElementById("societyLoungeInvitationTarget")
     : document.getElementById("nookCircleInvitationTarget");
@@ -788,7 +815,7 @@ let nookCircleDialogController = null;
 function getNookCircleDialogController() {
   if (nookCircleDialogController) return nookCircleDialogController;
   const form = document.getElementById("nookCircleForm");
-  const button = document.getElementById("nookCircleToggle");
+  const button = document.getElementById("societyLoungeCircleToggle");
   const sections = form?.querySelectorAll(".nook-circle-form-section");
   if (!form || !button || !sections || sections.length !== 2) return null;
 
@@ -1443,6 +1470,7 @@ function listenToUserClubs() {
 
     if (clubIds.length === 0) {
       societyCircleAvailable = [];
+      clearNookCircleReads();
       count.textContent = "0 circles";
       list.innerHTML = `<p class="status">Your shelves are waiting for their first reading circle.</p>`;
       if (loungeCount) loungeCount.textContent = "0";
@@ -1518,6 +1546,7 @@ function listenToUserClubs() {
     if (!isCurrent()) return;
     if (membershipAccessIncomplete) {
       societyCircleAvailable = loungeCards;
+      loadNookCircleReads(loungeCards);
       if (count) count.textContent = "Circle count unavailable";
       if (list) {
         list.innerHTML = `${cards.join("")}<p class="society-lounge-data-status">Some circle memberships could not be verified. The displayed count is incomplete.</p>`;
@@ -1548,6 +1577,7 @@ function listenToUserClubs() {
     if (loungeCountLabel) loungeCountLabel.textContent = `${cards.length} circle${cards.length === 1 ? "" : "s"}`;
     societyCircleAvailable = loungeCards;
     if (loungeList) loungeList.innerHTML = renderSocietyLoungeCircleCards(loungeCards);
+    loadNookCircleReads(loungeCards);
   });
 }
 
@@ -2075,6 +2105,8 @@ function listenForCircleInvitations(session = circleSession.current) {
       ).length;
       const invitationCount = document.getElementById("societyLoungeInvitationCount");
       if (invitationCount) invitationCount.textContent = String(pendingInvitations);
+      nookNotificationState = { invitations: pendingInvitations, available: true };
+      updateNookNotifications();
       const invitationCountLabel = document.getElementById("societyLoungeInvitationCountLabel");
       if (invitationCountLabel) {
         invitationCountLabel.textContent = `${pendingInvitations} waiting`;
@@ -3807,116 +3839,211 @@ function renderNookCurrentlyReading(state = {}) {
 
   if (nookReadingState.uid !== uid) nookReadingSelection = null;
   nookReadingState = state;
-  const readingBooks = (state.books || []).filter(book =>
-    book.status === "In Progress" || book.id === state.book?.id);
-  const selected = readingBooks.find(book => book.id === nookReadingSelection)
-    || readingBooks.find(book => book.id === state.book?.id)
-    || readingBooks[0] || null;
-  nookReadingSelection = selected?.id || null;
+  const entries = buildCurrentReads({
+    books: state.books || [],
+    selectedBookId: state.book?.id || null,
+    circles: nookCircleReads,
+    readKeyFor: getCircleReadKey,
+  });
   section.hidden = false;
-  section.replaceChildren();
-  const heading = document.createElement("div");
-  heading.className = "nook-current-reading-heading";
-  const headingCopy = document.createElement("div");
-  const kicker = document.createElement("p");
-  kicker.className = "nook-current-reading-kicker";
-  kicker.textContent = "A story in hand";
-  const title = document.createElement("h2");
-  title.id = "nook-current-reading-title";
-  title.textContent = "Currently Reading";
-  headingCopy.append(kicker, title);
-  heading.append(headingCopy);
-  section.append(heading);
+  renderCurrentReadsCarousel(section, entries, {
+    status: state.status === "loading" ? "loading" : state.status === "error" ? "error" : "ready",
+    selectedKey: nookReadingSelection,
+    notice: nookCircleReadsNotice,
+    safeImage: value => safeImageUrl(value, window.location.href),
+    onSelect: entry => { nookReadingSelection = entry.key; },
+    onOpen: entry => {
+      if (nookReadingState.uid !== auth.currentUser?.uid) return;
+      if (entry.kind === "circle") window.openClubRoom(entry.clubId);
+      else window.openBookModal(entry.id, "library");
+    },
+  });
+}
 
-  if (!selected) {
-    const empty = document.createElement("p");
-    empty.className = "nook-current-reading-empty";
-    empty.textContent = state.status === "loading"
-      ? "Loading your selected book…"
-      : state.status === "error"
-        ? "Your selected book could not be verified right now."
-        : "Nothing open just now. Choose a book in Reader or mark one In Progress.";
-    section.append(empty);
+// Current shared read + this Reader's own bookmark for each verified Circle.
+// One-time reads, refreshed whenever the Circle list changes or the Nook opens.
+async function loadNookCircleReads(circles) {
+  const user = auth.currentUser;
+  const generation = ++nookCircleReadsGeneration;
+  if (!user || user.emailVerified !== true || currentUser?.uid !== user.uid) return;
+  const uid = user.uid;
+  const account = circleSession.current;
+  const isCurrent = () => generation === nookCircleReadsGeneration &&
+    auth.currentUser?.uid === uid && currentUser?.uid === uid && circleSession.isCurrent(account);
+  const results = await Promise.all((circles || []).map(async circle => {
+    try {
+      const [nextRead, bookmark] = await Promise.all([
+        get(ref(database, `clubs/${circle.id}/nextRead`)),
+        get(ref(database, `clubs/${circle.id}/societyRoom/bookmarks/${uid}`)),
+      ]);
+      return { clubId: circle.id, circleName: circle.name, nextRead: nextRead.val(), bookmark: bookmark.val() };
+    } catch {
+      return { clubId: circle.id, circleName: circle.name, failed: true };
+    }
+  }));
+  if (!isCurrent()) return;
+  nookCircleReads = results.filter(result => !result.failed);
+  nookCircleReadsNotice = results.some(result => result.failed)
+    ? "Some Reading Circle reads could not be loaded just now."
+    : "";
+  renderNookCurrentlyReading(nookReadingState);
+}
+
+function refreshNookCircleReads() {
+  if (societyCircleAvailable?.length) loadNookCircleReads(societyCircleAvailable);
+}
+
+function clearNookCircleReads() {
+  nookCircleReadsGeneration++;
+  nookCircleReads = [];
+  nookCircleReadsNotice = "";
+  if (nookReadingState.uid) renderNookCurrentlyReading(nookReadingState);
+}
+
+// ------------------------------------------------- Your Reading Journey
+function renderNookJourney() {
+  const container = document.getElementById("nookJourneyStats");
+  if (!container) return;
+  const journey = readingJourney({
+    books: currentLibraryBooks,
+    bookmarkCount: currentBookmarkBooks.length,
+    goal: nookAnnualGoal.goal,
+  });
+  renderJourney(container, journey, { editing: nookGoalEditing, goalStatus: nookAnnualGoal.status });
+  if (nookGoalEditing) container.querySelector("#nookGoalInput")?.focus({ preventScroll: true });
+}
+
+function stopNookAnnualGoal() {
+  nookAnnualGoalToken++;
+  const unsubscribe = nookAnnualGoalUnsubscribe;
+  nookAnnualGoalUnsubscribe = null;
+  unsubscribe?.();
+  nookAnnualGoal = { status: "loading", goal: null };
+  nookGoalEditing = false;
+}
+
+function listenForNookAnnualGoal(session = personalLibrarySession.current) {
+  stopNookAnnualGoal();
+  const user = auth.currentUser;
+  if (!user || user.emailVerified !== true || !personalLibrarySession.isCurrent(session) ||
+      session.uid !== user.uid || currentUser?.uid !== user.uid) {
+    renderNookJourney();
     return;
   }
-
-  const book = selected;
-  const stage = document.createElement("div");
-  stage.className = "nook-current-reading-stage";
-  const cover = document.createElement("button");
-  cover.type = "button";
-  cover.className = "nook-current-book";
-  let swipedReading = false;
-  cover.setAttribute("aria-label", `Open ${book.title}, by ${book.author || "Unknown author"}`);
-  cover.addEventListener("click", () => {
-    if (swipedReading) { swipedReading = false; return; }
-    if (nookReadingState.uid === auth.currentUser?.uid) window.openBookModal(book.id, "library");
-  });
-  const coverTitle = document.createElement("span");
-  coverTitle.className = "nook-current-book-title";
-  coverTitle.textContent = book.title;
-  const coverAuthor = document.createElement("span");
-  coverAuthor.className = "nook-current-book-author";
-  coverAuthor.textContent = book.author || "Unknown author";
-  cover.append(coverTitle, coverAuthor);
-  const imageUrl = safeImageUrl(book.image, window.location.href);
-  if (imageUrl) {
-    const image = document.createElement("img");
-    image.className = "nook-current-book-image";
-    image.src = imageUrl;
-    image.alt = "";
-    image.setAttribute("aria-hidden", "true");
-    image.addEventListener("error", () => image.remove(), { once: true });
-    cover.append(image);
-  }
-  const details = document.createElement("div");
-  details.className = "nook-current-reading-details";
-  const storyTitle = document.createElement("h3");
-  storyTitle.textContent = book.title;
-  const author = document.createElement("p");
-  author.textContent = book.author || "Unknown author";
-  details.append(storyTitle, author);
-  stage.append(cover, details);
-  section.append(stage);
-  if (readingBooks.length > 1) {
-    const controls = document.createElement("div");
-    controls.className = "nook-reading-controls";
-    controls.setAttribute("role", "group");
-    controls.setAttribute("aria-label", "Choose a currently reading book");
-    const cycle = direction => {
-      const index = readingBooks.findIndex(item => item.id === nookReadingSelection);
-      nookReadingSelection = readingBooks[(index + direction + readingBooks.length) % readingBooks.length].id;
-      renderNookCurrentlyReading(nookReadingState);
+  const uid = user.uid;
+  const token = nookAnnualGoalToken;
+  const isCurrent = () => token === nookAnnualGoalToken && auth.currentUser?.uid === uid &&
+    currentUser?.uid === uid && personalLibrarySession.isCurrent(session);
+  const unsubscribe = onValue(ref(database, `users/${uid}/readerProfile/annualGoal`), snapshot => {
+    if (!isCurrent()) return;
+    const value = snapshot.val();
+    nookAnnualGoal = {
+      status: "ready",
+      goal: value && Number.isInteger(value.target) && Number.isInteger(value.year) ? value : null,
     };
-    const previous = document.createElement("button");
-    previous.type = "button";
-    previous.textContent = "‹";
-    previous.setAttribute("aria-label", "Previous currently reading book");
-    previous.addEventListener("click", () => cycle(-1));
-    const position = document.createElement("span");
-    position.setAttribute("role", "status");
-    position.textContent = `${readingBooks.findIndex(item => item.id === selected.id) + 1} of ${readingBooks.length}`;
-    const next = document.createElement("button");
-    next.type = "button";
-    next.textContent = "›";
-    next.setAttribute("aria-label", "Next currently reading book");
-    next.addEventListener("click", () => cycle(1));
-    controls.append(previous, position, next);
-    details.append(controls);
-    let start = null;
-    stage.addEventListener("pointerdown", event => { start = { x: event.clientX, y: event.clientY }; });
-    stage.addEventListener("pointerup", event => {
-      if (!start) return;
-      const dx = event.clientX - start.x, dy = event.clientY - start.y;
-      start = null;
-      if (Math.abs(dx) > 42 && Math.abs(dx) > Math.abs(dy)) {
-        swipedReading = true;
-        cycle(dx < 0 ? 1 : -1);
-      }
-    });
-    stage.addEventListener("pointercancel", () => { start = null; });
+    renderNookJourney();
+  }, () => {
+    if (!isCurrent()) return;
+    nookAnnualGoal = { status: "unavailable", goal: null };
+    renderNookJourney();
+  });
+  if (isCurrent()) nookAnnualGoalUnsubscribe = unsubscribe;
+  else unsubscribe();
+  renderNookJourney();
+}
+
+async function saveNookAnnualGoal(target) {
+  const user = auth.currentUser;
+  if (!user || user.emailVerified !== true || currentUser?.uid !== user.uid) return;
+  let goal = null;
+  if (target !== null) {
+    try { goal = sanitizeAnnualGoal(target); }
+    catch (error) { showToast(error.message, "error"); return; }
+  }
+  try {
+    await set(ref(database, `users/${user.uid}/readerProfile/annualGoal`), goal);
+    if (auth.currentUser?.uid !== user.uid) return;
+    nookGoalEditing = false;
+    renderNookJourney();
+    showToast(goal ? `Your ${goal.year} goal is set: ${goal.target} ${goal.target === 1 ? "book" : "books"}.` : "Annual goal removed.");
+  } catch (error) {
+    if (auth.currentUser?.uid !== user.uid) return;
+    console.error("Annual goal save failed.");
+    showToast(isFriendshipPermissionDenied(error)
+      ? "Annual goals are not available yet. Nothing was changed."
+      : "Your annual goal could not be saved. Nothing was changed.", "error");
   }
 }
+
+document.getElementById("nookJourneyStats")?.addEventListener("click", event => {
+  const action = event.target.closest("[data-nook-goal]")?.dataset.nookGoal;
+  if (!action) return;
+  if (action === "edit") nookGoalEditing = true;
+  if (action === "cancel") nookGoalEditing = false;
+  if (action === "remove") { saveNookAnnualGoal(null); return; }
+  renderNookJourney();
+});
+document.getElementById("nookJourneyStats")?.addEventListener("submit", event => {
+  if (!event.target.matches("[data-nook-goal-form]")) return;
+  event.preventDefault();
+  saveNookAnnualGoal(event.target.elements.target.value);
+});
+
+// --------------------------------------------------------- notifications
+function updateNookNotifications() {
+  renderNotificationBell(
+    document.getElementById("nookNotificationBell"),
+    document.getElementById("nookNotificationPanel"),
+    { ...nookNotificationState, signedIn: Boolean(currentUser) }
+  );
+}
+function closeNookNotifications() {
+  const panel = document.getElementById("nookNotificationPanel");
+  const bell = document.getElementById("nookNotificationBell");
+  if (panel) panel.hidden = true;
+  bell?.setAttribute("aria-expanded", "false");
+}
+document.getElementById("nookNotificationBell")?.addEventListener("click", event => {
+  event.stopPropagation();
+  const panel = document.getElementById("nookNotificationPanel");
+  if (!panel) return;
+  const open = panel.hidden;
+  updateNookNotifications();
+  panel.hidden = !open;
+  event.currentTarget.setAttribute("aria-expanded", String(open));
+});
+document.getElementById("nookNotificationPanel")?.addEventListener("click", event => {
+  const action = event.target.closest("[data-nook-notification]")?.dataset.nookNotification;
+  if (action !== "invitations") return;
+  showScreen("societyLounge");
+  requestAnimationFrame(() => document.getElementById("societyLoungeInvitationSection")
+    ?.scrollIntoView({ block: "start", behavior: "smooth" }));
+});
+document.addEventListener("click", event => {
+  if (!event.target.closest?.(".nook-notifications")) closeNookNotifications();
+});
+document.addEventListener("keydown", event => {
+  if (event.key !== "Escape") return;
+  const panel = document.getElementById("nookNotificationPanel");
+  if (panel && !panel.hidden) {
+    closeNookNotifications();
+    document.getElementById("nookNotificationBell")?.focus();
+  }
+});
+
+// ------------------------------------------------------------ atmosphere
+nookAtmosphere = createNookAtmosphere({
+  layer: document.getElementById("nookAtmosphere"),
+  settings: document.getElementById("nookAtmosphereSettings"),
+});
+nookAtmosphere.refreshWeather();
+setInterval(() => {
+  if (document.visibilityState === "visible") nookAtmosphere.refreshWeather();
+}, 10 * 60 * 1000);
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible") nookAtmosphere.refreshWeather();
+});
+
 let personalLibrarySession = null;
 const personalShelves = createPersonalShelves({
   getBooks: () => currentLibraryBooks,
@@ -3980,6 +4107,7 @@ personalLibrarySession = createPersonalLibrarySession({
     closeAddLibraryBookModal();
     personalShelves.resetSession();
     renderBookRandomizerShelf();
+    renderNookJourney();
   },
   onError: () => showToast("Your library could not be loaded. Please sign in again.", "error"),
   onSnapshot: snapshot => {
@@ -4007,6 +4135,7 @@ personalLibrarySession = createPersonalLibrarySession({
     renderMyLibrary();
     renderNookCollection();
     renderBookRandomizerShelf();
+    renderNookJourney();
   }
 });
 function listenToPersonalLibrary(session = personalLibrarySession.current) {
@@ -4021,6 +4150,8 @@ async function signOutWithLibraryCleanup() {
   libraryArrangementSession.end();
   stopBookmarkListener();
   clearBookmarkDisplays();
+  stopNookAnnualGoal();
+  renderNookJourney();
   try {
     await signOut(auth);
   } catch (error) {
@@ -4032,6 +4163,7 @@ async function signOutWithLibraryCleanup() {
       const arrangement = libraryArrangementSession.begin(user.uid);
       if (arrangement) libraryArrangementSession.listen(arrangement);
       listenForBookmarks(personalLibrarySession.current);
+      listenForNookAnnualGoal(personalLibrarySession.current);
     }
     if (user?.uid === friendshipUser?.uid && friendshipSession.canRecover(friendshipEnd, user)) {
       const recovered = friendshipSession.begin(user);
@@ -4602,7 +4734,8 @@ const status =
   category,
   status,
   image,
-  createdAt: Date.now()
+  createdAt: Date.now(),
+  ...(status === "Completed" ? { completedAt: Date.now() } : {})
 });
 
   document.getElementById("libraryBookTitle").value = "";
@@ -4942,8 +5075,15 @@ window.updateBookStatus = async function (
   if (type === "collection" && !operation) return;
 
   try {
+    const existing = type === "library" ? currentLibraryBooks.find(book => book.id === bookId) : null;
+    const completion = type !== "library" ? {}
+      : status === "Completed"
+        ? { completedAt: existing?.status === "Completed" && Number.isFinite(existing?.completedAt)
+          ? existing.completedAt : Date.now() }
+        : { completedAt: null };
     const save = () => update(ref(database, path), {
       status,
+      ...completion,
       updatedAt: Date.now()
     });
     if (operation) await circleStep(operation, save);
@@ -6909,7 +7049,7 @@ function handleInviteLink() {
 
   if (clubId) {
     document.getElementById("joinClubId").value = clubId;
-    showScreen("nook");
+    showScreen("societyLounge");
     const form = document.getElementById("nookCircleForm");
     if (form && !form.classList.contains("show")) window.toggleNookCircleForm();
     pendingCircleAccessClubId = extractClubId(clubId);
@@ -7034,6 +7174,12 @@ onAuthStateChanged(auth, async (user) => {
   readerAccountGeneration++;
   libraryViewportInitialized = new WeakSet();
   discussionProfilePhotoCache.clear();
+  if (user?.uid !== currentUser?.uid) {
+    currentUser = null;
+    nookNotificationState = { invitations: 0, available: true };
+    clearNookCircleReads();
+    updateNookNotifications();
+  }
   nookCircleDialogController?.close();
   readerRoom.clear();
   window.closeFriendsModal({ restoreFocus: false });
@@ -7043,6 +7189,10 @@ onAuthStateChanged(auth, async (user) => {
   const arrangement = libraryArrangementSession.begin(user?.uid ?? null);
   stopBookmarkListener();
   clearBookmarkDisplays();
+  stopNookAnnualGoal();
+  renderNookJourney();
+  const nookReaderName = document.getElementById("nookReaderName");
+  if (nookReaderName) nookReaderName.textContent = "Reader";
   const authScreen = document.getElementById("authScreen");
   const mainApp = document.getElementById("mainApp");
   const mainNav = document.getElementById("mainNav");
@@ -7148,6 +7298,8 @@ if (FRIENDS_ACTIONS_ENABLED) {
   listenForFriends(friendship);
 }
 listenForBookmarks(session);
+listenForNookAnnualGoal(session);
+updateNookNotifications();
 handleInviteLink();
 showScreen("nook");
 
@@ -7831,6 +7983,7 @@ window.listenForFriends = function (session = friendshipSession.current) {
 };
 function clearBookmarkDisplays() {
   currentBookmarkBooks = [];
+  renderNookJourney();
   selectedDiscoveryBookId = null;
   document.getElementById("libraryBookmarksTabCount")?.replaceChildren();
   const savedCount = document.getElementById("phase3g-bookmark-count");
@@ -8148,6 +8301,7 @@ window.listenForBookmarks = function (session = personalLibrarySession.current) 
     const bookmarks = snapshot.val() || {};
     const bookmarkIds = Object.keys(bookmarks);
     currentBookmarkBooks = bookmarkIds.map(id => ({...bookmarks[id], id}));
+    renderNookJourney();
     const renderBookmark = id => renderLibrarySpine({...bookmarks[id], id}, "bookmark");
     renderDiscoveryRoom();
     if (nookContainer) {

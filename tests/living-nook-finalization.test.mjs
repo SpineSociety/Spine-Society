@@ -1,0 +1,372 @@
+import assert from "node:assert/strict";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { resolve } from "node:path";
+import test from "node:test";
+import {
+  WEATHER_CACHE_KEY,
+  buildCurrentReads,
+  fetchWeather,
+  holidayFor,
+  readingJourney,
+  resolveAtmosphere,
+  roundCoordinate,
+  sanitizeAnnualGoal,
+  solarTimes,
+  timeOfDay,
+  weatherFromSymbol,
+  progressText,
+} from "../living-nook.mjs";
+import { getCircleReadKey } from "../society-circle-experience.mjs";
+import { startBrowser, startLocalApp, pause, root } from "./helpers/local-browser.mjs";
+
+const output = resolve(root, "generated-artifacts/living-nook-finalization");
+
+function memoryStorage() {
+  const map = new Map();
+  return {
+    getItem: key => map.has(key) ? map.get(key) : null,
+    setItem: (key, value) => map.set(key, String(value)),
+    removeItem: key => map.delete(key),
+    dump: () => Object.fromEntries(map),
+  };
+}
+
+test("weather symbol mapping covers all six Nook conditions and rejects unknown", () => {
+  assert.equal(weatherFromSymbol("clearsky_day"), "clear");
+  assert.equal(weatherFromSymbol("fair_night"), "partly-cloudy");
+  assert.equal(weatherFromSymbol("partlycloudy_day"), "partly-cloudy");
+  assert.equal(weatherFromSymbol("cloudy"), "overcast");
+  assert.equal(weatherFromSymbol("lightrain"), "rain");
+  assert.equal(weatherFromSymbol("heavyrainshowersandthunder_day"), "rain");
+  assert.equal(weatherFromSymbol("sleet"), "rain");
+  assert.equal(weatherFromSymbol("heavysnow_night"), "snow");
+  assert.equal(weatherFromSymbol("fog"), "fog");
+  assert.equal(weatherFromSymbol(""), null);
+  assert.equal(weatherFromSymbol("unknown_code"), null);
+});
+
+test("coordinate rounding, solar times, time of day, and seasonal holidays", () => {
+  assert.equal(roundCoordinate(37.774929), 37.77);
+  assert.equal(roundCoordinate(-122.419416), -122.42);
+  assert.equal(roundCoordinate("not-a-number"), null);
+
+  const sun = solarTimes(new Date("2026-06-21T12:00:00Z"), 51.51, -0.13);
+  assert.ok(sun && sun.sunrise < sun.sunset);
+  assert.equal(timeOfDay(new Date(sun.sunrise + 60 * 60000), sun), "morning");
+  assert.equal(timeOfDay(new Date(sun.sunset - 20 * 60000), sun), "sunset");
+  assert.equal(timeOfDay(new Date(sun.sunset + 90 * 60000), sun), "night");
+
+  assert.equal(holidayFor(new Date(2026, 11, 14)), "winter-holidays");
+  assert.equal(holidayFor(new Date(2026, 0, 3)), "winter-holidays");
+  assert.equal(holidayFor(new Date(2026, 9, 28)), "halloween");
+  assert.equal(holidayFor(new Date(2026, 9, 5)), "autumn");
+  assert.equal(holidayFor(new Date(2026, 3, 12)), "spring");
+  assert.equal(holidayFor(new Date(2026, 6, 15)), null);
+});
+
+test("fetchWeather rounds coordinates, respects Expires header, and never stores location", async () => {
+  const storage = memoryStorage();
+  const now = Date.parse("2026-12-14T10:00:00Z");
+  const expiresHeader = "Mon, 14 Dec 2026 10:45:00 GMT";
+  let requestedUrl = "";
+  const record = await fetchWeather({
+    latitude: 47.6062095,
+    longitude: -122.3320708,
+    storage,
+    now,
+    fetchImpl: async url => {
+      requestedUrl = url;
+      return {
+        ok: true,
+        headers: { get: name => name.toLowerCase() === "expires" ? expiresHeader : null },
+        json: async () => ({
+          properties: { timeseries: [{ data: { next_1_hours: { summary: { symbol_code: "rain" } } } }] },
+        }),
+      };
+    },
+  });
+  assert.match(requestedUrl, /\?lat=47\.61&lon=-122\.33$/);
+  assert.equal(record.weather, "rain");
+  assert.equal(record.expires, Date.parse(expiresHeader));
+  const rawStored = storage.getItem(WEATHER_CACHE_KEY);
+  assert.ok(rawStored);
+  assert.doesNotMatch(rawStored, /47\.6|122\.3|lat|lon/i);
+
+  const liveScene = resolveAtmosphere({ liveWeather: true, dayNight: false, holidays: true, weather: "clear", time: "sunset" }, new Date(2026, 11, 14), record);
+  assert.equal(liveScene.weather, "rain");
+  assert.equal(liveScene.weatherSource, "live");
+  assert.equal(liveScene.time, "sunset");
+  assert.equal(liveScene.holiday, "winter-holidays");
+
+  const fallbackScene = resolveAtmosphere({ liveWeather: true, dayNight: false, holidays: false, weather: "fog", time: "morning" }, new Date(2026, 11, 14), null);
+  assert.equal(fallbackScene.weather, "fog");
+  assert.equal(fallbackScene.weatherSource, "fallback");
+  assert.equal(fallbackScene.holiday, null);
+});
+
+test("readingJourney and buildCurrentReads compute accurate stats without inventing data", () => {
+  const now = new Date(2026, 11, 14);
+  const books = [
+    { id: "b1", title: "Book One", author: "A. Writer", status: "Completed", completedAt: new Date(2026, 2, 10).getTime() },
+    { id: "b2", title: "Book Two", author: "B. Writer", status: "Completed", completedAt: new Date(2025, 8, 4).getTime() },
+    { id: "b3", title: "Book Three", author: "C. Writer", status: "In Progress", lengthType: "Pages", lengthCount: 300 },
+    { id: "b4", title: "Book Four", author: "D. Writer", status: "Want to Read" },
+  ];
+  const journey = readingJourney({ books, bookmarkCount: 5, goal: { year: 2026, target: 10, updatedAt: now.getTime() }, now });
+  assert.equal(journey.booksRead, 2);
+  assert.equal(journey.inProgress, 1);
+  assert.equal(journey.dogEared, 5);
+  assert.deepEqual(journey.goal, { target: 10, completed: 1, percent: 10 });
+
+  assert.throws(() => sanitizeAnnualGoal(0), RangeError);
+  assert.throws(() => sanitizeAnnualGoal(501), RangeError);
+  assert.throws(() => sanitizeAnnualGoal(12.5), RangeError);
+  assert.equal(sanitizeAnnualGoal("24", now).target, 24);
+
+  const circles = [
+    {
+      clubId: "c1",
+      circleName: "Candlelight",
+      nextRead: { title: "The Glass Conservatory", author: "E. Marlowe" },
+      bookmark: { unit: "page", value: 100, total: 200, percent: 50, readKey: "title:the glass conservatory|author:e. marlowe" },
+    },
+    {
+      clubId: "c2",
+      circleName: "Stale Bookmark Circle",
+      nextRead: { title: "New Pick", author: "Author X" },
+      bookmark: { unit: "page", value: 90, total: 100, percent: 90, readKey: "title:old pick|author:author y" },
+    },
+    { clubId: "c3", circleName: "Empty Circle", nextRead: null, bookmark: null },
+  ];
+  const reads = buildCurrentReads({ books, selectedBookId: "b3", circles, readKeyFor: getCircleReadKey });
+  assert.equal(reads.length, 3);
+  assert.equal(reads[0].kind, "personal");
+  assert.equal(reads[0].progress, null);
+  assert.equal(reads[1].kind, "circle");
+  assert.equal(reads[1].progress.percent, 50);
+  assert.equal(progressText(reads[1]), "Page 100 of 200 · 50%");
+  assert.equal(reads[2].kind, "circle");
+  assert.equal(reads[2].progress, null);
+  assert.equal(progressText(reads[2]), "No bookmark yet in this Circle");
+});
+
+test("RTDB rules candidate 1.5 differs from 1.4 only by users/$uid/readerProfile/annualGoal", async () => {
+  const base = JSON.parse(await readFile(new URL("../rules/reader-release-1-4-unified-nominations-candidate.json", import.meta.url), "utf8"));
+  const next = JSON.parse(await readFile(new URL("../rules/reader-release-1-5-living-nook-candidate.json", import.meta.url), "utf8"));
+  assert.ok(next.rules.users.$uid.readerProfile.annualGoal);
+  const stripped = structuredClone(next);
+  delete stripped.rules.users.$uid.readerProfile.annualGoal;
+  assert.deepEqual(stripped, base);
+});
+
+async function openSignedIn(browser, port, query) {
+  await browser.send("Page.navigate", { url: `http://127.0.0.1:${port}/?${query}` });
+  await pause(1200);
+  await browser.evaluate("document.querySelector('#societyEntranceButton')?.click()");
+  for (let i = 0; i < 40; i++) {
+    await pause(150);
+    if (await browser.evaluate("Boolean(window.__mobileLayoutTest?.authReady && document.querySelector('#nookScreen.active') && getComputedStyle(document.querySelector('#societyEntrance')).display === 'none')")) {
+      await pause(300);
+      return;
+    }
+  }
+  throw new Error("Timed out waiting for Nook");
+}
+
+async function saveShot(browser, name) {
+  await mkdir(output, { recursive: true });
+  const { data } = await browser.send("Page.captureScreenshot", { format: "png" });
+  await writeFile(resolve(output, `${name}.png`), Buffer.from(data, "base64"));
+}
+
+test("Living Nook Finalization browser flows: welcome, bell, journey, carousel, Lounge move, atmosphere settings, and responsive viewports", async () => {
+  const server = await startLocalApp();
+  const port = server.address().port;
+  const browser = await startBrowser(390, 844);
+  try {
+    // 1. Populated state: 5 books (2 completed, 3 in progress), 3 bookmarks, 2 circles, 2 invitations, annual goal 12
+    await openSignedIn(browser, port, "books=5&completed=2&bookmarks=3&circles=2&invitations=2&goal=12");
+
+    // Welcome & rain-wording removal
+    const welcome = await browser.evaluate(`(() => ({
+      kicker: document.querySelector('#nookScreen .living-nook-welcome .living-nook-kicker').textContent.trim(),
+      title: document.querySelector('#phase4b1-nook-title').textContent.replace(/\\s+/g, ' ').trim(),
+      copy: document.querySelector('.living-nook-welcome-copy').textContent.trim(),
+      loungePortalCopy: document.querySelector('.society-lounge-portal-copy p:nth-of-type(2)').textContent.trim(),
+      nookHasRainWord: /\\brain\\b/i.test(document.querySelector('#nookScreen .living-nook-welcome').textContent + ' ' + document.querySelector('.society-lounge-portal').textContent),
+      nookHasCreateJoin: Boolean(document.querySelector('#nookScreen #nookCircleToggle, #nookScreen .nook-create-join-btn')),
+    }))()`);
+    assert.equal(welcome.kicker.toLowerCase(), "a little room of your own");
+    assert.equal(welcome.title, "Welcome back, Reader");
+    assert.equal(welcome.copy, "A story within reach. Stay awhile.");
+    assert.equal(welcome.loungePortalCopy, "There is always room for one more reader.");
+    assert.equal(welcome.nookHasRainWord, false);
+    assert.equal(welcome.nookHasCreateJoin, false);
+
+    // Notification bell with real pending invitations
+    const bellBefore = await browser.evaluate(`(() => ({
+      unread: document.querySelector('#nookNotificationBell').classList.contains('has-unread'),
+      panelHidden: document.querySelector('#nookNotificationPanel').hidden,
+    }))()`);
+    assert.equal(bellBefore.unread, true);
+    assert.equal(bellBefore.panelHidden, true);
+    await browser.evaluate("document.querySelector('#nookNotificationBell').click()");
+    const bellOpen = await browser.evaluate(`(() => ({
+      panelHidden: document.querySelector('#nookNotificationPanel').hidden,
+      text: document.querySelector('#nookNotificationPanel').textContent.trim(),
+    }))()`);
+    assert.equal(bellOpen.panelHidden, false);
+    assert.match(bellOpen.text, /2 Circle invitations are waiting/);
+    await browser.evaluate("document.querySelector('[data-nook-notification=\"invitations\"]').click()");
+    await pause(200);
+    assert.equal(await browser.evaluate("document.querySelector('#societyLoungeScreen').classList.contains('active')"), true);
+    // Create/Join lives in the Lounge and opens the dialog
+    await browser.evaluate("document.querySelector('#societyLoungeCircleToggle').click()");
+    assert.equal(await browser.evaluate("document.querySelector('#nookCircleDialog').open"), true);
+    await browser.evaluate("document.querySelector('.nook-circle-dialog-close').click()");
+    await browser.evaluate("window.showScreen('nook')");
+    await pause(200);
+
+    // Your Reading Journey stats + goal edit/remove
+    const journey = await browser.evaluate(`(() => ({
+      stats: [...document.querySelectorAll('#nookJourneyStats .nook-journey-stat')].map(n => n.textContent.replace(/\\s+/g, ' ').trim()),
+      emptyHidden: document.querySelector('.nook-journey-empty').hidden,
+    }))()`);
+    assert.equal(journey.stats.length, 4);
+    assert.match(journey.stats[0], /^2 Books read$/);
+    assert.match(journey.stats[1], /^3 In progress$/);
+    assert.match(journey.stats[2], /^3 Dog-eared pages$/);
+    assert.match(journey.stats[3], /^2\/12 2026 goal$/);
+    assert.equal(journey.emptyHidden, true);
+
+    // Edit goal to 20
+    await browser.evaluate("document.querySelector('[data-nook-goal=\"edit\"]').click()");
+    await browser.evaluate(`(() => {
+      const form = document.querySelector('[data-nook-goal-form]');
+      form.elements.target.value = '20';
+      form.requestSubmit();
+    })()`);
+    await pause(200);
+    assert.match(await browser.evaluate("document.querySelector('.nook-journey-goal').textContent"), /2\/20/);
+
+    // Currently Reading carousel: 3 personal + 2 Circle = 5 books
+    const carousel = await browser.evaluate(`(() => ({
+      count: document.querySelector('.nook-reads-count').textContent.trim(),
+      slides: [...document.querySelectorAll('.nook-read-slide')].map(s => ({
+        key: s.dataset.key,
+        source: s.querySelector('.nook-read-source').textContent.trim(),
+        title: s.querySelector('h3').textContent.trim(),
+        progress: s.querySelector('.nook-read-progress span').textContent.trim(),
+      })),
+      dots: document.querySelectorAll('.nook-reads-dots button').length,
+    }))()`);
+    assert.equal(carousel.count, "5 books");
+    assert.equal(carousel.slides.length, 5);
+    assert.equal(carousel.dots, 5);
+    assert.equal(carousel.slides[0].source, "Personal read");
+    assert.equal(carousel.slides[3].source, "The Candlelight Circle");
+    assert.equal(carousel.slides[3].title, "The Glass Conservatory");
+    assert.equal(carousel.slides[3].progress, "Page 142 of 320 · 44%");
+    assert.equal(carousel.slides[4].source, "Winter Folio Society");
+    assert.equal(carousel.slides[4].progress, "No bookmark yet in this Circle");
+
+    await saveShot(browser, "390-nook-populated-night");
+
+    // Reader Settings › Nook Atmosphere: consent flow + manual atmosphere + holidays
+    await browser.evaluate("window.showScreen('profile')");
+    await pause(200);
+    // Turning on Live Weather opens consent before requesting geolocation
+    await browser.evaluate(`(() => {
+      window.__geoCalls = 0;
+      Object.defineProperty(navigator, 'geolocation', {
+        configurable: true,
+        value: {
+          getCurrentPosition(ok) {
+            window.__geoCalls++;
+            ok({ coords: { latitude: 47.6062, longitude: -122.3321 } });
+          }
+        }
+      });
+      const toggle = document.querySelector('#nookLiveWeather');
+      toggle.checked = true;
+      toggle.dispatchEvent(new Event('change', { bubbles: true }));
+    })()`);
+    assert.equal(await browser.evaluate("document.querySelector('#nookLocationConsent').hidden"), false);
+    assert.equal(await browser.evaluate("window.__geoCalls"), 0, "Geolocation must not run before user confirms explanation");
+    assert.equal(await browser.evaluate("document.querySelector('#nookLiveWeather').checked"), false);
+    // Declining keeps Live Weather off
+    await browser.evaluate("document.querySelector('#nookLocationDecline').click()");
+    assert.equal(await browser.evaluate("document.querySelector('#nookLocationConsent').hidden"), true);
+    assert.equal(await browser.evaluate("document.querySelector('#nookLiveWeather').checked"), false);
+
+    // Switch Day/Night off, choose manual Sunset + Snow + Holiday Themes
+    await browser.evaluate(`(() => {
+      const dayNight = document.querySelector('#nookDayNight');
+      dayNight.checked = false;
+      dayNight.dispatchEvent(new Event('change', { bubbles: true }));
+      const weather = document.querySelector('#nookManualWeather');
+      weather.value = 'snow';
+      weather.dispatchEvent(new Event('change', { bubbles: true }));
+      const time = document.querySelector('#nookManualTime');
+      time.value = 'sunset';
+      time.dispatchEvent(new Event('change', { bubbles: true }));
+      const holiday = document.querySelector('#nookHolidayThemes');
+      holiday.checked = true;
+      holiday.dispatchEvent(new Event('change', { bubbles: true }));
+      document.querySelector('#nookAtmosphereSettings').scrollIntoView({ block: 'start' });
+    })()`);
+    await pause(150);
+    await saveShot(browser, "390-reader-atmosphere-settings");
+
+    await browser.evaluate("window.showScreen('nook')");
+    await pause(250);
+    const scene = await browser.evaluate(`(() => {
+      const el = document.querySelector('#nookAtmosphere');
+      return { weather: el.dataset.weather, time: el.dataset.time, holiday: el.dataset.holiday };
+    })()`);
+    assert.equal(scene.weather, "snow");
+    assert.equal(scene.time, "sunset");
+    assert.equal(scene.holiday, "winter-holidays");
+    await saveShot(browser, "390-nook-sunset-snow-holiday");
+
+    // Morning + Clear screenshot
+    await browser.evaluate(`(() => {
+      const weather = document.querySelector('#nookManualWeather');
+      weather.value = 'clear';
+      weather.dispatchEvent(new Event('change', { bubbles: true }));
+      const time = document.querySelector('#nookManualTime');
+      time.value = 'morning';
+      time.dispatchEvent(new Event('change', { bubbles: true }));
+    })()`);
+    await pause(200);
+    await saveShot(browser, "390-nook-morning-clear");
+
+    // 768px tablet viewport
+    await browser.send("Emulation.setDeviceMetricsOverride", { width: 768, height: 1024, deviceScaleFactor: 1, mobile: true });
+    await pause(250);
+    assert.ok(await browser.evaluate("document.documentElement.scrollWidth <= 768"), "No horizontal overflow at 768px");
+    await saveShot(browser, "768-nook-tablet");
+
+    // 1280px desktop viewport
+    await browser.send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
+    await pause(250);
+    assert.ok(await browser.evaluate("document.documentElement.scrollWidth <= 1280"), "No horizontal overflow at 1280px");
+    await saveShot(browser, "1280-nook-desktop");
+
+    // 2. Empty state: 0 books, 0 bookmarks, 0 circles, 0 invitations
+    await browser.send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
+    await openSignedIn(browser, port, "books=0&bookmarks=0&circles=0&invitations=0");
+    const emptyState = await browser.evaluate(`(() => ({
+      bellUnread: document.querySelector('#nookNotificationBell').classList.contains('has-unread'),
+      journeyEmptyVisible: !document.querySelector('.nook-journey-empty').hidden,
+      carouselEmpty: document.querySelector('.nook-current-reading-empty')?.textContent.trim() || '',
+    }))()`);
+    assert.equal(emptyState.bellUnread, false);
+    assert.equal(emptyState.journeyEmptyVisible, true);
+    assert.match(emptyState.carouselEmpty, /No book is open just now/);
+    assert.equal(browser.exceptions.length, 0, `Unexpected browser exceptions: ${JSON.stringify(browser.exceptions)}`);
+  } finally {
+    await browser.close();
+    server.close();
+  }
+});

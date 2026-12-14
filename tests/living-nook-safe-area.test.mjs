@@ -75,7 +75,8 @@ for (const [width, height] of [[375, 812], [390, 844]]) {
         const navFillStyle = getComputedStyle(nav, '::before');
         const bg = headStyle.backgroundImage;
         const welcome = document.querySelector('.living-nook-welcome').getBoundingClientRect();
-        const greeting = document.querySelector('.living-nook-greeting').getBoundingClientRect();
+        const greeting = document.querySelector('.living-nook-private-mark').getBoundingClientRect();
+        const journey = document.querySelector('#nookJourney').getBoundingClientRect();
         const reading = document.querySelector('#nookCurrentlyReading').getBoundingClientRect();
         const readingHeading = document.querySelector('.nook-current-reading-heading').getBoundingClientRect();
         const collection = document.querySelector('.living-nook-shelf .living-nook-section-heading').getBoundingClientRect();
@@ -107,7 +108,7 @@ for (const [width, height] of [[375, 812], [390, 844]]) {
           shellBackground: getComputedStyle(shell).backgroundImage,
           shellBackgroundSize: getComputedStyle(shell).backgroundSize,
           welcomeTop: welcome.top, welcomeBottom: welcome.bottom, welcomeHeight: welcome.height,
-          greetingBottom: greeting.bottom, readingTop: reading.top, readingHeadingTop: readingHeading.top,
+          greetingBottom: greeting.bottom, journeyTop: journey.top, journeyBottom: journey.bottom, readingTop: reading.top, readingHeadingTop: readingHeading.top,
           readingBottom: reading.bottom,
           collectionTop: collection.top, docWidth: document.documentElement.scrollWidth,
           titleFont: titleStyle.fontFamily, titleWeight: titleStyle.fontWeight, titleSize: titleStyle.fontSize,
@@ -167,8 +168,9 @@ for (const [width, height] of [[375, 812], [390, 844]]) {
       assert.ok(m.artSize.includes(`${width}px auto`), `Room art should use the preview's original width: ${m.artSize}`);
       assert.equal(Math.round(m.welcomeHeight), 355, "Welcome section should match the approved preview height");
       assert.ok(m.greetingBottom <= m.welcomeBottom, "Welcome and personalized greeting must remain inside the intro");
-      assert.ok(Math.abs(m.readingTop - m.welcomeBottom) <= 1, "Currently Reading section should stay after the welcome");
-      assert.ok(Math.abs(m.readingHeadingTop - m.welcomeBottom - 12) <= 2,
+      assert.ok(Math.abs(m.journeyTop - m.welcomeBottom - 4) <= 1, "Your Reading Journey should follow the welcome");
+      assert.ok(m.readingTop >= m.journeyBottom - 1, "Currently Reading section should stay after the Reading Journey");
+      assert.ok(Math.abs(m.readingHeadingTop - m.readingTop - 12) <= 2,
         "Currently Reading heading should keep the approved breathing space after the welcome");
       assert.ok(m.collectionTop > m.readingBottom && m.collectionTop - m.readingBottom <= 18, "My Collection should stay in order with a tighter section gap");
       assert.ok(m.docWidth <= width + 1, "Full-bleed masthead caused horizontal overflow");
