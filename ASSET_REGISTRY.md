@@ -8,12 +8,14 @@ This registry complements `ASSET_PROVENANCE.md` (which preserves the Society Lou
 
 ## 1. Living Nook Finalization Additions (December 14, 2026)
 
-No AI-generated images or third-party raster assets were created or added for Living Nook Finalization. All new visual layers and icons are original CSS/SVG authored directly in this repository, and live weather uses MET Norway under CC BY 4.0.
+All atmosphere overlays, seasonal accents, and the notification bell are original CSS/SVG authored directly in this repository; live weather uses MET Norway under CC BY 4.0; and the finalized Living Nook background uses the owner-supplied antique English reading-room artwork (with the untouched original retained in `assets/source/` and a visually lossless WebP optimized for production).
 
 | Asset / Dependency | Type | Source | Creation Date | Original Prompt | Licensing Terms | Modifications | Rights-Review Status |
 |---|---|---|---|---|---|---|---|
-| `living-nook-atmosphere.css` (sky tints, sun/moon glow, drifting clouds, rain, snow, fog, room lighting, lamp glow) | Code-drawn CSS visual layers | Original code authored for The Spine Society | 2026-12-14 | N/A (hand-authored CSS) | Project-owned source code | N/A | **Cleared** (original code; underlying room image remains tracked separately below) |
-| `living-nook-ui.mjs` seasonal SVG accents (`winter-holidays` garland & wreath, `autumn` leaves & pumpkins, `halloween` jack-o'-lantern, `spring` blossom garland & vase) | Original inline SVG | Original vector markup authored for The Spine Society | 2026-12-14 | N/A (hand-authored SVG) | Project-owned source code | N/A | **Cleared** (original code) |
+| `assets/source/living-nook-english-reading-room-source.png` (`1086×1448`, 2.4 MB, SHA-256 `dafd5d0659544be520a56d564d7215eafd5b83bd7db763b6a59262848363ffd1`) | Archival source PNG | Owner-supplied finalized Living Nook artwork (`97622ED3-808D-4D7E-ABCA-5DD6DB77B724`) | Integrated 2026-12-14 | Owner-supplied (record creator/tool provenance if AI-generated prior to App Store / Google Play launch) | Owner-supplied; confirm commercial rights/provider grant before public store launch | None — untouched original source retained | **Owner-supplied — confirm commercial grant record before public store launch** |
+| `assets/nook-living-room-final.webp` (`1086×1448`, 283 KB, SHA-256 `1a5e6f527cca248f02e7c928b2da13ea94ccaf3c3ffee4d21afe2fd7bc820c27`) | Production WebP background | Derived from `assets/source/living-nook-english-reading-room-source.png` | 2026-12-14 | Same as source | Same as source | Metadata stripped and WebP-compressed via ImageMagick (`-strip -quality 90 -define webp:method=6`); no visual redesign or cropping | **Derived from owner-supplied source (same rights status)** |
+| `living-nook-atmosphere.css` (sky tints, sun/moon glow, drifting clouds, rain, snow, fog, room lighting, lamp glow) | Code-drawn CSS visual layers | Original code authored for The Spine Society | 2026-12-14 | N/A (hand-authored CSS) | Project-owned source code | Window/lamp alignment coordinates calibrated to `1086×1448` finalized room art | **Cleared** (original code) |
+| `living-nook-ui.mjs` seasonal SVG accents (`winter-holidays` garland & wreath, `autumn` leaves & pumpkins, `halloween` jack-o'-lantern, `spring` blossom garland & vase) | Original inline SVG | Original vector markup authored for The Spine Society | 2026-12-14 | N/A (hand-authored SVG) | Project-owned source code | Positioned for the rectangular English window frame and sill | **Cleared** (original code) |
 | `index.html` antique notification bell (`#nookNotificationBell` inline SVG) | Original inline SVG icon | Original vector markup authored for The Spine Society | 2026-12-14 | N/A (hand-authored SVG) | Project-owned source code | N/A | **Cleared** (original code) |
 | MET Norway Locationforecast 2.0 Compact API (`https://api.met.no/weatherapi/locationforecast/2.0/compact`) | External weather data service | Norwegian Meteorological Institute (MET Norway) | Integrated 2026-12-14 | N/A | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) / [NLOD 2.0](https://api.met.no/doc/License) — commercial use permitted with attribution; free, no API key required. Must respect `Expires` header and avoid excessive polling. | Rounded 2-decimal coordinates only; in-app attribution link included in Reader Settings › Nook Atmosphere when Live Weather is enabled. | **Cleared for commercial use** (attribution displayed in UI; `Expires` header honored) |
 
@@ -46,17 +48,11 @@ These files predate Living Nook Finalization and were preserved unchanged to avo
 
 ---
 
-## 4. Specification for Owner-Supplied Living Nook Artwork
+## 4. Finalized Living Nook Artwork & Alignment Reference
 
-When you supply commercially cleared replacement artwork for the Living Nook (e.g., from a verified commercial provider or commissioned illustrator), no layout rewrite is needed:
-
-1. **Base room image:** Replace `assets/nook-living-room-masthead-extended.png` with a `1024×1304` (or same `1024:1304` aspect ratio) neutral/clear-window Victorian reading-room image (no animals). Using a neutral-glass base image (without baked-in raindrops) will make the live clear, partly cloudy, overcast, rain, snow, and fog window layers look even cleaner.
-2. **Window & lamp alignment variables:** If the arched window or table lamp moves slightly in the replacement artwork, adjust only the seven percentage custom properties at the top of `living-nook-atmosphere.css`:
-   - `--nw-left` (currently `28.15%`), `--nw-top` (currently `27.15%`), `--nw-width` (currently `30.37%`), `--nw-height` (currently `31.13%`), `--nw-arch` (currently `33.5%`)
-   - `--lamp-x` (currently `44.8%`), `--lamp-y` (currently `57.6%`)
-3. **My Collection decorative shelf slots:** Three non-obstructive, `pointer-events: none` slots are prepared on `.living-nook-bookshelf` in `index.html` and `living-nook-atmosphere.css`:
-   - `.nook-shelf-decor-greenery` (`data-decor-slot="greenery"`, left edge)
-   - `.nook-shelf-decor-lantern` (`data-decor-slot="lantern"`, inner right edge)
-   - `.nook-shelf-decor-globe` (`data-decor-slot="globe"`, outer right edge)
-   Assign transparent PNG/WebP `background-image` assets to those classes once commercially cleared artwork is supplied, and log each asset in Section 1 of this registry.
-4. **Optional holiday art layers:** Replace or augment the inline SVG decorations in `living-nook-ui.mjs` (`DECOR`) with transparent PNG/WebP overlays aligned to the same `1024×1304` room canvas, and log each file in Section 1 of this registry with its provider, creation date, prompt, and license terms.
+1. **Base room image:** `assets/nook-living-room-final.webp` (`1086×1448`, 3:4 aspect ratio, optimized from `assets/source/living-nook-english-reading-room-source.png`). Contains the warm antique English reading room, velvet wingback armchair, sheer linen curtain, rectangular multi-pane window, fringed brass lamp, and steaming vintage teacup on the side table — with no permanently embedded rain, snow, or holiday decorations.
+2. **Window & lamp alignment variables** (`living-nook-atmosphere.css`):
+   - `--nw-left: 55.5%`, `--nw-top: 0%`, `--nw-width: 44.5%`, `--nw-height: 54.5%`, `--nw-arch: 0%`
+   - `--lamp-x: 85.5%`, `--lamp-y: 35%`
+3. **My Collection shelf:** Simple, realistic walnut shelf focused on the Reader's actual books (no lanterns, globes, plants/ivy, letters, keys, or décor customization menus). The vintage steaming teacup remains naturally part of the supplied room artwork.
+4. **Optional holiday art layers:** Hand-authored inline SVG accents in `living-nook-ui.mjs` (`DECOR`) aligned to the rectangular window frame and sill; disabled unless the Reader enables Holiday Themes in Reader Settings › Nook Atmosphere.

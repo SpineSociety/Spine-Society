@@ -52,12 +52,11 @@ async function currentFromGit(path) {
 
 test("the approved Nook and main navigation remain unchanged beyond its Society Lounge entrance", async () => {
   const html = await current("index.html"), oldHtml = baseline("index.html");
-  // Living Nook finalization: the welcome, bell, Reading Journey, shelf decor
-  // slots, and relocating Circle invitations/management to the Lounge are the
-  // only intended Nook markup changes.
+  // Living Nook finalization: the welcome, bell, Reading Journey, and
+  // relocating Circle invitations/management to the Lounge are the only
+  // intended Nook markup changes.
   const currentNook = segment(html, '<section id="nookScreen"', '<section id="societyLoungeScreen"')
     .replace(/\s*<article class="society-lounge-portal"[\s\S]*?<\/article>/, "")
-    .replace(/\s*<div class="nook-shelf-decor-slot[^>]*><\/div>/g, "")
     .replace(/\s*<div class="nook-notifications">[\s\S]*?<\/div>\s*<\/div>\n(?=\s*<\/header>)/, "\n")
     .replace(/\s*<section id="nookJourney"[\s\S]*?<\/section>\n/, "\n");
   const approvedNook = segment(oldHtml, '<section id="nookScreen"', '<section id="collectionScreen"')

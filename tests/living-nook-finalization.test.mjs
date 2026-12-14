@@ -236,6 +236,8 @@ test("Living Nook Finalization browser flows: welcome, bell, journey, carousel, 
         nookHasInvitations: Boolean(document.querySelector('#nookScreen #circleInvitationInbox, #nookScreen .circle-access-card, #nookScreen #clubList')),
         nookCircleChildren: [...document.querySelectorAll('#nookScreen .living-nook-circles > *')].map(el => el.tagName),
         decorSlots: document.querySelectorAll('#nookScreen .nook-shelf-decor-slot').length,
+        roomArt: getComputedStyle(document.querySelector('.app-content'), '::after').backgroundImage,
+        journeyBackdrop: getComputedStyle(document.querySelector('#nookJourney'), '::before').content,
       };
     })()`);
     assert.equal(bellBefore.unread, true);
@@ -245,7 +247,9 @@ test("Living Nook Finalization browser flows: welcome, bell, journey, carousel, 
     assert.ok(bellBefore.width >= 44 && bellBefore.height >= 44);
     assert.equal(bellBefore.nookHasInvitations, false, "Invitation inbox and Circle management must not appear on the Nook");
     assert.deepEqual(bellBefore.nookCircleChildren, ["DIV", "ARTICLE"], "Your Circles on Nook contains only its heading and the Society Lounge entrance");
-    assert.equal(bellBefore.decorSlots, 3);
+    assert.equal(bellBefore.decorSlots, 0, "Shelf must remain simple with no added lantern/globe/plant decor slots");
+    assert.match(bellBefore.roomArt, /nook-living-room-final\.webp/, "Finalized reading-room artwork must be active");
+    assert.equal(bellBefore.journeyBackdrop, "none", "Lower sections must remain transparent over the room");
     await browser.evaluate("document.querySelector('#nookNotificationBell').click()");
     const bellOpen = await browser.evaluate(`(() => ({
       panelHidden: document.querySelector('#nookNotificationPanel').hidden,

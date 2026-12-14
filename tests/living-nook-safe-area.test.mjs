@@ -128,16 +128,10 @@ for (const [width, height] of [[375, 812], [390, 844]]) {
       })()`);
       assert.ok(m.brandTop >= 59, "Brand must clear the iPhone status-bar safe area");
       assert.ok(m.top <= 0.5 && m.left <= 0.5 && m.right >= width - 0.5, "Masthead must fill the top edge");
-      // The room artwork continues behind the status-area and masthead.
-      const artPosition = m.room.match(/50% (-?[\d.]+)px/);
-      assert.ok(artPosition, `Room image should have a measurable preview-aligned position: ${m.room}`);
-      const extra = 280 * width / 1024;
-      assert.ok(Number(artPosition[1]) <= 0, "The upper artwork band should extend behind the masthead from the top edge");
-      assert.ok(Math.abs(Number(artPosition[1]) + extra - (m.bottom - 9)) <= 2,
-        "Original room pixels should retain the approved position below the masthead");
-      assert.match(m.artBackground, /nook-living-room-masthead-extended\.png/,
-        "The one scrolling room layer should include the upper artwork extension");
-      assert.doesNotMatch(m.bg, /nook-living-room-masthead-extended\.png/,
+      // The finalized room artwork continues seamlessly behind the status-area and masthead from the top edge.
+      assert.match(m.artBackground, /nook-living-room-final\.webp/,
+        "The one stationary room layer should load the finalized Living Nook artwork");
+      assert.doesNotMatch(m.bg, /nook-living-room-final\.webp|nook-living-room-masthead-extended\.png/,
         "Masthead should reveal the existing room layer rather than painting another image");
       assert.match(m.bg, /rgba\(28, 19, 14, 0\.64\)/, "Masthead should keep the translucent espresso tint");
       assert.equal(m.blur, "blur(2px)", "Masthead should keep only a subtle blur");
