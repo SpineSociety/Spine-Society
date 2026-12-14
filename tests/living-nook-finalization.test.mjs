@@ -510,7 +510,7 @@ test("layered 2.5D atmosphere previews, weather masking, teacup steam, and day-t
           source,
           dayOpacity: Number(getComputedStyle(dayEl).opacity),
           nightOpacity: Number(getComputedStyle(nightEl).opacity),
-          celestialOpacity: Number(getComputedStyle(document.querySelector(".nook-window-celestial")).opacity),
+          skyCoverOpacity: Number(getComputedStyle(document.querySelector(".nook-window-sky-cover")).opacity),
           windowMask: winStyle.maskImage || winStyle.webkitMaskImage || "",
           alignedDelta: Math.abs(dRect.left - nRect.left) + Math.abs(dRect.top - nRect.top) + Math.abs(dRect.width - nRect.width) + Math.abs(dRect.height - nRect.height),
           steamInsideRoom: steamRect.left >= dRect.left && steamRect.right <= dRect.right && steamRect.top >= dRect.top && steamRect.bottom <= dRect.bottom,
@@ -531,32 +531,32 @@ test("layered 2.5D atmosphere previews, weather masking, teacup steam, and day-t
       if (time === "night") {
         assert.equal(state.dayOpacity, 0, "Night must fade out the daytime base");
         assert.equal(state.nightOpacity, 1, "Night must display the dedicated nighttime base");
-        assert.equal(state.celestialOpacity, 1, "Clear night must show the moon and stars");
+        assert.equal(state.skyCoverOpacity, 0, "Clear night must leave the original nighttime moon, stars, and trees untouched");
       } else {
         assert.equal(state.dayOpacity, 1, "Daytime states must show the daytime base");
         assert.equal(state.nightOpacity, 0, "Daytime states must hide the nighttime base");
-        assert.equal(state.celestialOpacity, 0, "Moon and stars must be hidden during daylight");
+        assert.equal(state.skyCoverOpacity, 0, "Daytime states must not apply nighttime sky cover");
       }
       states.push(state.time);
       await saveShot(browser, `390-nook-atmosphere-${time}`);
     }
     assert.deepEqual(states, ["morning", "afternoon", "sunset", "night"]);
 
-    // Verify all 6 nighttime weather states + celestial gating, plus daytime rain/fog previews
+    // Verify all 6 nighttime weather states + sky-cover gating, plus daytime rain/fog previews
     const weatherShots = [
       ["afternoon", "rain", 0, "390-nook-weather-day-rain"],
       ["afternoon", "fog", 0, "390-nook-weather-day-fog"],
-      ["night", "partly-cloudy", 0.52, "390-nook-weather-night-partly-cloudy"],
-      ["night", "overcast", 0, "390-nook-weather-night-overcast"],
-      ["night", "rain", 0, "390-nook-weather-night-rain"],
-      ["night", "snow", 0, "390-nook-weather-night-snow"],
-      ["night", "fog", 0, "390-nook-weather-night-fog"],
+      ["night", "partly-cloudy", 0.48, "390-nook-weather-night-partly-cloudy"],
+      ["night", "overcast", 0.96, "390-nook-weather-night-overcast"],
+      ["night", "rain", 0.96, "390-nook-weather-night-rain"],
+      ["night", "snow", 0.96, "390-nook-weather-night-snow"],
+      ["night", "fog", 0.96, "390-nook-weather-night-fog"],
     ];
-    for (const [time, weather, expectedCelestial, shotName] of weatherShots) {
+    for (const [time, weather, expectedCover, shotName] of weatherShots) {
       await openSignedIn(browser, port, `${base}&time=${time}&weather=${weather}`);
       await pause(1950);
-      const cel = await browser.evaluate("Number(getComputedStyle(document.querySelector('.nook-window-celestial')).opacity)");
-      assert.ok(Math.abs(cel - expectedCelestial) < 0.05, `${time}/${weather} celestial opacity should be ${expectedCelestial}, got ${cel}`);
+      const cov = await browser.evaluate("Number(getComputedStyle(document.querySelector('.nook-window-sky-cover')).opacity)");
+      assert.ok(Math.abs(cov - expectedCover) < 0.05, `${time}/${weather} sky-cover opacity should be ${expectedCover}, got ${cov}`);
       await saveShot(browser, shotName);
     }
 
@@ -564,7 +564,7 @@ test("layered 2.5D atmosphere previews, weather masking, teacup steam, and day-t
     const motionAndAuto = await browser.evaluate(`(async () => {
       const layer = document.querySelector("#nookAtmosphere");
       layer.dataset.pageHidden = "true";
-      const pausedState = getComputedStyle(document.querySelector(".nook-steam-thread--one")).animationPlayState;
+      const pausedState = getComputedStyle(document.querySelector(".nook-steam-plume--one")).animationPlayState;
       layer.dataset.pageHidden = "false";
       const dayNight = document.querySelector("#nookDayNight");
       dayNight.checked = true;

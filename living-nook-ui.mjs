@@ -57,25 +57,73 @@ export function renderAtmosphereLayer(layer, scene) {
   layer.dataset.time = scene.time;
   layer.dataset.holiday = scene.holiday || "none";
   if (!layer.firstElementChild) {
+    // Lightweight, non-repeating rain streak templates (varied lengths, widths, and opacities)
+    const rainLayer = (cls, streaks) => `
+      <svg class="nook-rain-layer ${cls}" viewBox="0 0 220 260" preserveAspectRatio="none" aria-hidden="true">
+        ${streaks.map(([x, y, len, w, op]) =>
+          `<line x1="${x}" y1="${y}" x2="${x - len * 0.16}" y2="${y + len}" stroke="rgba(226,236,246,${op})" stroke-width="${w}" stroke-linecap="round"/>`
+        ).join("")}
+      </svg>`;
+    const farRain = [
+      [14,12,15,.55,.22],[42,58,18,.5,.18],[68,24,14,.55,.2],[96,94,16,.5,.24],[124,38,19,.55,.19],
+      [152,118,15,.5,.22],[178,16,17,.55,.18],[204,76,14,.5,.21],[28,152,17,.55,.2],[58,198,15,.5,.18],
+      [88,166,18,.55,.23],[116,214,14,.5,.19],[146,182,16,.55,.21],[174,228,15,.5,.18],[198,148,18,.55,.22],
+      [34,242,14,.5,.19],[132,126,16,.55,.2],[164,66,15,.5,.22],[82,8,16,.55,.18],[212,196,17,.5,.2],
+    ];
+    const midRain = [
+      [22,18,26,.75,.28],[64,84,30,.7,.24],[108,34,24,.8,.3],[148,112,28,.75,.26],[192,48,32,.7,.25],
+      [38,168,27,.8,.29],[84,212,25,.7,.24],[130,174,31,.75,.28],[176,204,26,.8,.26],[16,118,29,.7,.22],
+      [118,136,24,.75,.27],[162,14,28,.7,.25],[206,158,30,.8,.28],[52,238,24,.7,.23],
+    ];
+    const nearRain = [
+      [30,28,38,.95,.34],[92,106,42,.9,.3],[158,44,36,1.0,.35],[202,146,40,.9,.31],
+      [62,194,37,.95,.32],[128,224,41,.9,.29],[184,18,35,.95,.33],[12,162,39,.9,.28],
+    ];
+    // Occasional realistic water droplets gliding slowly down the glass panes
+    const drops = [
+      [64.5, 11, 13.1, -1.8, 1.0],
+      [71.8, 26, 17.9, -7.4, 0.85],
+      [89.4, 9,  15.3, -4.2, 1.05],
+      [94.2, 24, 19.1, -11.6, 0.9],
+      [68.2, 38, 14.7, -9.1, 0.8],
+      [84.6, 16, 16.7, -13.5, 0.95],
+    ];
+
     layer.innerHTML = `
       <div class="nook-atmosphere-art">
         <img class="nook-room-art nook-room-art--day" src="assets/nook-living-room-final.webp" alt="" width="1086" height="1448" aria-hidden="true" decoding="async">
         <img class="nook-room-art nook-room-art--night" src="assets/nook-living-room-night.webp" alt="" width="1086" height="1448" aria-hidden="true" decoding="async">
         <div class="nook-window" aria-hidden="true">
           <div class="nook-window-sky"></div>
-          <img class="nook-window-celestial" src="assets/nook-night-celestial.webp" alt="" width="1086" height="1448" aria-hidden="true" decoding="async">
+          <img class="nook-window-sky-cover" src="assets/nook-night-sky-cover.webp" alt="" width="1086" height="1448" aria-hidden="true" decoding="async">
           <div class="nook-window-clouds"></div>
-          <div class="nook-window-precip"></div>
+          <div class="nook-window-precip">
+            <div class="nook-rain-field">
+              ${rainLayer("nook-rain-layer--far", farRain)}
+              ${rainLayer("nook-rain-layer--mid", midRain)}
+              ${rainLayer("nook-rain-layer--near", nearRain)}
+              <div class="nook-rain-drops">
+                ${drops.map(([x, y, dur, delay, scale]) =>
+                  `<span class="nook-glass-drop" style="--dx:${x}%;--dy:${y}%;--ddur:${dur}s;--ddelay:${delay}s;--dscale:${scale}"></span>`
+                ).join("")}
+              </div>
+            </div>
+            <div class="nook-snow-field">
+              <div class="nook-snow-layer nook-snow-layer--far"></div>
+              <div class="nook-snow-layer nook-snow-layer--mid"></div>
+              <div class="nook-snow-layer nook-snow-layer--near"></div>
+            </div>
+          </div>
           <div class="nook-window-fog"></div>
         </div>
         <div class="nook-room-light"></div>
         <div class="nook-lamp-glow"></div>
-        <svg class="nook-teacup-steam" viewBox="0 0 100 140" aria-hidden="true" focusable="false">
-          <path class="nook-steam-thread nook-steam-thread--one" d="M34 134 C24 114 44 100 36 80 C29 61 46 46 40 24"/>
-          <path class="nook-steam-thread nook-steam-thread--two" d="M50 136 C61 116 42 101 54 81 C65 62 47 44 56 20"/>
-          <path class="nook-steam-thread nook-steam-thread--three" d="M64 135 C55 119 71 104 63 86 C56 69 72 52 66 30"/>
-          <path class="nook-steam-thread nook-steam-thread--four" d="M44 137 C36 121 53 108 46 90 C39 73 56 57 49 36"/>
-        </svg>
+        <div class="nook-teacup-steam" aria-hidden="true">
+          <span class="nook-steam-plume nook-steam-plume--one"></span>
+          <span class="nook-steam-plume nook-steam-plume--two"></span>
+          <span class="nook-steam-plume nook-steam-plume--three"></span>
+          <span class="nook-steam-plume nook-steam-plume--four"></span>
+        </div>
         <div class="nook-decor-layer"></div>
       </div>`;
 
