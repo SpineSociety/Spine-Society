@@ -59,17 +59,36 @@ export function renderAtmosphereLayer(layer, scene) {
   if (!layer.firstElementChild) {
     layer.innerHTML = `
       <div class="nook-atmosphere-art">
-        <div class="nook-room-light"></div>
-        <div class="nook-window">
+        <img class="nook-room-art nook-room-art--day" src="assets/nook-living-room-final.webp" alt="" width="1086" height="1448" aria-hidden="true" decoding="async">
+        <img class="nook-room-art nook-room-art--night" src="assets/nook-living-room-night.webp" alt="" width="1086" height="1448" aria-hidden="true" decoding="async">
+        <div class="nook-window" aria-hidden="true">
           <div class="nook-window-sky"></div>
-          <div class="nook-window-sun"></div>
+          <img class="nook-window-celestial" src="assets/nook-night-celestial.webp" alt="" width="1086" height="1448" aria-hidden="true" decoding="async">
           <div class="nook-window-clouds"></div>
           <div class="nook-window-precip"></div>
           <div class="nook-window-fog"></div>
         </div>
+        <div class="nook-room-light"></div>
         <div class="nook-lamp-glow"></div>
+        <svg class="nook-teacup-steam" viewBox="0 0 100 140" aria-hidden="true" focusable="false">
+          <path class="nook-steam-thread nook-steam-thread--one" d="M34 134 C24 114 44 100 36 80 C29 61 46 46 40 24"/>
+          <path class="nook-steam-thread nook-steam-thread--two" d="M50 136 C61 116 42 101 54 81 C65 62 47 44 56 20"/>
+          <path class="nook-steam-thread nook-steam-thread--three" d="M64 135 C55 119 71 104 63 86 C56 69 72 52 66 30"/>
+          <path class="nook-steam-thread nook-steam-thread--four" d="M44 137 C36 121 53 108 46 90 C39 73 56 57 49 36"/>
+        </svg>
         <div class="nook-decor-layer"></div>
       </div>`;
+
+    const nightArt = layer.querySelector(".nook-room-art--night");
+    if (nightArt) {
+      const setAvailability = available => {
+        layer.dataset.nightArt = available ? "ready" : "unavailable";
+      };
+      nightArt.addEventListener("load", () => setAvailability(true), { once: true });
+      nightArt.addEventListener("error", () => setAvailability(false), { once: true });
+      layer.dataset.nightArt = "loading";
+      if (nightArt.complete) setAvailability(nightArt.naturalWidth > 0);
+    }
   }
   const decor = layer.querySelector(".nook-decor-layer");
   if (decor && decor.dataset.holiday !== (scene.holiday || "none")) {
@@ -90,6 +109,11 @@ export function createNookAtmosphere({
   let refreshing = null;
   let notice = "";
   const el = id => settings?.querySelector(`#${id}`);
+  const syncMotionVisibility = () => {
+    if (layer) layer.dataset.pageHidden = globalThis.document?.visibilityState === "hidden" ? "true" : "false";
+  };
+  globalThis.document?.addEventListener("visibilitychange", syncMotionVisibility, { passive: true });
+  syncMotionVisibility();
 
   function scene() {
     return resolveAtmosphere(preferences, clock(), readWeatherCache(storage, clock().getTime()));

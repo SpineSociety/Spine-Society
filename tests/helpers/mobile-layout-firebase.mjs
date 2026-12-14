@@ -11,10 +11,11 @@ const goalTarget = Number(params.get("goal") || 0);
 const previewTime = params.get("time");
 const previewWeather = params.get("weather");
 const previewAtmosphere = params.get("atmosphere");
+const atmosphereDemo = params.get("demo") === "day-to-night";
 if (previewAtmosphere === "original") {
   document.documentElement.dataset.nookAtmospherePreview = "original";
 }
-if (previewTime || previewWeather || previewAtmosphere === "original") {
+if (previewTime || previewWeather || previewAtmosphere === "original" || atmosphereDemo) {
   try {
     const allowedTimes = new Set(["morning", "afternoon", "sunset", "night"]);
     const allowedWeathers = new Set(["clear", "partly-cloudy", "overcast", "rain", "snow", "fog"]);
@@ -23,7 +24,7 @@ if (previewTime || previewWeather || previewAtmosphere === "original") {
       liveWeather: false,
       dayNight: false,
       holidays: false,
-      time: previewAtmosphere === "original"
+      time: previewAtmosphere === "original" || atmosphereDemo
         ? "afternoon"
         : (allowedTimes.has(previewTime) ? previewTime : (existing.time || "afternoon")),
       weather: allowedWeathers.has(previewWeather) ? previewWeather : (existing.weather || "clear"),
@@ -207,7 +208,53 @@ window.__mobileLayoutTest = {
   writes: [],
   authReady: false,
   setVerified: value => { auth.currentUser.emailVerified = value === true; },
+  setAtmospherePreview(time, weather = "clear") {
+    if (!new Set(["morning", "afternoon", "sunset", "night"]).has(time) ||
+        !new Set(["clear", "partly-cloudy", "overcast", "rain", "snow", "fog"]).has(weather)) return false;
+    const dayNight = document.querySelector("#nookDayNight");
+    if (dayNight?.checked) {
+      dayNight.checked = false;
+      dayNight.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+    const weatherSelect = document.querySelector("#nookManualWeather");
+    const timeSelect = document.querySelector("#nookManualTime");
+    if (!weatherSelect || !timeSelect) return false;
+    weatherSelect.value = weather;
+    weatherSelect.dispatchEvent(new Event("change", { bubbles: true }));
+    timeSelect.value = time;
+    timeSelect.dispatchEvent(new Event("change", { bubbles: true }));
+    return true;
+  },
 };
+if (atmosphereDemo) {
+  const startDemo = () => {
+    if (!document.querySelector("#nookScreen.active")) return false;
+    let phase = 0;
+    let timer;
+    const advance = () => {
+      if (!document.querySelector("#nookScreen.active")) return;
+      if (document.visibilityState === "hidden") {
+        timer = setTimeout(advance, 1000);
+        return;
+      }
+      window.__mobileLayoutTest.setAtmospherePreview(phase === 0 ? "afternoon" : "night", "clear");
+      phase = (phase + 1) % 2;
+      timer = setTimeout(advance, 6500);
+    };
+    advance();
+    return true;
+  };
+  if (!startDemo()) {
+    const nook = document.querySelector("#nookScreen");
+    if (nook) {
+      const observer = new MutationObserver(() => {
+        if (startDemo()) observer.disconnect();
+      });
+      observer.observe(nook, { attributes: true, attributeFilter: ["class"] });
+      setTimeout(() => observer.disconnect(), 120000);
+    }
+  }
+}
 const subscriptions = new Set();
 let authCallback;
 try {

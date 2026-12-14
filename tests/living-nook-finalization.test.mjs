@@ -238,7 +238,8 @@ test("Living Nook Finalization browser flows: welcome, bell, journey, carousel, 
         nookHasInvitations: Boolean(document.querySelector('#nookScreen #circleInvitationInbox, #nookScreen .circle-access-card, #nookScreen #clubList')),
         nookCircleChildren: [...document.querySelectorAll('#nookScreen .living-nook-circles > *')].map(el => el.tagName),
         decorSlots: document.querySelectorAll('#nookScreen .nook-shelf-decor-slot').length,
-        roomArt: getComputedStyle(document.querySelector('.app-content'), '::after').backgroundImage,
+        roomArt: document.querySelector('.nook-room-art--day')?.getAttribute('src') || '',
+        nightArt: document.querySelector('.nook-room-art--night')?.getAttribute('src') || '',
         journeyBackdrop: getComputedStyle(document.querySelector('#nookJourney'), '::before').content,
       };
     })()`);
@@ -250,7 +251,8 @@ test("Living Nook Finalization browser flows: welcome, bell, journey, carousel, 
     assert.equal(bellBefore.nookHasInvitations, false, "Invitation inbox and Circle management must not appear on the Nook");
     assert.deepEqual(bellBefore.nookCircleChildren, ["DIV", "ARTICLE"], "Your Circles on Nook contains only its heading and the Society Lounge entrance");
     assert.equal(bellBefore.decorSlots, 0, "Shelf must remain simple with no added lantern/globe/plant decor slots");
-    assert.match(bellBefore.roomArt, /nook-living-room-final\.webp/, "Finalized reading-room artwork must be active");
+    assert.match(bellBefore.roomArt, /nook-living-room-final\.webp/, "Finalized daytime reading-room artwork must be active");
+    assert.match(bellBefore.nightArt, /nook-living-room-night\.webp/, "Dedicated nighttime reading-room artwork must be loaded");
     assert.equal(bellBefore.journeyBackdrop, "none", "Lower sections must remain transparent over the room");
     await browser.evaluate("document.querySelector('#nookNotificationBell').click()");
     const bellOpen = await browser.evaluate(`(() => ({
@@ -460,7 +462,7 @@ test("Living Nook Finalization browser flows: welcome, bell, journey, carousel, 
   }
 });
 
-test("atmosphere preview URLs apply distinct manual scenes and capture five comparison states", async () => {
+test("layered 2.5D atmosphere previews, weather masking, teacup steam, and day-to-night transitions", async () => {
   const server = await startLocalApp();
   const port = server.address().port;
   const browser = await startBrowser(390, 844);
@@ -474,7 +476,9 @@ test("atmosphere preview URLs apply distinct manual scenes and capture five comp
       weather: document.querySelector("#nookAtmosphere").dataset.weather,
       source: JSON.parse(localStorage.getItem("spineSociety.nookAtmosphere.v1")),
       preview: document.documentElement.dataset.nookAtmospherePreview,
-      overlays: getComputedStyle(document.querySelector(".nook-atmosphere-art")).visibility,
+      dayArtVisible: getComputedStyle(document.querySelector(".nook-room-art--day")).visibility,
+      windowHidden: getComputedStyle(document.querySelector(".nook-window")).visibility,
+      steamHidden: getComputedStyle(document.querySelector(".nook-teacup-steam")).visibility,
     }))()`);
     assert.equal(original.time, "afternoon");
     assert.equal(original.weather, "clear");
@@ -482,20 +486,34 @@ test("atmosphere preview URLs apply distinct manual scenes and capture five comp
     assert.equal(original.source.dayNight, false);
     assert.equal(original.source.liveWeather, false);
     assert.equal(original.preview, "original");
-    assert.equal(original.overlays, "hidden", "Original comparison must hide only atmospheric overlays");
+    assert.equal(original.dayArtVisible, "visible", "Original comparison must keep the daytime room art visible");
+    assert.equal(original.windowHidden, "hidden", "Original comparison must hide window overlays");
+    assert.equal(original.steamHidden, "hidden", "Original comparison must hide animated steam");
     await saveShot(browser, "390-nook-atmosphere-original");
 
     for (const time of ["morning", "afternoon", "sunset", "night"]) {
       await openSignedIn(browser, port, `${base}&time=${time}&weather=clear`);
-      await pause(1450);
+      await pause(1950);
       const state = await browser.evaluate(`(() => {
         const layer = document.querySelector("#nookAtmosphere");
         const source = JSON.parse(localStorage.getItem("spineSociety.nookAtmosphere.v1"));
+        const dayEl = document.querySelector(".nook-room-art--day");
+        const nightEl = document.querySelector(".nook-room-art--night");
+        const winStyle = getComputedStyle(document.querySelector(".nook-window"));
+        const dRect = dayEl.getBoundingClientRect();
+        const nRect = nightEl.getBoundingClientRect();
+        const steamRect = document.querySelector(".nook-teacup-steam").getBoundingClientRect();
         return {
           time: layer.dataset.time,
           weather: layer.dataset.weather,
+          nightArtState: layer.dataset.nightArt,
           source,
-          celestialOpacity: getComputedStyle(document.querySelector(".nook-window-sun")).opacity,
+          dayOpacity: Number(getComputedStyle(dayEl).opacity),
+          nightOpacity: Number(getComputedStyle(nightEl).opacity),
+          celestialOpacity: Number(getComputedStyle(document.querySelector(".nook-window-celestial")).opacity),
+          windowMask: winStyle.maskImage || winStyle.webkitMaskImage || "",
+          alignedDelta: Math.abs(dRect.left - nRect.left) + Math.abs(dRect.top - nRect.top) + Math.abs(dRect.width - nRect.width) + Math.abs(dRect.height - nRect.height),
+          steamInsideRoom: steamRect.left >= dRect.left && steamRect.right <= dRect.right && steamRect.top >= dRect.top && steamRect.bottom <= dRect.bottom,
           rootPreview: document.documentElement.dataset.nookAtmospherePreview || "",
         };
       })()`);
@@ -506,28 +524,63 @@ test("atmosphere preview URLs apply distinct manual scenes and capture five comp
       assert.equal(state.source.dayNight, false, "Direct time previews must disable automatic day/night");
       assert.equal(state.source.liveWeather, false, "Direct time previews must disable live weather");
       assert.equal(state.rootPreview, "");
-      if (time === "morning" || time === "afternoon") {
-        assert.equal(state.celestialOpacity, "0", "Moon and stars must be hidden during daylight");
+      assert.equal(state.nightArtState, "ready", "Dedicated nighttime artwork must load cleanly");
+      assert.match(state.windowMask, /nook-window-mask\.png/, "Window layer must use the alpha foreground occlusion mask");
+      assert.ok(state.alignedDelta < 0.5, `Day and night base layers must align identically (delta=${state.alignedDelta})`);
+      assert.equal(state.steamInsideRoom, true, "Animated teacup steam must stay aligned inside the shared room canvas");
+      if (time === "night") {
+        assert.equal(state.dayOpacity, 0, "Night must fade out the daytime base");
+        assert.equal(state.nightOpacity, 1, "Night must display the dedicated nighttime base");
+        assert.equal(state.celestialOpacity, 1, "Clear night must show the moon and stars");
+      } else {
+        assert.equal(state.dayOpacity, 1, "Daytime states must show the daytime base");
+        assert.equal(state.nightOpacity, 0, "Daytime states must hide the nighttime base");
+        assert.equal(state.celestialOpacity, 0, "Moon and stars must be hidden during daylight");
       }
       states.push(state.time);
       await saveShot(browser, `390-nook-atmosphere-${time}`);
     }
     assert.deepEqual(states, ["morning", "afternoon", "sunset", "night"]);
 
-    const automaticTime = await browser.evaluate(`(async () => {
+    // Verify all 6 nighttime weather states + celestial gating, plus daytime rain/fog previews
+    const weatherShots = [
+      ["afternoon", "rain", 0, "390-nook-weather-day-rain"],
+      ["afternoon", "fog", 0, "390-nook-weather-day-fog"],
+      ["night", "partly-cloudy", 0.52, "390-nook-weather-night-partly-cloudy"],
+      ["night", "overcast", 0, "390-nook-weather-night-overcast"],
+      ["night", "rain", 0, "390-nook-weather-night-rain"],
+      ["night", "snow", 0, "390-nook-weather-night-snow"],
+      ["night", "fog", 0, "390-nook-weather-night-fog"],
+    ];
+    for (const [time, weather, expectedCelestial, shotName] of weatherShots) {
+      await openSignedIn(browser, port, `${base}&time=${time}&weather=${weather}`);
+      await pause(1950);
+      const cel = await browser.evaluate("Number(getComputedStyle(document.querySelector('.nook-window-celestial')).opacity)");
+      assert.ok(Math.abs(cel - expectedCelestial) < 0.05, `${time}/${weather} celestial opacity should be ${expectedCelestial}, got ${cel}`);
+      await saveShot(browser, shotName);
+    }
+
+    // Verify hidden-page animation pause and automatic local-time mode
+    const motionAndAuto = await browser.evaluate(`(async () => {
+      const layer = document.querySelector("#nookAtmosphere");
+      layer.dataset.pageHidden = "true";
+      const pausedState = getComputedStyle(document.querySelector(".nook-steam-thread--one")).animationPlayState;
+      layer.dataset.pageHidden = "false";
       const dayNight = document.querySelector("#nookDayNight");
       dayNight.checked = true;
       dayNight.dispatchEvent(new Event("change", { bubbles: true }));
       await new Promise(resolve => setTimeout(resolve, 20));
       const { timeOfDay } = await import("/living-nook.mjs");
       return {
-        selected: document.querySelector("#nookAtmosphere").dataset.time,
+        pausedState,
+        selected: layer.dataset.time,
         expected: timeOfDay(new Date()),
-        enabled: document.querySelector("#nookDayNight").checked,
+        enabled: dayNight.checked,
       };
     })()`);
-    assert.equal(automaticTime.enabled, true);
-    assert.equal(automaticTime.selected, automaticTime.expected, "Automatic day/night must follow local time");
+    assert.equal(motionAndAuto.pausedState, "paused", "Hidden tabs must pause decorative CSS animations");
+    assert.equal(motionAndAuto.enabled, true);
+    assert.equal(motionAndAuto.selected, motionAndAuto.expected, "Automatic day/night must follow local time");
     assert.equal(browser.exceptions.length, 0, `Unexpected browser exceptions: ${JSON.stringify(browser.exceptions)}`);
   } finally {
     await browser.close();

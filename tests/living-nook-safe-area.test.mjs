@@ -91,7 +91,11 @@ for (const [width, height] of [[375, 812], [390, 844]]) {
         const privateMarkStyle = getComputedStyle(document.querySelector('.living-nook-private-mark'));
         return { top: r.top, bottom: r.bottom, left: r.left, right: r.right, brandTop: brand.top,
           navTop: nav.getBoundingClientRect().top,
-          room: art.backgroundPosition, artSize: art.backgroundSize, artBackground: art.backgroundImage, bg,
+          room: art.backgroundPosition,
+          artSize: document.querySelector('.nook-atmosphere-art')
+            ? Math.round(document.querySelector('.nook-atmosphere-art').getBoundingClientRect().width) + 'px auto'
+            : art.backgroundSize,
+          artBackground: document.querySelector('.nook-room-art--day')?.getAttribute('src') || art.backgroundImage, bg,
           blur: headStyle.backdropFilter,
           navBackgroundColor: navStyle.backgroundColor,
           navBackgroundImage: navStyle.backgroundImage,
