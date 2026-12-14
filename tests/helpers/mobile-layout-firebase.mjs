@@ -254,6 +254,15 @@ export async function update(reference, patch) {
     keys.length === 1 && keys[0] === "currentlyReadingBookId" &&
     (patch.currentlyReadingBookId === "" ||
       Object.hasOwn(records.users[uid].library, patch.currentlyReadingBookId));
+  const personalProgressMatch = reference.path.match(new RegExp(`^users/${uid}/library/([A-Za-z0-9_-]+)$`));
+  const personalProgressUpdate = Boolean(personalProgressMatch) &&
+    Object.hasOwn(records.users[uid].library, personalProgressMatch[1]) &&
+    keys.every(key => ["currentPage", "totalPages", "lengthCount", "lengthType", "progressUpdatedAt"].includes(key));
+  if (personalProgressUpdate && auth.currentUser?.uid === uid && auth.currentUser?.emailVerified === true) {
+    Object.assign(records.users[uid].library[personalProgressMatch[1]], structuredClone(patch));
+    notify(reference.path);
+    return;
+  }
   if (!currentBookUpdate || auth.currentUser?.uid !== uid ||
       auth.currentUser?.emailVerified !== true) {
     throw new Error("Unexpected write during local Shelf of Fate test");

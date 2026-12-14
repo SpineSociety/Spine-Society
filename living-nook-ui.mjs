@@ -280,7 +280,7 @@ function coverFor(entry, safeImage) {
  */
 export function renderCurrentReadsCarousel(section, entries, {
   status = "ready", selectedKey = null, notice = "", safeImage = () => "",
-  onOpen = () => {}, onSelect = () => {},
+  onOpen = () => {}, onSelect = () => {}, onSaveProgress = null,
 }) {
   section.replaceChildren();
   const heading = document.createElement("div");
@@ -356,12 +356,62 @@ export function renderCurrentReadsCarousel(section, entries, {
     const text = document.createElement("span");
     text.textContent = progressText(entry);
     progress.append(bar, text);
+    const actions = document.createElement("div");
+    actions.className = "nook-read-actions";
     const action = document.createElement("button");
     action.type = "button";
     action.className = "nook-read-action";
-    action.textContent = entry.kind === "circle" ? "Update my bookmark" : "Open book";
-    action.addEventListener("click", () => onOpen(entry, { progress: true }));
-    details.append(label, title, author, progress, action);
+    if (entry.kind === "circle") {
+      action.textContent = "Update my bookmark";
+      action.addEventListener("click", () => onOpen(entry, { progress: true }));
+      actions.append(action);
+      details.append(label, title, author, progress, actions);
+    } else {
+      action.textContent = entry.progress ? "Update progress" : "Log pages";
+      const openLink = document.createElement("button");
+      openLink.type = "button";
+      openLink.className = "nook-read-link";
+      openLink.textContent = "Book details";
+      openLink.addEventListener("click", () => onOpen(entry));
+      actions.append(action, openLink);
+
+      const form = document.createElement("form");
+      form.className = "nook-progress-form";
+      form.hidden = true;
+      form.innerHTML = `
+        <div class="nook-progress-fields">
+          <label><span>Page</span><input name="currentPage" type="number" inputmode="numeric" min="0" max="20000" step="1" required value="${entry.progress?.current ?? entry.currentPage ?? ""}" placeholder="0"></label>
+          <label><span>of Total</span><input name="totalPages" type="number" inputmode="numeric" min="1" max="20000" step="1" required value="${entry.progress?.total ?? entry.totalPages ?? ""}" placeholder="320"></label>
+        </div>
+        <div class="nook-progress-buttons">
+          <button type="submit">Save</button>
+          <button type="button" data-nook-progress-cancel>Cancel</button>
+        </div>`;
+      action.addEventListener("click", () => {
+        if (!onSaveProgress) { onOpen(entry); return; }
+        form.hidden = !form.hidden;
+        if (!form.hidden) form.elements.currentPage?.focus({ preventScroll: true });
+      });
+      form.querySelector("[data-nook-progress-cancel]")?.addEventListener("click", () => {
+        form.hidden = true;
+      });
+      form.addEventListener("submit", async event => {
+        event.preventDefault();
+        if (!onSaveProgress) return;
+        const saveButton = form.querySelector('button[type="submit"]');
+        if (saveButton) saveButton.disabled = true;
+        try {
+          await onSaveProgress(entry, {
+            currentPage: form.elements.currentPage.value,
+            totalPages: form.elements.totalPages.value,
+          });
+          form.hidden = true;
+        } finally {
+          if (saveButton) saveButton.disabled = false;
+        }
+      });
+      details.append(label, title, author, progress, actions, form);
+    }
     slide.append(coverButton, details);
     return slide;
   });

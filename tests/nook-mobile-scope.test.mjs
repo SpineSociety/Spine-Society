@@ -52,14 +52,12 @@ async function currentFromGit(path) {
 
 test("the approved Nook and main navigation remain unchanged beyond its Society Lounge entrance", async () => {
   const html = await current("index.html"), oldHtml = baseline("index.html");
-  // Living Nook finalization: the welcome, bell, Reading Journey and the
-  // Create/Join move to the Lounge are the only intended Nook markup changes.
+  // Living Nook finalization: the welcome, bell, Reading Journey, shelf decor
+  // slots, and relocating Circle invitations/management to the Lounge are the
+  // only intended Nook markup changes.
   const currentNook = segment(html, '<section id="nookScreen"', '<section id="societyLoungeScreen"')
-    .replace(/<article class="society-lounge-portal"[\s\S]*?<\/article>\s*/, "")
-    .replace(
-      /<div id="nookCircleInvitationTarget">\s*(<div id="circleInvitationInbox"[\s\S]*?<\/div>)\s*<\/div>/,
-      "$1",
-    )
+    .replace(/\s*<article class="society-lounge-portal"[\s\S]*?<\/article>/, "")
+    .replace(/\s*<div class="nook-shelf-decor-slot[^>]*><\/div>/g, "")
     .replace(/\s*<div class="nook-notifications">[\s\S]*?<\/div>\s*<\/div>\n(?=\s*<\/header>)/, "\n")
     .replace(/\s*<section id="nookJourney"[\s\S]*?<\/section>\n/, "\n");
   const approvedNook = segment(oldHtml, '<section id="nookScreen"', '<section id="collectionScreen"')
@@ -68,7 +66,11 @@ test("the approved Nook and main navigation remain unchanged beyond its Society 
     .replace("Rain at the window. A story within reach. Stay awhile.", "A story within reach. Stay awhile.")
     .replace(/\s*<p class="phase4b1-nook-greeting living-nook-greeting">[\s\S]*?<\/p>/, "")
     .replace(/\s*<button\s+type="button"\s+class="nook-create-join-btn"[\s\S]*?<\/button>/, "")
-    .replace(/\s*<div id="nookCircleForm"[\s\S]*?<div id="circleAccessStatus"[^>]*><\/div>\s*<\/div>\s*<\/div>/, "");
+    .replace(/\s*<div id="nookCircleForm"[\s\S]*?<div id="circleAccessStatus"[^>]*><\/div>\s*<\/div>\s*<\/div>/, "")
+    .replace(/\s*<div id="circleInvitationInbox"[^>]*><\/div>/, "")
+    .replace(/\s*<div id="circleLeaveStatus"[^>]*><\/div>/, "")
+    .replace(/\s*<div class="nook-circle-count"><span id="clubCount"[^>]*><\/span><\/div>/, "")
+    .replace(/\s*<div id="clubList"><p class="status">Loading circles\.\.\.<\/p><\/div>/, "");
   assert.equal(currentNook, approvedNook);
   assert.match(html, /A LITTLE ROOM OF YOUR OWN|A little room of your own/);
   assert.doesNotMatch(segment(html, '<section id="nookScreen"', '<section id="societyLoungeScreen"'), /rain/i);

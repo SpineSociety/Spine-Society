@@ -213,43 +213,45 @@
   min-width: 44px;
   height: 44px;
   min-height: 44px;
-  margin: -2px 0;
+  margin: -2px -6px -2px 0;
   padding: 0;
   place-items: center;
-  border: 1px solid rgba(220, 194, 147, .34);
+  border: 0;
   border-radius: 50%;
-  color: #e4c27f;
-  background: radial-gradient(circle at 38% 30%, rgba(92, 66, 40, .62), rgba(28, 19, 14, .6));
-  box-shadow: inset 0 1px 0 rgba(255, 233, 190, .14), 0 2px 8px rgba(0, 0, 0, .3);
+  color: rgba(236, 214, 170, .86);
+  background: transparent;
+  box-shadow: none;
   cursor: pointer;
+  transition: color .2s ease, opacity .2s ease;
 }
+#nookScreen .nook-notification-bell:hover { color: #f6e4bc; }
 #nookScreen .nook-notification-bell svg {
-  width: 21px; height: 21px;
-  fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round;
+  width: 19px; height: 19px;
+  fill: none; stroke: currentColor; stroke-width: 1.35; stroke-linecap: round; stroke-linejoin: round;
 }
 #nookScreen .nook-notification-dot {
   position: absolute;
-  top: 9px;
-  right: 10px;
+  top: 10px;
+  right: 11px;
   display: none;
-  width: 8px;
-  height: 8px;
-  border: 1.5px solid #2a1d14;
+  width: 7px;
+  height: 7px;
+  border: 1.5px solid #241811;
   border-radius: 50%;
   background: #b8433a;
 }
 #nookScreen .nook-notification-bell.has-unread .nook-notification-dot { display: block; }
-#nookScreen .nook-notification-bell:focus-visible { outline: 2px solid var(--ln-gold-pale); outline-offset: 3px; }
+#nookScreen .nook-notification-bell:focus-visible { outline: 2px solid var(--ln-gold-pale); outline-offset: 2px; }
 #nookScreen .nook-notification-panel {
   position: absolute;
   z-index: 8;
-  top: calc(100% + 8px);
+  top: calc(100% + 6px);
   right: 0;
   width: min(270px, calc(100vw - 36px));
   padding: 12px 14px;
-  border: 1px solid rgba(220, 194, 147, .34);
-  border-radius: 12px;
-  background: rgba(30, 21, 16, .96);
+  border: 1px solid rgba(220, 194, 147, .24);
+  border-radius: 10px;
+  background: rgba(28, 20, 15, .96);
   box-shadow: 0 12px 28px rgba(0, 0, 0, .5);
 }
 #nookScreen .nook-notification-panel[hidden] { display: none; }
@@ -264,80 +266,151 @@
   color: #f0d39b;
   background: none;
   box-shadow: none;
-  font: 600 13px/1.4 var(--ln-sans);
+  font: 500 13px/1.4 var(--ln-sans);
   text-align: left;
   text-decoration: underline;
   text-underline-offset: 3px;
   cursor: pointer;
 }
 
-/* ---------------------------------------------------- reading journey */
-#nookScreen .nook-journey { margin: 4px 0 12px; }
+/* ------------------------------------------- natural lower-room transition
+   As the Reader scrolls past the welcome room, a soft feathered vignette
+   transitions into a cohesive warm walnut/espresso lower sanctuary so the
+   fixed window artwork does not sit behind lower sections while scrolling. */
+#nookScreen .nook-journey,
+#nookScreen #nookCurrentlyReading,
+#nookScreen .phase4b1-nook-home,
+#nookScreen .living-nook-circles {
+  position: relative;
+  isolation: isolate;
+}
+#nookScreen .nook-journey::before,
+#nookScreen #nookCurrentlyReading::before,
+#nookScreen .phase4b1-nook-home::before,
+#nookScreen .living-nook-circles::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0 -24px;
+  background: #19110d;
+  content: "";
+  pointer-events: none;
+}
+#nookScreen .nook-journey::before {
+  top: -54px;
+  bottom: -2px;
+  background: linear-gradient(180deg,
+    rgba(25, 17, 13, 0) 0%,
+    rgba(25, 17, 13, .62) 44px,
+    rgba(25, 17, 13, .95) 84px,
+    #19110d 116px);
+}
+#nookScreen #nookCurrentlyReading::before {
+  top: -2px;
+  bottom: -2px;
+  background: linear-gradient(180deg, #19110d 0%, #17100c 100%);
+}
+#nookScreen .phase4b1-nook-home::before {
+  top: -2px;
+  bottom: -2px;
+  background:
+    radial-gradient(ellipse 80% 55% at 50% 62%, rgba(76, 51, 33, .22), transparent 72%),
+    linear-gradient(180deg, #17100c 0%, #160f0b 100%);
+}
+#nookScreen .living-nook-circles::before {
+  top: -2px;
+  bottom: -140px;
+  background: linear-gradient(180deg, #160f0b 0%, #130d0a 100%);
+}
+
+/* ------------------------------------------- reading journey (ledger) */
+#nookScreen .nook-journey {
+  margin: 4px 0 0;
+  padding: 26px 0 18px;
+}
 #nookScreen .nook-journey-stats {
+  position: relative;
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 6px;
+  gap: 0;
+  padding: 2px 0;
+  border-top: 1px solid rgba(220, 194, 147, .24);
+  border-bottom: 1px solid rgba(220, 194, 147, .24);
+  background: linear-gradient(180deg, rgba(42, 30, 22, .34), rgba(24, 17, 13, .24));
 }
 #nookScreen .nook-journey-stat {
+  position: relative;
   display: grid;
   min-width: 0;
-  min-height: 76px;
+  min-height: 70px;
   margin: 0;
-  padding: 10px 4px 9px;
+  padding: 11px 6px 10px;
   align-content: center;
   justify-items: center;
   gap: 3px;
-  border: 1px solid rgba(220, 194, 147, .24);
-  border-radius: 10px;
-  color: #e9dcc5;
-  background: linear-gradient(180deg, rgba(36, 26, 19, .72), rgba(24, 17, 13, .76));
-  box-shadow: inset 0 1px 0 rgba(255, 233, 190, .07);
+  border: 0;
+  border-radius: 0;
+  color: #efe2cb;
+  background: transparent;
+  box-shadow: none;
   text-align: center;
   font: inherit;
 }
-#nookScreen .nook-journey-stat strong { color: #f3dfb4; font: 600 25px/1 var(--ln-serif); }
-#nookScreen .nook-journey-stat strong em { color: #c9ad7c; font-size: 15px; font-style: normal; }
-#nookScreen .nook-journey-stat span { color: #cdb994; font: 600 8.5px/1.25 var(--ln-sans); letter-spacing: .1em; text-transform: uppercase; }
-#nookScreen .nook-journey-stat small { color: #b89e74; font: italic 500 11px/1.2 var(--ln-serif); }
+#nookScreen .nook-journey-stat + .nook-journey-stat::before {
+  position: absolute;
+  top: 16px;
+  bottom: 16px;
+  left: 0;
+  width: 1px;
+  background: linear-gradient(180deg, transparent, rgba(220, 194, 147, .22) 25%, rgba(220, 194, 147, .22) 75%, transparent);
+  content: "";
+}
+#nookScreen .nook-journey-stat strong { color: #f4e6ce; font: 500 24px/1 var(--ln-serif); letter-spacing: -.01em; }
+#nookScreen .nook-journey-stat strong em { color: #bfa67e; font-size: 14px; font-style: normal; font-weight: 400; }
+#nookScreen .nook-journey-stat span { color: #c4b08e; font: 500 8.5px/1.25 var(--ln-sans); letter-spacing: .11em; text-transform: uppercase; }
+#nookScreen .nook-journey-stat small { color: #b59d76; font: italic 400 11px/1.2 var(--ln-serif); }
 #nookScreen button.nook-journey-goal { cursor: pointer; }
-#nookScreen button.nook-journey-goal:focus-visible { outline: 2px solid var(--ln-gold-pale); outline-offset: 2px; }
-#nookScreen .nook-goal-bar { display: block; width: 78%; height: 3px; margin-top: 3px; overflow: hidden; border-radius: 2px; background: rgba(220, 194, 147, .2); }
-#nookScreen .nook-goal-bar b { display: block; height: 100%; background: linear-gradient(90deg, #b48a4c, #efd19a); }
+#nookScreen button.nook-journey-goal:hover strong { color: #faefd9; }
+#nookScreen button.nook-journey-goal:focus-visible { outline: 2px solid var(--ln-gold-pale); outline-offset: -2px; }
+#nookScreen .nook-goal-bar { display: block; width: 72%; height: 2.5px; margin-top: 3px; overflow: hidden; border-radius: 2px; background: rgba(220, 194, 147, .18); }
+#nookScreen .nook-goal-bar b { display: block; height: 100%; background: linear-gradient(90deg, #aa854d, #e7ca94); }
 #nookScreen .nook-journey-stats.is-editing { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 #nookScreen .nook-goal-form {
   grid-column: 1 / -1;
   display: grid;
   gap: 8px;
-  padding: 12px;
-  border: 1px solid rgba(220, 194, 147, .34);
-  border-radius: 10px;
-  background: rgba(30, 21, 16, .86);
+  padding: 12px 10px;
+  border-top: 1px solid rgba(220, 194, 147, .2);
+  background: rgba(26, 18, 14, .7);
 }
-#nookScreen .nook-goal-form label { color: var(--ln-gold); font: 700 9px/1.4 var(--ln-sans); letter-spacing: .2em; text-transform: uppercase; }
+#nookScreen .nook-goal-form label { color: var(--ln-gold); font: 600 9px/1.4 var(--ln-sans); letter-spacing: .18em; text-transform: uppercase; }
 #nookScreen .nook-goal-form input {
   min-height: 44px; margin: 0; padding: 8px 12px;
-  border: 1px solid rgba(220, 194, 147, .4); border-radius: 8px;
-  color: #f7ecd9; background: rgba(15, 10, 8, .6); font: 500 16px/1.2 var(--ln-sans);
+  border: 1px solid rgba(220, 194, 147, .32); border-radius: 6px;
+  color: #f7ecd9; background: rgba(15, 10, 8, .55); font: 500 16px/1.2 var(--ln-sans);
 }
 #nookScreen .nook-goal-form div { display: flex; flex-wrap: wrap; gap: 8px; }
 #nookScreen .nook-goal-form button {
-  width: auto; min-height: 40px; margin: 0; padding: 6px 14px;
-  border: 1px solid rgba(220, 194, 147, .4); border-radius: 999px;
-  color: #f3dfb4; background: rgba(70, 50, 32, .7); box-shadow: none; font: 600 12px/1 var(--ln-sans); cursor: pointer;
+  width: auto; min-height: 38px; margin: 0; padding: 6px 14px;
+  border: 1px solid rgba(220, 194, 147, .32); border-radius: 999px;
+  color: #f0dcb8; background: rgba(64, 46, 30, .55); box-shadow: none; font: 500 12px/1 var(--ln-sans); cursor: pointer;
 }
 #nookScreen .nook-journey-empty {
   margin: 8px 2px 0;
-  color: #d4c4a8;
-  font: italic 500 14px/1.4 var(--ln-serif);
-  text-shadow: 0 1px 6px rgba(9, 6, 5, .7);
+  color: #cfc0a5;
+  font: italic 400 14px/1.4 var(--ln-serif);
 }
 #nookScreen .nook-journey-empty[hidden] { display: none; }
 @media (max-width: 360px) {
   #nookScreen .nook-journey-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #nookScreen .nook-journey-stat:nth-child(3)::before { display: none; }
 }
 
 /* ------------------------------------------------ currently reading carousel */
-#nookScreen .nook-reads-count { margin: 0 !important; color: #c9ad7c !important; font: 600 10px/1.2 var(--ln-sans) !important; letter-spacing: .12em; text-transform: uppercase; }
+#nookScreen #nookCurrentlyReading {
+  margin: 0 !important;
+  padding: 12px 0 18px !important;
+}
+#nookScreen .nook-reads-count { margin: 0 !important; color: #bfa57b !important; font: 500 10px/1.2 var(--ln-sans) !important; letter-spacing: .12em; text-transform: uppercase; }
 #nookScreen .nook-reads-viewport {
   display: grid;
   grid-auto-columns: 100%;
@@ -349,7 +422,7 @@
   scrollbar-width: none;
   touch-action: pan-x pan-y;
   contain: layout paint;
-  padding: 10px 0 0;
+  padding: 4px 0 0;
   margin: 0 -10px;
   width: calc(100% + 20px);
 }
@@ -357,12 +430,14 @@
 #nookScreen .nook-reads-viewport:focus-visible { outline: 2px solid var(--ln-gold-pale); outline-offset: 2px; border-radius: 10px; }
 #nookScreen .nook-read-slide {
   box-sizing: border-box;
-  padding: 0 10px;
+  padding: 4px 10px;
+  min-height: 136px;
   scroll-snap-align: start;
   scroll-snap-stop: always;
   min-width: 0;
   touch-action: pan-x pan-y;
 }
+#nookScreen .nook-current-reading-details::before { inset: -6px -8px; }
 #nookScreen .nook-current-book-button {
   grid-column: 1;
   display: grid;
@@ -379,35 +454,72 @@
 }
 #nookScreen .nook-current-book-button:focus-visible { outline: 2px solid var(--ln-gold-pale); outline-offset: 2px; border-radius: 6px; }
 #nookScreen .nook-current-reading-details .nook-read-source {
-  color: var(--ln-gold);
-  font: 700 8.5px/1.3 var(--ln-sans);
+  color: #c5a36a;
+  font: 600 8.5px/1.3 var(--ln-sans);
   letter-spacing: .16em;
   text-transform: uppercase;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-#nookScreen .nook-current-reading-details .nook-read-source.is-circle { color: #d9b77a; }
+#nookScreen .nook-current-reading-details .nook-read-source.is-circle { color: #d4b57e; }
 #nookScreen .nook-read-progress { display: grid; gap: 4px; margin-top: 4px; }
-#nookScreen .nook-read-progress span { color: #d9c7a5; font: 400 10px/1.3 var(--ln-sans); }
-#nookScreen .nook-read-progress-bar { height: 4px; overflow: hidden; border-radius: 2px; background: rgba(220, 194, 147, .2); }
-#nookScreen .nook-read-progress-bar b { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #b48a4c, #efd19a); }
-#nookScreen .nook-read-progress-bar.is-unknown { background: repeating-linear-gradient(90deg, rgba(220, 194, 147, .22) 0 4px, transparent 4px 8px); }
+#nookScreen .nook-read-progress span { color: #d2c0a1; font: 400 10.5px/1.3 var(--ln-sans); }
+#nookScreen .nook-read-progress-bar { height: 3.5px; overflow: hidden; border-radius: 2px; background: rgba(220, 194, 147, .18); }
+#nookScreen .nook-read-progress-bar b { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #aa854d, #e7ca94); }
+#nookScreen .nook-read-progress-bar.is-unknown { background: repeating-linear-gradient(90deg, rgba(220, 194, 147, .2) 0 4px, transparent 4px 8px); }
+#nookScreen .nook-read-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 6px; }
 #nookScreen #nookCurrentlyReading .nook-read-action {
-  justify-self: start;
   width: auto;
-  min-height: 36px;
-  margin: 4px 0 0;
-  padding: 6px 12px;
-  border: 1px solid rgba(220, 194, 147, .4);
+  min-height: 34px;
+  margin: 0;
+  padding: 5px 12px;
+  border: 1px solid rgba(220, 194, 147, .3);
   border-radius: 999px;
-  color: #f0d39b;
-  background: rgba(46, 33, 22, .6);
+  color: #edd5a6;
+  background: rgba(52, 37, 25, .44);
   box-shadow: none;
-  font: 600 11px/1 var(--ln-sans);
+  font: 500 11px/1 var(--ln-sans);
   cursor: pointer;
 }
-#nookScreen #nookCurrentlyReading .nook-reading-controls { justify-content: center; }
+#nookScreen #nookCurrentlyReading .nook-read-link {
+  width: auto;
+  min-height: 34px;
+  margin: 0;
+  padding: 5px 2px;
+  border: 0;
+  border-bottom: 1px solid rgba(220, 194, 147, .28);
+  border-radius: 0;
+  color: #cbb692;
+  background: none;
+  box-shadow: none;
+  font: 500 11px/1 var(--ln-sans);
+  cursor: pointer;
+}
+#nookScreen .nook-progress-form {
+  display: grid;
+  gap: 8px;
+  margin-top: 8px;
+  padding: 10px;
+  border: 1px solid rgba(220, 194, 147, .24);
+  border-radius: 8px;
+  background: rgba(24, 17, 13, .85);
+}
+#nookScreen .nook-progress-form[hidden] { display: none; }
+#nookScreen .nook-progress-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+#nookScreen .nook-progress-fields label { display: grid; gap: 4px; color: #c4b08e; font: 500 9px/1.2 var(--ln-sans); letter-spacing: .12em; text-transform: uppercase; }
+#nookScreen .nook-progress-fields input {
+  min-height: 38px; margin: 0; padding: 6px 9px;
+  border: 1px solid rgba(220, 194, 147, .3); border-radius: 6px;
+  color: #f6ead4; background: rgba(14, 9, 7, .6); font: 500 15px/1.2 var(--ln-sans);
+}
+#nookScreen .nook-progress-buttons { display: flex; gap: 8px; }
+#nookScreen .nook-progress-buttons button {
+  width: auto; min-height: 34px; margin: 0; padding: 5px 12px;
+  border: 1px solid rgba(220, 194, 147, .3); border-radius: 999px;
+  color: #f0dcb8; background: rgba(64, 46, 30, .55); box-shadow: none; font: 500 11px/1 var(--ln-sans); cursor: pointer;
+}
+#nookScreen #nookCurrentlyReading .nook-reading-controls { justify-content: center; margin-top: 4px; }
 #nookScreen #nookCurrentlyReading .nook-reading-controls .nook-reads-dots { display: flex; align-items: center; gap: 0; }
 #nookScreen #nookCurrentlyReading .nook-reading-controls .nook-reads-dots button {
   width: 22px; min-width: 22px; height: 32px; min-height: 32px;
@@ -415,21 +527,44 @@
 }
 #nookScreen #nookCurrentlyReading .nook-reads-dots button::before {
   display: block; width: 6px; height: 6px; margin: auto; border-radius: 50%;
-  background: rgba(220, 194, 147, .35); content: "";
+  background: rgba(220, 194, 147, .32); content: "";
 }
-#nookScreen #nookCurrentlyReading .nook-reads-dots button[aria-current="true"]::before { width: 8px; height: 8px; background: #efd19a; }
-#nookScreen .nook-reads-position { min-width: 46px; color: #cdb994; font: 600 10px/1 var(--ln-sans); letter-spacing: .08em; text-align: center; }
-#nookScreen .nook-reads-notice { margin: 8px 2px 0; color: #c9ad7c; font: italic 500 13px/1.3 var(--ln-serif); }
+#nookScreen #nookCurrentlyReading .nook-reads-dots button[aria-current="true"]::before { width: 8px; height: 8px; background: #e8cb96; }
+#nookScreen .nook-reads-position { min-width: 46px; color: #c4b08e; font: 500 10px/1 var(--ln-sans); letter-spacing: .08em; text-align: center; }
+#nookScreen .nook-reads-notice { margin: 8px 2px 0; color: #c5a87a; font: italic 400 13px/1.3 var(--ln-serif); }
 
-/* My Collection: a subtle candle-warm wash along the plank. */
+/* ------------------------------------------- My Collection & decor slots */
+#nookScreen .phase4b1-nook-home { padding: 4px 0 20px !important; }
+#nookScreen .living-nook-shelf.phase4b1-nook-card { margin: 4px 0 0 !important; }
+#nookScreen .living-nook-shelf .living-nook-section-heading { margin-bottom: 2px !important; }
 #nookScreen .living-nook-bookshelf { position: relative; }
+#nookScreen .living-nook-bookshelf #nookCollectionShelf { height: 124px !important; }
+#nookScreen .living-nook-bookshelf #nookCollectionShelf .personal-shelf-track { height: 124px !important; }
+#nookScreen .living-nook-bookshelf #nookCollectionShelf .personal-shelf-book { max-height: 118px; }
 #nookScreen .living-nook-bookshelf::after {
   position: absolute;
   inset: auto 4% 10px;
   height: 46%;
-  background: radial-gradient(ellipse 60% 70% at 50% 100%, rgba(255, 196, 120, .12), transparent 70%);
+  background: radial-gradient(ellipse 60% 70% at 50% 100%, rgba(255, 196, 120, .1), transparent 70%);
   content: "";
   pointer-events: none;
+}
+/* Non-obstructive slots prepared for owner-supplied cleared shelf accents. */
+#nookScreen .nook-shelf-decor-slot {
+  position: absolute;
+  z-index: 1;
+  bottom: 20px;
+  pointer-events: none;
+  background-repeat: no-repeat;
+  background-position: center bottom;
+  background-size: contain;
+}
+#nookScreen .nook-shelf-decor-greenery { left: -4px; width: 42px; height: 52px; }
+#nookScreen .nook-shelf-decor-lantern { right: 34px; width: 32px; height: 48px; }
+#nookScreen .nook-shelf-decor-globe { right: -2px; width: 34px; height: 42px; }
+
+#nookScreen .living-nook-circles.nook-circles-section {
+  padding: 6px 0 0 !important;
 }
 
 /* ------------------------------------------------- atmosphere settings */

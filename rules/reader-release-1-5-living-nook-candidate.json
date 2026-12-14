@@ -95,6 +95,15 @@
             },
             "$other": {
               ".validate": true
+            },
+            "currentPage": {
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 20000 && newData.val() % 1 === 0 && (!newData.parent().child('totalPages').exists() || newData.val() <= newData.parent().child('totalPages').val())"
+            },
+            "totalPages": {
+              ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 20000 && newData.val() % 1 === 0"
+            },
+            "progressUpdatedAt": {
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= now"
             }
           }
         },

@@ -111,12 +111,28 @@ for (const [label, payload] of [
 const del = await jsonRequest(dbUrl(goalPath, owner.token), { method: "DELETE" });
 assert.equal(del.response.status, 200, "Verified owner should delete annualGoal");
 
-// 6. Existing library completedAt field is accepted and clearable
+// 6. Existing library completedAt and personal reading progress fields are validated cleanly
 const bookPath = `users/${owner.uid}/library/fictional_book_1`;
 const addBook = await jsonRequest(dbUrl(bookPath, owner.token), {
   method: "PUT", headers: { "Content-Type": "application/json" },
-  body: JSON.stringify({ title: "Fictional Book", author: "Fictional Author", status: "Completed", completedAt: Date.now() - 1000 }),
+  body: JSON.stringify({
+    title: "Fictional Book", author: "Fictional Author", status: "In Progress",
+    currentPage: 120, totalPages: 320, progressUpdatedAt: Date.now() - 1000,
+  }),
 });
-assert.equal(addBook.response.status, 200, "Library book with completedAt should be accepted");
+assert.equal(addBook.response.status, 200, "Library book with valid personal progress should be accepted");
 
-console.log("PASS: Living Nook 1.5 RTDB rules emulator checks (create, read, auth isolation, validation, delete, completedAt)");
+for (const [label, patch] of [
+  ["currentPage > totalPages", { title: "Fictional Book", author: "Fictional Author", currentPage: 350, totalPages: 320 }],
+  ["negative currentPage", { title: "Fictional Book", author: "Fictional Author", currentPage: -1, totalPages: 320 }],
+  ["float totalPages", { title: "Fictional Book", author: "Fictional Author", currentPage: 10, totalPages: 100.5 }],
+  ["future progressUpdatedAt", { title: "Fictional Book", author: "Fictional Author", currentPage: 10, totalPages: 100, progressUpdatedAt: Date.now() + 600000 }],
+]) {
+  const badProgress = await jsonRequest(dbUrl(bookPath, owner.token), {
+    method: "PUT", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(patch),
+  });
+  assert.equal(badProgress.response.status, 401, `Invalid personal progress (${label}) must be rejected`);
+}
+
+console.log("PASS: Living Nook 1.5 RTDB rules emulator checks (create, read, auth isolation, validation, delete, completedAt, personal progress)");

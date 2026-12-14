@@ -50,8 +50,13 @@ These files predate Living Nook Finalization and were preserved unchanged to avo
 
 When you supply commercially cleared replacement artwork for the Living Nook (e.g., from a verified commercial provider or commissioned illustrator), no layout rewrite is needed:
 
-1. **Base room image:** Replace `assets/nook-living-room-masthead-extended.png` with a `1024×1304` (or same `1024:1304` aspect ratio) neutral/clear-window room image. Using a neutral-glass base image (without baked-in raindrops) will make the live clear, partly cloudy, overcast, rain, snow, and fog window layers look even cleaner.
+1. **Base room image:** Replace `assets/nook-living-room-masthead-extended.png` with a `1024×1304` (or same `1024:1304` aspect ratio) neutral/clear-window Victorian reading-room image (no animals). Using a neutral-glass base image (without baked-in raindrops) will make the live clear, partly cloudy, overcast, rain, snow, and fog window layers look even cleaner.
 2. **Window & lamp alignment variables:** If the arched window or table lamp moves slightly in the replacement artwork, adjust only the seven percentage custom properties at the top of `living-nook-atmosphere.css`:
    - `--nw-left` (currently `28.15%`), `--nw-top` (currently `27.15%`), `--nw-width` (currently `30.37%`), `--nw-height` (currently `31.13%`), `--nw-arch` (currently `33.5%`)
    - `--lamp-x` (currently `44.8%`), `--lamp-y` (currently `57.6%`)
-3. **Optional holiday art layers:** Replace or augment the inline SVG decorations in `living-nook-ui.mjs` (`DECOR`) with transparent PNG/WebP overlays aligned to the same `1024×1304` room canvas, and log each file in Section 1 of this registry with its provider, creation date, prompt, and license terms.
+3. **My Collection decorative shelf slots:** Three non-obstructive, `pointer-events: none` slots are prepared on `.living-nook-bookshelf` in `index.html` and `living-nook-atmosphere.css`:
+   - `.nook-shelf-decor-greenery` (`data-decor-slot="greenery"`, left edge)
+   - `.nook-shelf-decor-lantern` (`data-decor-slot="lantern"`, inner right edge)
+   - `.nook-shelf-decor-globe` (`data-decor-slot="globe"`, outer right edge)
+   Assign transparent PNG/WebP `background-image` assets to those classes once commercially cleared artwork is supplied, and log each asset in Section 1 of this registry.
+4. **Optional holiday art layers:** Replace or augment the inline SVG decorations in `living-nook-ui.mjs` (`DECOR`) with transparent PNG/WebP overlays aligned to the same `1024×1304` room canvas, and log each file in Section 1 of this registry with its provider, creation date, prompt, and license terms.

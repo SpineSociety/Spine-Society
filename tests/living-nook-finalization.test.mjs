@@ -7,10 +7,12 @@ import {
   buildCurrentReads,
   fetchWeather,
   holidayFor,
+  personalBookProgress,
   readingJourney,
   resolveAtmosphere,
   roundCoordinate,
   sanitizeAnnualGoal,
+  sanitizePersonalProgress,
   solarTimes,
   timeOfDay,
   weatherFromSymbol,
@@ -139,6 +141,17 @@ test("readingJourney and buildCurrentReads compute accurate stats without invent
     { clubId: "c3", circleName: "Empty Circle", nextRead: null, bookmark: null },
   ];
   const reads = buildCurrentReads({ books, selectedBookId: "b3", circles, readKeyFor: getCircleReadKey });
+  assert.throws(() => sanitizePersonalProgress({ currentPage: 120, totalPages: 100 }), RangeError);
+  assert.throws(() => sanitizePersonalProgress({ currentPage: -1, totalPages: 100 }), RangeError);
+  assert.throws(() => sanitizePersonalProgress({ currentPage: 10, totalPages: 0 }), RangeError);
+  assert.deepEqual(sanitizePersonalProgress({ currentPage: "155", totalPages: "310" }), {
+    currentPage: 155, totalPages: 310, percent: 50,
+  });
+  assert.deepEqual(personalBookProgress({ currentPage: 75, totalPages: 300 }), {
+    unit: "page", current: 75, total: 300, percent: 25,
+  });
+  assert.equal(personalBookProgress({ lengthCount: 300 }), null);
+
   assert.equal(reads.length, 3);
   assert.equal(reads[0].kind, "personal");
   assert.equal(reads[0].progress, null);
@@ -150,21 +163,26 @@ test("readingJourney and buildCurrentReads compute accurate stats without invent
   assert.equal(progressText(reads[2]), "No bookmark yet in this Circle");
 });
 
-test("RTDB rules candidate 1.5 differs from 1.4 only by users/$uid/readerProfile/annualGoal", async () => {
+test("RTDB rules candidate 1.5 differs from 1.4 only by annualGoal and personal reading progress fields", async () => {
   const base = JSON.parse(await readFile(new URL("../rules/reader-release-1-4-unified-nominations-candidate.json", import.meta.url), "utf8"));
   const next = JSON.parse(await readFile(new URL("../rules/reader-release-1-5-living-nook-candidate.json", import.meta.url), "utf8"));
   assert.ok(next.rules.users.$uid.readerProfile.annualGoal);
+  assert.ok(next.rules.users.$uid.library.$bookId.currentPage);
+  assert.ok(next.rules.users.$uid.library.$bookId.totalPages);
+  assert.ok(next.rules.users.$uid.library.$bookId.progressUpdatedAt);
   const stripped = structuredClone(next);
   delete stripped.rules.users.$uid.readerProfile.annualGoal;
+  delete stripped.rules.users.$uid.library.$bookId.currentPage;
+  delete stripped.rules.users.$uid.library.$bookId.totalPages;
+  delete stripped.rules.users.$uid.library.$bookId.progressUpdatedAt;
   assert.deepEqual(stripped, base);
 });
 
 async function openSignedIn(browser, port, query) {
   await browser.send("Page.navigate", { url: `http://127.0.0.1:${port}/?${query}` });
-  await pause(1200);
-  await browser.evaluate("document.querySelector('#societyEntranceButton')?.click()");
-  for (let i = 0; i < 40; i++) {
-    await pause(150);
+  for (let i = 0; i < 60; i++) {
+    await pause(200);
+    await browser.evaluate("if (document.querySelector('#societyEntranceButton') && !document.querySelector('#societyEntranceButton').disabled) document.querySelector('#societyEntranceButton').click()");
     if (await browser.evaluate("Boolean(window.__mobileLayoutTest?.authReady && document.querySelector('#nookScreen.active') && getComputedStyle(document.querySelector('#societyEntrance')).display === 'none')")) {
       await pause(300);
       return;
@@ -203,13 +221,31 @@ test("Living Nook Finalization browser flows: welcome, bell, journey, carousel, 
     assert.equal(welcome.nookHasRainWord, false);
     assert.equal(welcome.nookHasCreateJoin, false);
 
-    // Notification bell with real pending invitations
-    const bellBefore = await browser.evaluate(`(() => ({
-      unread: document.querySelector('#nookNotificationBell').classList.contains('has-unread'),
-      panelHidden: document.querySelector('#nookNotificationPanel').hidden,
-    }))()`);
+    // Notification bell: understated (no circular border/background) with accessible touch target
+    const bellBefore = await browser.evaluate(`(() => {
+      const bell = document.querySelector('#nookNotificationBell');
+      const style = getComputedStyle(bell);
+      const rect = bell.getBoundingClientRect();
+      return {
+        unread: bell.classList.contains('has-unread'),
+        panelHidden: document.querySelector('#nookNotificationPanel').hidden,
+        borderWidth: style.borderTopWidth,
+        bgColor: style.backgroundColor,
+        width: rect.width,
+        height: rect.height,
+        nookHasInvitations: Boolean(document.querySelector('#nookScreen #circleInvitationInbox, #nookScreen .circle-access-card, #nookScreen #clubList')),
+        nookCircleChildren: [...document.querySelectorAll('#nookScreen .living-nook-circles > *')].map(el => el.tagName),
+        decorSlots: document.querySelectorAll('#nookScreen .nook-shelf-decor-slot').length,
+      };
+    })()`);
     assert.equal(bellBefore.unread, true);
     assert.equal(bellBefore.panelHidden, true);
+    assert.equal(bellBefore.borderWidth, "0px");
+    assert.equal(bellBefore.bgColor, "rgba(0, 0, 0, 0)");
+    assert.ok(bellBefore.width >= 44 && bellBefore.height >= 44);
+    assert.equal(bellBefore.nookHasInvitations, false, "Invitation inbox and Circle management must not appear on the Nook");
+    assert.deepEqual(bellBefore.nookCircleChildren, ["DIV", "ARTICLE"], "Your Circles on Nook contains only its heading and the Society Lounge entrance");
+    assert.equal(bellBefore.decorSlots, 3);
     await browser.evaluate("document.querySelector('#nookNotificationBell').click()");
     const bellOpen = await browser.evaluate(`(() => ({
       panelHidden: document.querySelector('#nookNotificationPanel').hidden,
@@ -220,6 +256,8 @@ test("Living Nook Finalization browser flows: welcome, bell, journey, carousel, 
     await browser.evaluate("document.querySelector('[data-nook-notification=\"invitations\"]').click()");
     await pause(200);
     assert.equal(await browser.evaluate("document.querySelector('#societyLoungeScreen').classList.contains('active')"), true);
+    assert.equal(await browser.evaluate("Boolean(document.querySelector('#societyLoungeScreen #circleInvitationInbox .circle-access-card'))"), true,
+      "Pending invitation cards must render inside the Society Lounge");
     // Create/Join lives in the Lounge and opens the dialog
     await browser.evaluate("document.querySelector('#societyLoungeCircleToggle').click()");
     assert.equal(await browser.evaluate("document.querySelector('#nookCircleDialog').open"), true);
@@ -270,7 +308,26 @@ test("Living Nook Finalization browser flows: welcome, bell, journey, carousel, 
     assert.equal(carousel.slides[4].source, "Winter Folio Society");
     assert.equal(carousel.slides[4].progress, "No bookmark yet in this Circle");
 
+    // Personal reading progress: log current page and total pages directly from the Nook
+    await browser.evaluate("document.querySelector('.nook-read-slide .nook-read-action').click()");
+    await browser.evaluate(`(() => {
+      const form = document.querySelector('.nook-read-slide .nook-progress-form');
+      form.elements.currentPage.value = '155';
+      form.elements.totalPages.value = '310';
+      form.requestSubmit();
+    })()`);
+    await pause(200);
+    assert.equal(
+      await browser.evaluate("document.querySelector('.nook-read-slide .nook-read-progress span').textContent.trim()"),
+      "Page 155 of 310 · 50%",
+    );
+
     await saveShot(browser, "390-nook-populated-night");
+    await browser.evaluate("document.querySelector('#nookScreen').scrollTo(0, 520)");
+    await pause(150);
+    await saveShot(browser, "390-nook-lower-sections");
+    await browser.evaluate("document.querySelector('#nookScreen').scrollTo(0, 0)");
+    await pause(100);
 
     // Reader Settings › Nook Atmosphere: consent flow + manual atmosphere + holidays
     await browser.evaluate("window.showScreen('profile')");

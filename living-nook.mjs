@@ -260,6 +260,39 @@ export function sanitizeAnnualGoal(target, now = new Date()) {
 
 // ------------------------------------------------------- current reads
 
+export function sanitizePersonalProgress({ currentPage, totalPages }) {
+  const current = Number(currentPage);
+  const total = Number(totalPages);
+  if (!Number.isInteger(total) || total < 1 || total > 20000) {
+    throw new RangeError("Enter a whole number of total pages between 1 and 20,000.");
+  }
+  if (!Number.isInteger(current) || current < 0 || current > total) {
+    throw new RangeError(`Enter a current page between 0 and ${total}.`);
+  }
+  return {
+    currentPage: current,
+    totalPages: total,
+    percent: Math.max(0, Math.min(100, Math.round((current / total) * 100))),
+  };
+}
+
+export function personalBookProgress(book) {
+  if (!book || typeof book !== "object") return null;
+  const current = Number(book.currentPage);
+  const isChapters = String(book.lengthType || "").toLowerCase() === "chapters";
+  const rawTotal = book.totalPages ?? (!isChapters ? book.lengthCount : null);
+  const total = Number(rawTotal);
+  if (!Number.isInteger(current) || current < 0 || !Number.isInteger(total) || total < 1 || current > total) {
+    return null;
+  }
+  return {
+    unit: "page",
+    current,
+    total,
+    percent: Math.max(0, Math.min(100, Math.round((current / total) * 100))),
+  };
+}
+
 function percentFromBookmark(bookmark) {
   if (!bookmark || typeof bookmark !== "object") return null;
   const percent = Number(bookmark.percent);
@@ -289,7 +322,13 @@ export function buildCurrentReads({ books = [], selectedBookId = null, circles =
       author: typeof book.author === "string" ? book.author.trim() : "",
       image: book.image || "",
       label: "Personal read",
-      progress: null,
+      progress: personalBookProgress(book),
+      currentPage: Number.isInteger(Number(book.currentPage)) && Number(book.currentPage) >= 0 ? Number(book.currentPage) : null,
+      totalPages: Number.isInteger(Number(book.totalPages)) && Number(book.totalPages) > 0
+        ? Number(book.totalPages)
+        : (String(book.lengthType || "").toLowerCase() !== "chapters" && Number.isInteger(Number(book.lengthCount)) && Number(book.lengthCount) > 0
+          ? Number(book.lengthCount)
+          : null),
       lengthCount: Number(book.lengthCount) > 0 ? Number(book.lengthCount) : null,
       lengthType: book.lengthType || "",
     }));

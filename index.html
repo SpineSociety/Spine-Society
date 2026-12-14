@@ -1165,6 +1165,9 @@
                 <button type="button" class="living-nook-text-link" onclick="showScreen('collection')" aria-label="See all of My Collection">See all <span aria-hidden="true">&rarr;</span></button>
               </div>
               <div class="nook-bookshelf living-nook-bookshelf">
+                <div class="nook-shelf-decor-slot nook-shelf-decor-greenery" data-decor-slot="greenery" aria-hidden="true"></div>
+                <div class="nook-shelf-decor-slot nook-shelf-decor-lantern" data-decor-slot="lantern" aria-hidden="true"></div>
+                <div class="nook-shelf-decor-slot nook-shelf-decor-globe" data-decor-slot="globe" aria-hidden="true"></div>
                 <div id="nookCollectionShelf" class="nook-book-spines" aria-label="Preview of your collection">
                   <p class="status">Your shelf is waiting for its books.</p>
                 </div>
@@ -1198,12 +1201,6 @@
                 <button class="society-lounge-enter" type="button" onclick="showScreen('societyLounge')">Enter the Lounge →</button>
               </div>
             </article>
-            <div id="nookCircleInvitationTarget">
-              <div id="circleInvitationInbox" class="circle-invitation-inbox" aria-live="polite"></div>
-            </div>
-            <div id="circleLeaveStatus" class="circle-access-status" aria-live="polite" hidden></div>
-            <div class="nook-circle-count"><span id="clubCount" class="small"></span></div>
-            <div id="clubList"><p class="status">Loading circles...</p></div>
           </section>
         </section>
 
@@ -1245,6 +1242,7 @@
           </div>
         </div>
 
+        <div id="circleLeaveStatus" class="circle-access-status" aria-live="polite" hidden></div>
         <div id="societyLoungeCircleList" class="society-lounge-circles">
           <p class="society-lounge-empty">Your reading circles will appear here.</p>
         </div>
@@ -1253,8 +1251,12 @@
             <div><p>A note for you</p><h2>Invitations</h2></div>
             <span id="societyLoungeInvitationCountLabel" class="cr-caption">0 waiting</span>
           </div>
-          <div id="societyLoungeInvitationTarget" aria-live="polite"></div>
+          <div id="societyLoungeInvitationTarget" aria-live="polite">
+            <div id="circleInvitationInbox" class="circle-invitation-inbox" aria-live="polite"></div>
+          </div>
         </section>
+        <div class="nook-circle-count" hidden><span id="clubCount" class="small"></span></div>
+        <div id="clubList" hidden><p class="status">Loading circles...</p></div>
       </section>
     </div>
   </div>

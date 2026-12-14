@@ -67,7 +67,7 @@ import {
   routeCircleDatabasePath
 } from "./circle-paths.mjs";
 import { readCircleWithVerifiedTokenRefresh } from "./circle-auth-read.mjs";
-import { buildCurrentReads, readingJourney, sanitizeAnnualGoal } from "./living-nook.mjs";
+import { buildCurrentReads, readingJourney, sanitizeAnnualGoal, sanitizePersonalProgress } from "./living-nook.mjs";
 import {
   createNookAtmosphere,
   renderCurrentReadsCarousel,
@@ -697,12 +697,10 @@ function showScreen(screenName) {
     nookAtmosphere?.refreshWeather();
     refreshNookCircleReads();
   }
-  const targetInbox = screenName === "societyLounge"
-    ? document.getElementById("societyLoungeInvitationTarget")
-    : document.getElementById("nookCircleInvitationTarget");
+  const loungeInbox = document.getElementById("societyLoungeInvitationTarget");
   const invitationInbox = document.getElementById("circleInvitationInbox");
-  if (targetInbox && invitationInbox && invitationInbox.parentElement !== targetInbox) {
-    targetInbox.append(invitationInbox);
+  if (loungeInbox && invitationInbox && invitationInbox.parentElement !== loungeInbox) {
+    loungeInbox.append(invitationInbox);
   }
   const libraryView = screenName === "bookmarks" ? "bookmarks"
     : screenName === "collection" ? "collection"
@@ -3857,7 +3855,50 @@ function renderNookCurrentlyReading(state = {}) {
       if (entry.kind === "circle") window.openClubRoom(entry.clubId);
       else window.openBookModal(entry.id, "library");
     },
+    onSaveProgress: savePersonalBookProgress,
   });
+}
+
+async function savePersonalBookProgress(entry, { currentPage, totalPages }) {
+  const user = auth.currentUser;
+  if (!user || user.emailVerified !== true || currentUser?.uid !== user.uid ||
+      entry?.kind !== "personal" || !entry.id) {
+    showToast("Sign in with a verified account to update your reading progress.", "error");
+    return;
+  }
+  let clean;
+  try {
+    clean = sanitizePersonalProgress({ currentPage, totalPages });
+  } catch (error) {
+    showToast(error.message, "error");
+    return;
+  }
+  const existing = (nookReadingState.books || []).find(book => book?.id === entry.id) ||
+    currentLibraryBooks.find(book => book?.id === entry.id);
+  if (!existing) {
+    showToast("That book could not be found in your collection.", "error");
+    return;
+  }
+  const patch = {
+    currentPage: clean.currentPage,
+    totalPages: clean.totalPages,
+    lengthCount: clean.totalPages,
+    lengthType: existing.lengthType && String(existing.lengthType).toLowerCase() !== "chapters"
+      ? existing.lengthType
+      : "Pages",
+    progressUpdatedAt: Date.now(),
+  };
+  try {
+    await update(ref(database, `users/${user.uid}/library/${entry.id}`), patch);
+    if (auth.currentUser?.uid !== user.uid || currentUser?.uid !== user.uid) return;
+    Object.assign(existing, patch);
+    renderNookCurrentlyReading(nookReadingState);
+    showToast(`Saved page ${clean.currentPage} of ${clean.totalPages} (${clean.percent}%).`);
+  } catch (error) {
+    showToast(error?.code === "PERMISSION_DENIED"
+      ? "Reading progress could not be saved under the current database rules."
+      : "Your reading progress could not be saved just now.", "error");
+  }
 }
 
 // Current shared read + this Reader's own bookmark for each verified Circle.

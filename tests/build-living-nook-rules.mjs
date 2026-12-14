@@ -28,6 +28,17 @@ readerProfile.annualGoal = {
   },
 };
 
+const libraryBook = rules.rules.users.$uid.library.$bookId;
+libraryBook.currentPage = {
+  ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 20000 && newData.val() % 1 === 0 && (!newData.parent().child('totalPages').exists() || newData.val() <= newData.parent().child('totalPages').val())",
+};
+libraryBook.totalPages = {
+  ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 20000 && newData.val() % 1 === 0",
+};
+libraryBook.progressUpdatedAt = {
+  ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= now",
+};
+
 const output = `${JSON.stringify(rules, null, 2)}\n`;
 await writeFile(candidatePath, output, "utf8");
 const sha = createHash("sha256").update(output).digest("hex");
