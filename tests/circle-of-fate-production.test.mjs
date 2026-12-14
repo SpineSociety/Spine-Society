@@ -21,9 +21,15 @@ test("the production Society Room doorway opens its own Circle of Fate screen", 
     read("circle-of-fate-production.mjs"),
   ]);
   assert.match(experience, /data-action="open-circle-fate"/);
+  assert.doesNotMatch(experience, /cr-circle-fate-entry/);
+  assert.doesNotMatch(experience, />Draw a book</);
+  assert.match(experience, />Enter Circle of Fate</);
+  assert.match(experience, /data-action="open-fate-settings"/);
   assert.match(script, /action === "open-circle-fate"/);
   assert.match(html, /id="circleOfFateScreen"/);
   assert.match(html, /id="circleOfFateFrame"/);
+  assert.match(html, /id="circleOfFateSettingsModal"/);
+  assert.doesNotMatch(html, /class="cf-host-topbar"|class="cf-control-panel"|id="circleOfFateNominationForm"/);
   assert.match(host, /new URL\("\.\/circle-of-fate\.html", document\.baseURI\)/);
   assert.match(host, /showScreen\("club"\)/);
   assert.match(html, /id="randomizerScreen"/);
@@ -193,6 +199,7 @@ test("GitHub Pages excludes development configs, rules, tests, and release repor
     "tests",
     "CIRCLE-OF-FATE-ARTWORK-PROVENANCE.md",
     "CIRCLE-OF-FATE-PHASE-4-RELEASE-REVIEW.md",
+    "UNIFIED-CIRCLE-OF-FATE-PHASE-4-RELEASE-REPORT.md",
   ]) {
     assert.ok(config.includes(`- ${path}`), `GitHub Pages should exclude ${path}.`);
   }

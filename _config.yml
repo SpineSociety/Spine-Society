@@ -8,6 +8,7 @@ exclude:
   - vendor
   - CIRCLE-OF-FATE-ARTWORK-PROVENANCE.md
   - CIRCLE-OF-FATE-PHASE-4-RELEASE-REVIEW.md
+  - UNIFIED-CIRCLE-OF-FATE-PHASE-4-RELEASE-REPORT.md
   - firebase.arrangement.json
   - firebase.circle-of-fate-release.json
   - firebase.society-e2e.json

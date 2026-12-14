@@ -15,7 +15,10 @@
           <img class="society-monogram" src="./assets/circle-of-fate/spine-society-monogram.png" alt="" width="40" height="40">
           <span><strong>The Spine Society</strong><small>A private reading refuge</small></span>
         </a>
-        <button class="back-button" type="button" id="back-circle">Back to Circle</button>
+        <div class="masthead-actions">
+          <button class="settings-button" type="button" id="fate-settings" hidden aria-label="Circle of Fate settings" title="Circle of Fate settings">⚙</button>
+          <button class="back-button" type="button" id="back-circle">Back to Circle</button>
+        </div>
       </header>
 
       <main id="room" class="room" data-phase="resting">
@@ -66,6 +69,7 @@
                 <option>Literary Fiction</option><option>Mystery</option>
                 <option>Historical Fiction</option><option>Gothic</option>
                 <option>Romance</option><option>Essays</option>
+                <option>Unspecified</option>
               </select>
             </label>
             <p class="eligible-count" id="eligible-count" aria-live="polite"></p>

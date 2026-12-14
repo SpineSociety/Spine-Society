@@ -1,32 +1,14 @@
 import {
   DEFAULT_PERMISSIONS,
   PERMISSION_ACTIONS,
-  isAvailableCollectionBook,
   mayPerform,
   unbiasedIndex,
   uniqueEligibleBooks,
 } from "./circle-fate-domain.mjs";
 import { createCircleFateRtdb } from "./circle-fate-rtdb.mjs";
+import { unifiedEligibleBooks } from "./circle-fate-unified.mjs";
 
-const PERMISSION_LABELS = Object.freeze({
-  nominateBooks: "Nominate books",
-  shuffleBooks: "Shuffle books",
-  confirmNextRead: "Confirm next read",
-  reserveBooks: "Reserve books",
-});
-const ACTIONS = Object.freeze({
-  nominateBooks: "nominate",
-  shuffleBooks: "shuffle",
-  confirmNextRead: "confirm",
-  reserveBooks: "reserve",
-});
 const ACCESS_VALUES = new Set(["allMembers", "ownerOnly"]);
-
-function escapeHtml(value) {
-  return String(value ?? "").replace(/[&<>"']/g, character => ({
-    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
-  })[character]);
-}
 
 function validPermissions(value) {
   return Boolean(value && typeof value === "object" &&
@@ -51,7 +33,10 @@ export function createCircleFateHost({
 }) {
   const screen = document.getElementById("circleOfFateScreen");
   const frame = document.getElementById("circleOfFateFrame");
-  if (!screen || !frame) throw new Error("Circle of Fate host elements are missing.");
+  const settingsModal = document.getElementById("circleOfFateSettingsModal");
+  if (!screen || !frame || !settingsModal) {
+    throw new Error("Circle of Fate host elements are missing.");
+  }
 
   let context = null;
   let repository = null;
@@ -67,8 +52,17 @@ export function createCircleFateHost({
   const statusNode = document.getElementById("circleOfFateStatus");
 
   function setStatus(message, kind = "info") {
+    if (!statusNode) return;
     statusNode.textContent = message;
     statusNode.dataset.kind = kind;
+  }
+
+  function createRepositoryFor(clubId, uid) {
+    return createCircleFateRtdb({
+      database, ref, get, onValue, set, remove, runTransaction, update,
+      uid,
+      clubId,
+    });
   }
 
   function operationForCurrentCircle() {
@@ -109,14 +103,7 @@ export function createCircleFateHost({
 
   function eligibleBooks() {
     if (!snapshot || !permissionsReady()) return [];
-    return uniqueEligibleBooks({
-      collection: snapshot.collection,
-      nominations: snapshot.fate.nominations,
-      booksRead: snapshot.booksRead,
-      currentRead: snapshot.currentRead,
-      queuedRead: snapshot.queuedRead,
-      reservations: snapshot.fate.reservations,
-    });
+    return unifiedEligibleBooks(snapshot);
   }
 
   function syncBridge() {
@@ -151,7 +138,7 @@ export function createCircleFateHost({
     access = { ownerUid: result.ownerUid, role: result.role };
     render();
     syncBridge();
-    if (!silent) setStatus("Circle of Fate is up to date.", "success");
+    if (!silent) setStatus("", "info");
     return true;
   }
 
@@ -168,6 +155,7 @@ export function createCircleFateHost({
         const result = await action();
         if (!operation.valid()) return result;
         setStatus(label, "success");
+        notify(label, "success");
         try {
           await loadState({ silent: true });
         } catch {
@@ -191,44 +179,45 @@ export function createCircleFateHost({
 
     return {
       books: bridgeBooks,
+      get isOwner() { return hasOwnerRole(); },
       can,
       randomIndex: size => unbiasedIndex(size),
-      draw(bookId) {
+      async draw(bookId) {
         requirePermission("shuffleBooks");
         const book = eligibleBooks().find(row => row.id === String(bookId));
         if (!book) throw new Error("That book is no longer eligible in this Circle.");
         const drawId = globalThis.crypto.randomUUID().replaceAll("-", "");
-        void runPersistentAction(
+        await runPersistentAction(
           `Saved ${book.title} as a Circle of Fate draw.`,
           () => repository.draw(book.id, drawId),
-        ).catch(() => {});
+        );
         return { drawId, book };
       },
-      confirm(drawId, bookId) {
+      async confirm(drawId, bookId) {
         requirePermission("confirmNextRead");
         const target = snapshot.currentRead ? "queued" : "current";
-        void runPersistentAction(
+        const result = await runPersistentAction(
           target === "queued" ? "Confirmed as the queued next read." : "Confirmed as the current read.",
           () => repository.confirm(drawId, bookId),
-        ).catch(() => {});
-        return { target };
+        );
+        return result;
       },
-      reserve(bookId) {
+      async reserve(bookId) {
         requirePermission("reserveBooks");
         const book = eligibleBooks().find(row => row.id === String(bookId));
         if (!book) throw new Error("That book is no longer eligible in this Circle.");
-        void runPersistentAction(
+        await runPersistentAction(
           `${book.title} was reserved for another chapter.`,
           () => repository.reserve(book.id, book),
-        ).catch(() => {});
+        );
         return true;
       },
-      unreserve(bookId) {
+      async unreserve(bookId) {
         requirePermission("reserveBooks");
-        void runPersistentAction(
+        await runPersistentAction(
           "The reservation was released.",
           () => repository.unreserve(String(bookId)),
-        ).catch(() => {});
+        );
         return true;
       },
       refresh() {
@@ -259,129 +248,37 @@ export function createCircleFateHost({
     const settingsForm = document.getElementById("circleOfFateSettingsForm");
     settingsForm.hidden = !ready;
     settingsForm.querySelectorAll("select,button").forEach(control => {
+      if (control.dataset.cfAction === "close-settings") {
+        control.disabled = false;
+        return;
+      }
       control.disabled = !owner || pendingCount > 0;
     });
     for (const action of PERMISSION_ACTIONS) {
       const select = settingsForm.elements.namedItem(action);
       if (select) select.value = snapshot?.fate?.permissions?.[action] || DEFAULT_PERMISSIONS[action];
     }
-    document.getElementById("circleOfFateSettingsNote").textContent =
-      owner ? "Only the Circle Owner can change these settings." :
-        "The Circle Owner manages these settings.";
-  }
-
-  function renderNomination() {
-    const form = document.getElementById("circleOfFateNominationForm");
-    const select = form.elements.namedItem("bookId");
-    const existing = snapshot?.fate?.nominations || {};
-    const available = Object.entries(snapshot?.collection || {})
-      .filter(([id]) => !Object.hasOwn(existing, id) && isAvailableCollectionBook(id, {
-        collection: snapshot.collection,
-        booksRead: snapshot.booksRead,
-        currentRead: snapshot.currentRead,
-        queuedRead: snapshot.queuedRead,
-        reservations: snapshot.fate.reservations,
-      }));
-    const canNominate = can("nominateBooks");
-    form.hidden = !permissionsReady();
-    form.querySelector("button[type=submit]").disabled = !canNominate || pendingCount > 0 || available.length === 0;
-    select.disabled = !canNominate || pendingCount > 0 || available.length === 0;
-    select.innerHTML = available.length
-      ? `<option value="">Choose a Circle collection book</option>${available.map(([id, book]) =>
-        `<option value="${escapeHtml(id)}">${escapeHtml(book.title || "Untitled book")} — ${escapeHtml(book.author || "Unknown author")}</option>`
-      ).join("")}`
-      : `<option value="">No available books in this Circle</option>`;
-    document.getElementById("circleOfFateNominationNote").textContent = canNominate
-      ? "Only unique books in this Circle’s collection can be nominated."
-      : "Your Circle settings do not allow nominations.";
-
-    const nominations = Object.entries(existing).map(([id, row]) => ({
-      id, title: row?.title || snapshot?.collection?.[id]?.title || "Untitled book",
-      author: row?.author || snapshot?.collection?.[id]?.author || "Unknown author",
-    }));
-    document.getElementById("circleOfFateNominations").innerHTML = nominations.length
-      ? nominations.map(book => `<li><span>${escapeHtml(book.title)}<small>${escapeHtml(book.author)}</small></span></li>`).join("")
-      : "<li>No books have been nominated yet.</li>";
-  }
-
-  function renderReading() {
-    const current = snapshot?.currentRead;
-    const queued = snapshot?.queuedRead;
-    const currentTitle = current?.title || "No current shared read";
-    const queuedTitle = queued?.title || "No queued shared read";
-    const currentIsFate = Boolean(current?.sourceCircleOfFateDrawId);
-    const queuedIsFate = Boolean(queued?.sourceCircleOfFateDrawId);
-    document.getElementById("circleOfFateCurrentRead").innerHTML =
-      `<strong>${escapeHtml(currentTitle)}</strong><small>${currentIsFate ? "Circle of Fate selection" : current ? "Existing Reading Circle selection" : "Ready for a confirmed selection"}</small>`;
-    document.getElementById("circleOfFateQueuedRead").innerHTML =
-      `<strong>${escapeHtml(queuedTitle)}</strong><small>${queuedIsFate ? "Circle of Fate selection" : queued ? "Existing Reading Circle selection" : "The current read will not be overwritten"}</small>`;
-    const mayConfirm = can("confirmNextRead");
-    const begin = document.querySelector("[data-cf-action=begin-queued]");
-    begin.hidden = !queuedIsFate;
-    begin.disabled = !mayConfirm || Boolean(current) || pendingCount > 0;
-    const finish = document.querySelector("[data-cf-action=finish-current]");
-    finish.hidden = !currentIsFate;
-    finish.disabled = !mayConfirm || pendingCount > 0;
-    document.getElementById("circleOfFateReadingNote").textContent = mayConfirm
-      ? "Confirming a selection uses the current shared-read slot, or queues it without replacing an existing read."
-      : "Only members permitted to confirm the next read can advance this Circle of Fate selection.";
-  }
-
-  function renderReservations() {
-    const reservations = Object.entries(snapshot?.fate?.reservations || {});
-    const canReserve = can("reserveBooks");
-    document.getElementById("circleOfFateReservations").innerHTML = reservations.length
-      ? reservations.map(([id, reservation]) => `<li>
-          <span>${escapeHtml(reservation?.title || snapshot.collection?.[id]?.title || "Reserved book")}
-            <small>${escapeHtml(reservation?.author || snapshot.collection?.[id]?.author || "Unknown author")}</small>
-          </span>
-          <button type="button" class="cf-text-button" data-cf-action="release-reservation" data-book-id="${escapeHtml(id)}"${canReserve && pendingCount === 0 ? "" : " disabled"}>Release</button>
-        </li>`).join("")
-      : "<li>No books are reserved.</li>";
-  }
-
-  function renderHistory() {
-    const history = Object.entries(snapshot?.booksRead || {})
-      .filter(([, record]) => record?.sourceCircleOfFateDrawId)
-      .sort(([, a], [, b]) => Number(b.finishedAt || 0) - Number(a.finishedAt || 0))
-      .slice(0, 6);
-    document.getElementById("circleOfFateHistory").innerHTML = history.length
-      ? history.map(([, record]) => `<li><span>${escapeHtml(record.title || "Finished book")}<small>${escapeHtml(record.author || "Unknown author")}</small></span><time>${new Date(Number(record.finishedAt) || 0).toLocaleDateString()}</time></li>`).join("")
-      : "<li>No Circle of Fate reads have been completed yet.</li>";
+    const note = document.getElementById("circleOfFateSettingsNote");
+    if (note) {
+      note.textContent = owner
+        ? "Only the Circle Owner can initialize or change these permissions."
+        : "The Circle Owner manages these settings.";
+    }
   }
 
   function render() {
     if (!snapshot || !context) return;
-    document.getElementById("circleOfFateClubName").textContent = context.clubName || "Reading Circle";
-    document.getElementById("circleOfFateMemberRole").textContent =
-      access?.role === "owner" ? "Owner" : access?.role === "member" ? "Member" : "Access unverified";
     renderSetup();
-    renderNomination();
-    renderReading();
-    renderReservations();
-    renderHistory();
   }
 
-  async function submitNomination(form) {
-    const data = new FormData(form);
-    const bookId = String(data.get("bookId") || "");
-    if (!bookId || !can("nominateBooks")) throw new Error("Your Circle settings do not allow nominations.");
-    const book = snapshot.collection?.[bookId];
-    if (!book || Object.hasOwn(snapshot.fate.nominations || {}, bookId) ||
-        !isAvailableCollectionBook(bookId, {
-          collection: snapshot.collection,
-          booksRead: snapshot.booksRead,
-          currentRead: snapshot.currentRead,
-          queuedRead: snapshot.queuedRead,
-          reservations: snapshot.fate.reservations,
-        })) {
-      throw new Error("That book is no longer available to nominate.");
-    }
-    await performHostAction(
-      `Nominated ${book.title || "the selected book"}.`,
-      () => repository.nominate(bookId, book, context.displayName),
-    );
-    form.reset();
+  function openSettingsModal() {
+    if (!isOpen || !hasOwnerRole()) return;
+    renderSetup();
+    settingsModal.hidden = false;
+  }
+
+  function closeSettingsModal() {
+    settingsModal.hidden = true;
   }
 
   async function performHostAction(label, action) {
@@ -405,6 +302,7 @@ export function createCircleFateHost({
     }
     if (!operation.valid()) return;
     setStatus(label, "success");
+    notify(label, "success");
     try {
       await loadState({ silent: true });
     } catch {
@@ -432,27 +330,13 @@ export function createCircleFateHost({
         showScreen("club");
         return;
       }
+      if (action === "close-settings") {
+        closeSettingsModal();
+        return;
+      }
       if (action === "initialize") {
         void performHostAction("Circle of Fate defaults initialized.", () =>
           repository.initializeDefaultPermissions()).catch(() => {});
-        return;
-      }
-      if (action === "begin-queued") {
-        if (!can("confirmNextRead")) return setStatus("Your Circle settings do not allow this action.", "error");
-        void performHostAction("The queued Circle of Fate read is now current.", () =>
-          repository.beginQueuedRead()).catch(() => {});
-        return;
-      }
-      if (action === "finish-current") {
-        if (!can("confirmNextRead")) return setStatus("Your Circle settings do not allow this action.", "error");
-        void performHostAction("The Circle of Fate read was added to this Circle’s history.", () =>
-          repository.finishCurrentRead()).catch(() => {});
-        return;
-      }
-      if (action === "release-reservation") {
-        if (!can("reserveBooks")) return setStatus("Your Circle settings do not allow this action.", "error");
-        const bookId = button.dataset.bookId;
-        void performHostAction("The reservation was released.", () => repository.unreserve(bookId)).catch(() => {});
       }
     });
 
@@ -460,14 +344,16 @@ export function createCircleFateHost({
       const form = event.target.closest("form[data-cf-form]");
       if (!form) return;
       event.preventDefault();
-      if (form.dataset.cfForm === "nomination") {
-        void submitNomination(form).catch(error => {
-          setStatus(error?.message || "The nomination could not be saved.", "error");
-        });
-      } else if (form.dataset.cfForm === "permissions") {
+      if (form.dataset.cfForm === "permissions") {
         void submitPermissions(form).catch(error => {
           setStatus(error?.message || "The settings could not be saved.", "error");
         });
+      }
+    });
+
+    document.addEventListener("keydown", event => {
+      if (event.key === "Escape" && isOpen && !settingsModal.hidden) {
+        closeSettingsModal();
       }
     });
   }
@@ -482,6 +368,9 @@ export function createCircleFateHost({
       "societyRoom/circleOfFate/nominations",
       "societyRoom/circleOfFate/draws",
       "societyRoom/circleOfFate/reservations",
+      "societyRoom/nominations",
+      "societyRoom/selections",
+      "societyRoom/circleOfFate/bookClaims",
     ];
     for (const [index, path] of paths.entries()) {
       const key = `circle-fate-host-${index}`;
@@ -517,12 +406,10 @@ export function createCircleFateHost({
     window.circleFateDemo = undefined;
     frame.onload = null;
     frame.src = "about:blank";
-    document.getElementById("circleOfFateClubName").textContent = "Reading Circle";
-    document.getElementById("circleOfFateMemberRole").textContent = "";
+    closeSettingsModal();
     document.getElementById("circleOfFateSetup").hidden = true;
     document.getElementById("circleOfFateSettingsForm").hidden = true;
-    document.getElementById("circleOfFateNominationForm").hidden = true;
-    setStatus("Open Circle of Fate from an active Reading Circle.");
+    setStatus("");
   }
 
   function close() {
@@ -544,11 +431,7 @@ export function createCircleFateHost({
       clubName: window.currentClubName || "",
       displayName: String(operation.user?.displayName || "Circle member").slice(0, 80),
     };
-    repository = createCircleFateRtdb({
-      database, ref, get, onValue, set, remove, runTransaction, update,
-      uid: operation.uid,
-      clubId,
-    });
+    repository = createRepositoryFor(clubId, operation.uid);
     bridge = createBridge();
     window.circleFateDemo = bridge;
     const requestGeneration = generation;
@@ -572,19 +455,44 @@ export function createCircleFateHost({
     }
   }
 
+  async function runCircleAction(clubId, callback) {
+    const operation = getCircleContext();
+    if (!operation?.valid?.() || !clubId || operation.clubId !== clubId ||
+        !/^v2_[A-Za-z0-9_-]{1,124}$/.test(clubId)) {
+      throw new Error("Open a verified V2 Reading Circle before changing Circle of Fate.");
+    }
+    const repo = createRepositoryFor(clubId, operation.uid);
+    return callback(repo, operation);
+  }
+
   window.addEventListener("message", event => {
     if (!isOpen || event.source !== frame.contentWindow ||
-        event.origin !== location.origin || event.data?.type !== "circle-of-fate:back" ||
+        event.origin !== location.origin ||
         event.data?.clubId !== context?.clubId) return;
-    close();
-    showScreen("club");
+    if (event.data?.type === "circle-of-fate:back") {
+      close();
+      showScreen("club");
+    } else if (event.data?.type === "circle-of-fate:open-settings") {
+      openSettingsModal();
+    }
   });
 
   bindEvents();
-  setStatus("Open Circle of Fate from an active Reading Circle.");
+  setStatus("");
   return {
     open,
     close,
     get isOpen() { return isOpen; },
+    initializePermissions: clubId => runCircleAction(clubId, repo => repo.initializeDefaultPermissions()),
+    savePermissions: (clubId, permissions) => {
+      if (!validPermissions(permissions)) {
+        return Promise.reject(new Error("Choose a valid setting for each Circle of Fate action."));
+      }
+      return runCircleAction(clubId, repo => repo.setPermissions(permissions));
+    },
+    releaseReservation: (clubId, bookId) => runCircleAction(clubId, repo => repo.unreserve(String(bookId))),
+    beginQueuedRead: clubId => runCircleAction(clubId, repo => repo.beginQueuedRead()),
+    finishCurrentRead: clubId => runCircleAction(clubId, repo => repo.finishCurrentRead()),
+    confirmNomination: (clubId, nominationId) => runCircleAction(clubId, repo => repo.confirmNomination(nominationId)),
   };
 }

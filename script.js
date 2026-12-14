@@ -8,6 +8,8 @@ import {
   renderSocietyLoungeCircleCards
 } from "./society-circle-experience.mjs";
 import { createCircleFateHost } from "./circle-of-fate-production.mjs";
+import { bookIdentity, unifiedEligibleBooks } from "./circle-fate-unified.mjs";
+import { DEFAULT_PERMISSIONS, PERMISSION_ACTIONS, mayPerform } from "./circle-fate-domain.mjs";
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import {
   getAuth,
@@ -2264,12 +2266,20 @@ function getSocietyExperienceState() {
   if (!state || !circleSession.isActive(circleSession.view)) return null;
   const currentUid = auth.currentUser?.uid;
   const bookmarks = filterCircleBookmarks(state.bookmarks, state.nextRead);
+  const eligibleKeys = new Set(unifiedEligibleBooks({
+    societyNominations: state.nominations, collection: state.fateCollection,
+    nominations: state.legacyFateNominations, reservations: state.fateReservations,
+    booksRead: Object.fromEntries((state.archiveBooks || []).map(book => [book.id, book])),
+    selections: state.selections, claims: state.fateClaims,
+    currentRead: state.nextRead, queuedRead: state.nextSharedRead,
+  }).map(book => book.bookKey));
   const nominations = Object.entries(state.nominations || {}).map(([id, book]) => ({
     ...book,
     id,
     votes: Object.keys(state.votes?.[id] || {}).length,
     hasVoted: Boolean(state.votes?.[id]?.[currentUid]),
-    selected: Boolean(state.selections?.[id])
+    selected: Boolean(state.selections?.[id]),
+    unavailable: !eligibleKeys.has(bookIdentity(book.title, book.author)),
   }));
   const archiveBooks = (state.archiveBooks || []).map(book => {
     const ratings = Object.values(state.finishedBookRatings?.[book.title] || {})
@@ -2299,12 +2309,37 @@ function getSocietyExperienceState() {
     const finishedAt = Number(book.finishedAt);
     return Number.isFinite(finishedAt) && new Date(finishedAt).getFullYear() === Number(goalYear);
   }).length;
+  const isOwner = currentClubOwner === currentUid;
+  const currentRole = isOwner ? "owner" : (state.members || []).find(member => member.uid === currentUid)?.role || "member";
+  const fatePermissions = state.fatePermissions && typeof state.fatePermissions === "object"
+    ? state.fatePermissions : null;
+  const fatePermissionsReady = Boolean(fatePermissions &&
+    PERMISSION_ACTIONS.every(action => ["allMembers", "ownerOnly"].includes(fatePermissions[action])));
+  const fateReservations = Object.entries(state.fateReservations || {}).map(([id, value]) => ({
+    id,
+    title: value?.title || "Reserved book",
+    author: value?.author || "Unknown author",
+    reservedBy: value?.reservedBy || "",
+    reservedAt: Number(value?.reservedAt) || 0,
+  })).sort((a, b) => b.reservedAt - a.reservedAt);
+  const canReserveFate = fatePermissionsReady && mayPerform({
+    uid: currentUid,
+    role: currentRole,
+    ownerUid: currentClubOwner,
+    settings: fatePermissions,
+  }, "reserveBooks");
+  const canConfirmFate = fatePermissionsReady && mayPerform({
+    uid: currentUid,
+    role: currentRole,
+    ownerUid: currentClubOwner,
+    settings: fatePermissions,
+  }, "confirmNextRead");
   return {
     ...state,
     currentUid,
     circles: societyCircleAvailable,
     bookmarks,
-    isOwner: currentClubOwner === currentUid,
+    isOwner,
     nominations,
     archiveBooks,
     meeting,
@@ -2313,7 +2348,15 @@ function getSocietyExperienceState() {
     annualGoalStatus: state.annualGoalStatus || "loading",
     goalTarget: Number(state.annualGoal?.target ?? state.featuredVolume?.goalTarget) || 12,
     chapterGoal: state.featuredVolume?.currentGoal || "Choose a chapter together",
-    selectedNext: state.nextSharedRead
+    selectedNext: state.nextSharedRead,
+    fatePermissions,
+    fatePermissionsReady,
+    fateReservations,
+    canReserveFate,
+    canConfirmFate,
+    canNominateFate: !fatePermissions || mayPerform({
+      uid: currentUid, role: currentRole, ownerUid: currentClubOwner, settings: fatePermissions,
+    }, "nominateBooks"),
   };
 }
 
@@ -2346,7 +2389,9 @@ function listenToSocietyCircleExperience(clubId) {
     annualGoal: null,
     annualGoalStatus: "loading",
     archiveRatings: {},
-    finishedBookRatings: {}
+    finishedBookRatings: {},
+    fatePermissions: null,
+    fateReservations: {}
   };
   renderSocietyCircleRoom();
 
@@ -2437,6 +2482,24 @@ function listenToSocietyCircleExperience(clubId) {
     societyCircleExperienceState.meetings = snapshot.val() || {};
     renderSocietyCircleRoom();
   });
+  listenCircle("society-room-fate-permissions", clubId, "societyRoom/circleOfFate/permissions", snapshot => {
+    societyCircleExperienceState.fatePermissions = snapshot.val() || null;
+    renderSocietyCircleRoom();
+  });
+  listenCircle("society-room-fate-reservations", clubId, "societyRoom/circleOfFate/reservations", snapshot => {
+    societyCircleExperienceState.fateReservations = snapshot.val() || {};
+    renderSocietyCircleRoom();
+  });
+  for (const [key, path] of Object.entries({
+    fateClaims: "societyRoom/circleOfFate/bookClaims",
+    legacyFateNominations: "societyRoom/circleOfFate/nominations",
+    fateCollection: "collection",
+  })) {
+    listenCircle(`society-room-${key}`, clubId, path, snapshot => {
+      societyCircleExperienceState[key] = snapshot.val() || {};
+      renderSocietyCircleRoom();
+    });
+  }
 }
 
 function listenForSocietyAnnualGoal(clubId, goalYear = String(new Date().getFullYear())) {
@@ -2569,7 +2632,51 @@ async function adjustSocietyGoal(delta) {
   });
 }
 
+function showSocietyFateSettingsDialog() {
+  const state = getSocietyExperienceState();
+  if (!state?.isOwner) {
+    showToast("Only the Circle Owner can manage Circle of Fate settings.", "error");
+    return;
+  }
+  const perms = state.fatePermissions || DEFAULT_PERMISSIONS;
+  const ready = Boolean(state.fatePermissionsReady);
+  openSocietyExperienceDialog(`
+    <button class="dialog-close" type="button" data-action="close-dialog" aria-label="Close">×</button>
+    <p class="cr-kicker">Owner settings</p>
+    <h2 id="societyExperienceDialogTitle">Circle of Fate Permissions</h2>
+    <p>Choose who may nominate, shuffle, confirm the next read, and reserve books for this Circle.</p>
+    ${!ready ? `<p>Initialize this Circle’s default permissions before members begin.</p>
+      <div class="dialog-actions"><button type="button" data-action="initialize-fate-permissions">Initialize defaults</button><button type="button" class="dialog-cancel" data-action="close-dialog">Close</button></div>`
+      : `<form data-society-form="fate-permissions">
+        <label for="societyFatePermNominate">Nominate books</label>
+        <select id="societyFatePermNominate" name="nominateBooks">
+          <option value="allMembers"${perms.nominateBooks === "allMembers" ? " selected" : ""}>All Members</option>
+          <option value="ownerOnly"${perms.nominateBooks === "ownerOnly" ? " selected" : ""}>Owner Only</option>
+        </select>
+        <label for="societyFatePermShuffle">Shuffle books</label>
+        <select id="societyFatePermShuffle" name="shuffleBooks">
+          <option value="allMembers"${perms.shuffleBooks === "allMembers" ? " selected" : ""}>All Members</option>
+          <option value="ownerOnly"${perms.shuffleBooks === "ownerOnly" ? " selected" : ""}>Owner Only</option>
+        </select>
+        <label for="societyFatePermConfirm">Confirm next read</label>
+        <select id="societyFatePermConfirm" name="confirmNextRead">
+          <option value="ownerOnly"${perms.confirmNextRead === "ownerOnly" ? " selected" : ""}>Owner Only</option>
+          <option value="allMembers"${perms.confirmNextRead === "allMembers" ? " selected" : ""}>All Members</option>
+        </select>
+        <label for="societyFatePermReserve">Reserve books</label>
+        <select id="societyFatePermReserve" name="reserveBooks">
+          <option value="ownerOnly"${perms.reserveBooks === "ownerOnly" ? " selected" : ""}>Owner Only</option>
+          <option value="allMembers"${perms.reserveBooks === "allMembers" ? " selected" : ""}>All Members</option>
+        </select>
+        <div class="dialog-actions"><button type="submit">Save permissions</button><button type="button" class="dialog-cancel" data-action="close-dialog">Close</button></div>
+      </form>`}`);
+}
+
 function showSocietyNominationForm() {
+  if (!getSocietyExperienceState()?.canNominateFate) {
+    showToast("Your Circle’s settings allow only the Owner to nominate books.", "error");
+    return;
+  }
   openSocietyExperienceDialog(`
     <button class="dialog-close" type="button" data-action="close-dialog" aria-label="Close">×</button>
     <p class="cr-kicker">The Society Shelf</p>
@@ -2579,6 +2686,13 @@ function showSocietyNominationForm() {
       <label for="societyNominationTitle">Book title</label><input id="societyNominationTitle" name="title" maxlength="240" required>
       <label for="societyNominationAuthor">Author</label><input id="societyNominationAuthor" name="author" maxlength="160" required>
       <label for="societyNominationNote">Why did you choose it? Optional</label><textarea id="societyNominationNote" name="note" maxlength="500"></textarea>
+      <label for="societyNominationGenre">Genre (optional)</label><select id="societyNominationGenre" name="genre">
+        <option value="">Unspecified</option><option>Literary Fiction</option><option>Mystery</option>
+        <option>Historical Fiction</option><option>Gothic</option><option>Romance</option><option>Essays</option>
+      </select>
+      <label for="societyNominationShelf">Shelf (optional)</label><select id="societyNominationShelf" name="shelf">
+        <option value="">Want to Read (default)</option><option>Want to Read</option><option>In Progress</option>
+      </select>
       <div class="dialog-actions"><button type="submit">Add to the shelf</button><button type="button" class="dialog-cancel" data-action="close-dialog">Cancel</button></div>
     </form>`);
 }
@@ -2591,7 +2705,7 @@ function openSocietyNominationRecord(nominationId) {
   if (!nomination) return;
   const votes = Object.keys(state.votes?.[nominationId] || {}).length;
   const hasVoted = Boolean(state.votes?.[nominationId]?.[state.currentUid]);
-  const selected = Boolean(state.selections?.[nominationId]);
+  const selected = Boolean(nomination.selected || nomination.unavailable);
   openSocietyExperienceDialog(`
     <button class="dialog-close" type="button" data-action="close-dialog" aria-label="Close">×</button>
     <p class="cr-kicker">Literary nomination record</p>
@@ -2599,7 +2713,7 @@ function openSocietyNominationRecord(nominationId) {
     <p>by ${escapeHTML(nomination.author)}</p>
     <div class="society-record-meta"><span>Nominated by</span><strong>${escapeHTML(nomination.nominatedByName || "A circle member")}</strong><span>${votes} vote${votes === 1 ? "" : "s"}</span></div>
     ${nomination.note ? `<blockquote>${escapeHTML(nomination.note)}</blockquote>` : ""}
-    <div class="dialog-actions"><button type="button" data-action="toggle-vote" data-record-id="${escapeAttr(nominationId)}" aria-pressed="${hasVoted}"${selected ? " disabled" : ""}>${selected ? "Chosen as next shared read" : hasVoted ? "Withdraw my vote" : "Cast my vote"}</button><button type="button" class="dialog-cancel" data-action="close-dialog">Close record</button></div>`);
+    <div class="dialog-actions"><button type="button" data-action="toggle-vote" data-record-id="${escapeAttr(nominationId)}" aria-pressed="${hasVoted}"${selected ? " disabled" : ""}>${selected ? "Already chosen or unavailable" : hasVoted ? "Withdraw my vote" : "Cast my vote"}</button>${!selected && state.canConfirmFate ? `<button type="button" data-action="choose-voted-book" data-record-id="${escapeAttr(nominationId)}">Choose as next shared read</button>` : ""}<button type="button" class="dialog-cancel" data-action="close-dialog">Close record</button></div>`);
 }
 
 function formatSocietyArchiveDate(value) {
@@ -2820,6 +2934,45 @@ async function handleSocietyExperienceClick(event) {
     }
     return;
   }
+  if (action === "open-fate-settings") {
+    showSocietyFateSettingsDialog();
+    return;
+  }
+  if (action === "initialize-fate-permissions") {
+    const state = getSocietyExperienceState();
+    if (!state?.isOwner) return;
+    try {
+      await circleFateHost.initializePermissions(state.clubId || window.currentClubId);
+      showToast("Circle of Fate defaults initialized.");
+      closeSocietyExperienceDialog();
+    } catch (error) {
+      showToast(error?.message || "Could not initialize Circle of Fate permissions.", "error");
+    }
+    return;
+  }
+  if (action === "release-fate-reservation") {
+    const state = getSocietyExperienceState();
+    const bookId = target.dataset.bookId;
+    if (!state?.canReserveFate || !bookId) return;
+    try {
+      await circleFateHost.releaseReservation(state.clubId || window.currentClubId, bookId);
+      showToast("The reservation was released.");
+    } catch (error) {
+      showToast(error?.message || "Could not release this reservation.", "error");
+    }
+    return;
+  }
+  if (action === "finish-fate-read") {
+    const state = getSocietyExperienceState();
+    if (!state?.canConfirmFate) return;
+    try {
+      await circleFateHost.finishCurrentRead(state.clubId || window.currentClubId);
+      showToast("Added to this Circle’s archives.");
+    } catch (error) {
+      showToast(error?.message || "Could not finish the current shared read.", "error");
+    }
+    return;
+  }
   if (action === "open-goal") {
     showSocietyGoalForm();
     return;
@@ -2892,7 +3045,7 @@ async function handleSocietyExperienceClick(event) {
   if (action === "toggle-vote") {
     const nominationId = target.dataset.recordId;
     const state = getSocietyExperienceState();
-    if (state?.selections?.[nominationId]) {
+    if (state?.nominations?.find(book => book.id === nominationId)?.unavailable) {
       showToast("This book has already been chosen as the next shared read.", "info");
       return;
     }
@@ -2910,35 +3063,43 @@ async function handleSocietyExperienceClick(event) {
     });
     return;
   }
+  if (action === "choose-voted-book") {
+    const state = getSocietyExperienceState();
+    if (!state?.canConfirmFate) return;
+    try {
+      await circleFateHost.confirmNomination(state.clubId, target.dataset.recordId);
+      closeSocietyExperienceDialog();
+      showToast("The book is queued for the next shared read.");
+    } catch (error) {
+      showToast(error.message || "This book could not be confirmed.", "error");
+    }
+    return;
+  }
   if (action === "confirm-draw") {
     const nominationId = societyCirclePendingDrawId;
     const state = getSocietyExperienceState();
     const nomination = state?.nominations?.find(book => book.id === nominationId);
     if (!nomination || state.nextSharedRead) return;
-    await runCircleOperation(async operation => {
-      const selectedAt = Date.now();
-      await circleStep(operation, () => update(ref(database, `clubs/${operation.clubId}`), {
-        "societyRoom/nextSharedRead": {
-          sourceNominationId: nominationId,
-          title: nomination.title,
-          author: nomination.author,
-          selectedBy: operation.uid,
-          selectedAt
-        },
-        [`societyRoom/selections/${nominationId}`]: {
-          selectedBy: operation.uid,
-          selectedAt
-        }
-      }));
+    try {
+      await circleFateHost.confirmNomination(state.clubId, nominationId);
       closeSocietyExperienceDialog();
       showToast(`${nomination.title} is queued for the next shared read.`);
-    });
+    } catch (error) { showToast(error.message, "error"); }
     return;
   }
   if (action === "start-next-read") {
     const state = getSocietyExperienceState();
     const queued = state?.nextSharedRead;
     if (!queued || state.nextRead) return;
+    if (queued.sourceCircleOfFateDrawId || queued.bookKey) {
+      try {
+        await circleFateHost.beginQueuedRead(state.clubId || window.currentClubId);
+        showToast("The next shared read has begun.");
+      } catch (error) {
+        showToast(error?.message || "Could not begin the queued shared read.", "error");
+      }
+      return;
+    }
     await runCircleOperation(async operation => {
       await circleStep(operation, () => update(ref(database, `clubs/${operation.clubId}`), {
         nextRead: {
@@ -3045,15 +3206,40 @@ async function submitSocietyExperienceForm(event) {
     return;
   }
 
+  if (form.dataset.societyForm === "fate-permissions") {
+    const state = getSocietyExperienceState();
+    if (!state?.isOwner) {
+      showToast("Only the Circle Owner can change Circle of Fate settings.", "error");
+      return;
+    }
+    const permissions = Object.fromEntries(PERMISSION_ACTIONS.map(action => [
+      action, String(data[action] || "")
+    ]));
+    try {
+      await circleFateHost.savePermissions(state.clubId || window.currentClubId, permissions);
+      closeSocietyExperienceDialog();
+      showToast("Circle of Fate settings saved.");
+    } catch (error) {
+      showToast(error?.message || "Could not save Circle of Fate settings.", "error");
+    }
+    return;
+  }
+
   if (form.dataset.societyForm === "nomination") {
     const title = String(data.title || "").trim();
     const author = String(data.author || "").trim();
     const note = String(data.note || "").trim();
     if (!title || !author) return;
     const state = getSocietyExperienceState();
+    if (!state?.canNominateFate) {
+      showToast("Your Circle’s settings do not allow you to nominate.", "error");
+      return;
+    }
+    try { bookIdentity(title, author); } catch (error) {
+      showToast(error.message, "error"); return;
+    }
     if (Object.values(state?.nominations || {}).some(book =>
-      String(book.title).toLocaleLowerCase() === title.toLocaleLowerCase() &&
-      String(book.author).toLocaleLowerCase() === author.toLocaleLowerCase()
+      bookIdentity(book.title, book.author) === bookIdentity(title, author)
     )) {
       showToast("That title is already on this circle’s shelf.", "info");
       return;
@@ -3067,6 +3253,8 @@ async function submitSocietyExperienceForm(event) {
         nominatedBy: operation.uid,
         nominatedByName: publicDisplayName(profile.displayName || profile.username || "Reader"),
         ...(note ? { note: note.slice(0, 500) } : {}),
+        ...(data.genre ? { genre: String(data.genre).slice(0, 80) } : {}),
+        ...(data.shelf ? { shelf: String(data.shelf).slice(0, 80) } : {}),
         createdAt: Date.now()
       }));
       closeSocietyExperienceDialog();

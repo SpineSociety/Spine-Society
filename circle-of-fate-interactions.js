@@ -15,7 +15,12 @@
   const actions = document.querySelector("#book-actions");
   const modalStatus = document.querySelector("#modal-status");
   const selectedStage = document.querySelector(".selected-stage");
+  const settingsButton = document.querySelector("#fate-settings");
   const prefersReduced = matchMedia("(prefers-reduced-motion: reduce)");
+
+  function syncSettingsTrigger() {
+    if (settingsButton) settingsButton.hidden = !Boolean(circleFateDemo?.isOwner);
+  }
 
   // Shuffle foundation adapted from The Shelf of Fate: a flat track of seven
   // repeated loops glides once to a target slot and stays there (no re-centering
@@ -205,7 +210,7 @@
   function clearTimers() { state.timers.forEach(clearTimeout); state.timers = []; stopTicks(); }
   function schedule(ms, fn) { state.timers.push(setTimeout(fn, ms)); }
 
-  function startShuffle() {
+  async function startShuffle() {
     const list = state.cycle;
     if (state.busy || !list.length) return;
     if (!circleFateDemo) {
@@ -221,8 +226,10 @@
     const index = circleFateDemo.randomIndex(list.length);
     const choice = list[index];
     try {
-      state.drawId = circleFateDemo.draw(choice.id).drawId;
+      state.busy = true;
+      state.drawId = (await circleFateDemo.draw(choice.id)).drawId;
     } catch (error) {
+      state.busy = false;
       status.textContent = error.message || "The Circle could not save this draw.";
       return;
     }
@@ -342,14 +349,17 @@
     setPhase("resting");
   }
 
-  function setActionState(action, button) {
+  async function setActionState(action, button) {
+    if (button.disabled) return;
+    button.disabled = true;
+    try {
     if (action === "begin") {
       if (!circleFateDemo) {
         modalStatus.textContent = "Open Circle of Fate from an active Reading Circle.";
         return;
       }
       try {
-        const result = circleFateDemo.confirm(state.drawId, state.selected?.id);
+        const result = await circleFateDemo.confirm(state.drawId, state.selected?.id);
         state.begun = true;
         button.setAttribute("aria-pressed", "true");
         button.textContent = "Begin Our Chapter · Chosen";
@@ -366,8 +376,8 @@
         return;
       }
       try {
-        if (state.saved) circleFateDemo.unreserve(state.selected.id);
-        else circleFateDemo.reserve(state.selected.id);
+        if (state.saved) await circleFateDemo.unreserve(state.selected.id);
+        else await circleFateDemo.reserve(state.selected.id);
         state.saved = !state.saved;
         button.setAttribute("aria-pressed", String(state.saved));
         button.textContent = state.saved ? "Reserved · Another Chapter" : "Reserve for Another Chapter";
@@ -385,6 +395,9 @@
       setPhase("selected");
       startShuffle();
     }
+    } finally {
+      button.disabled = false;
+    }
   }
 
   shelfFilter.addEventListener("change", resetSelection);
@@ -397,6 +410,16 @@
     if (state.sound) tone(523, .12, .01);
     status.textContent = state.sound ? "Sound is on for this visit." : "Sound is off.";
   });
+  if (settingsButton) {
+    settingsButton.addEventListener("click", () => {
+      if (window.parent !== window && circleFateDemo?.isOwner) {
+        window.parent.postMessage({
+          type: "circle-of-fate:open-settings",
+          clubId: new URLSearchParams(window.location.search).get("club"),
+        }, window.location.origin);
+      }
+    });
+  }
   document.querySelector("#back-circle").addEventListener("click", event => {
     if (window.parent !== window) {
       event.preventDefault();
@@ -429,6 +452,7 @@
   window.addEventListener("message", event => {
     if (event.source !== window.parent || event.origin !== window.location.origin ||
         event.data?.type !== "circle-of-fate:update") return;
+    syncSettingsTrigger();
     if (!state.busy && !state.selected) {
       rebuildTrack();
       setPhase("resting");
@@ -458,6 +482,7 @@
     }
   }
 
+  syncSettingsTrigger();
   rebuildTrack();
   applyRequestedView();
 })();
