@@ -4,6 +4,42 @@ const params = new URL(location.href).searchParams;
 const count = Number(params.get("books") || 3);
 const shelfFateTest = params.get("shelfFate") === "1";
 const bookmarkCount = Math.max(0, Number(params.get("bookmarks") ?? 2));
+const completedCount = Math.max(0, Math.min(count, Number(params.get("completed") || 0)));
+const circleCount = Math.max(0, Math.min(4, Number(params.get("circles") || 0)));
+const invitationCount = Math.max(0, Math.min(4, Number(params.get("invitations") || 0)));
+const goalTarget = Number(params.get("goal") || 0);
+const previewTime = params.get("time");
+const previewWeather = params.get("weather");
+const previewAtmosphere = params.get("atmosphere");
+const previewDate = params.get("date");
+const atmosphereDemo = params.get("demo") === "day-to-night";
+const christmasLightingDemo = params.get("demo") === "christmas-sunset-to-night";
+if (previewDate && /^\d{4}-\d{2}-\d{2}$/.test(previewDate) &&
+    !Number.isNaN(new Date(`${previewDate}T12:00:00`).getTime())) {
+  document.documentElement.dataset.nookPreviewDate = previewDate;
+}
+if (previewAtmosphere === "original") {
+  document.documentElement.dataset.nookAtmospherePreview = "original";
+}
+if (previewTime || previewWeather || previewAtmosphere === "original" || atmosphereDemo ||
+    christmasLightingDemo || previewDate || params.has("holidays")) {
+  try {
+    const allowedTimes = new Set(["morning", "afternoon", "sunset", "night"]);
+    const allowedWeathers = new Set(["clear", "partly-cloudy", "overcast", "rain", "snow", "fog"]);
+    const existing = JSON.parse(localStorage.getItem("spineSociety.nookAtmosphere.v1") || "{}");
+    const next = {
+      liveWeather: false,
+      dayNight: false,
+      holidays: params.get("holidays") !== "off",
+      time: previewAtmosphere === "original" || atmosphereDemo
+        ? "afternoon"
+        : christmasLightingDemo ? "sunset"
+        : (allowedTimes.has(previewTime) ? previewTime : (existing.time || "afternoon")),
+      weather: allowedWeathers.has(previewWeather) ? previewWeather : (existing.weather || "clear"),
+    };
+    localStorage.setItem("spineSociety.nookAtmosphere.v1", JSON.stringify(next));
+  } catch {}
+}
 const titles = [
   "The Lantern at Fenwick", "A Map of Quiet Rooms", "The Orchard Clock",
   "Letters from Alder House", "The Blue Thread Almanac", "Winter at Bellweather",
@@ -13,7 +49,9 @@ const titles = [
 ];
 const defaultLibrary = Object.fromEntries(titles.slice(0, count).map((title, i) => [
   `fictional-book-${i}`,
-  { title, author: "Fictional Author", category: "Fiction", status: "In Progress",
+  { title, author: "Fictional Author", category: "Fiction",
+    status: i < completedCount ? "Completed" : "In Progress",
+    ...(i < completedCount ? { completedAt: Date.now() - (i + 1) * 86400000 } : {}),
     shelfOrder: i, shelfX: i * 78, lengthType: "Pages", lengthCount: 240 + i * 35 },
 ]));
 const shelfFateBooks = [
@@ -94,16 +132,65 @@ const bookmarks = Object.fromEntries(Array.from({ length: bookmarkCount }, (_, i
     sourceReaderName: `Fictional Reader ${String(i + 1).padStart(2, "0")}`,
   },
 ]));
+const circleSeeds = [
+  { id: "v2_fictional-circle-0", name: "The Candlelight Circle",
+    nextRead: { title: "The Glass Conservatory", author: "E. Marlowe", lengthType: "Pages", lengthCount: 320 },
+    bookmark: { unit: "page", value: 142, total: 320, percent: 44, readKey: "title:the glass conservatory|author:e. marlowe", updatedAt: Date.now() } },
+  { id: "v2_fictional-circle-1", name: "Winter Folio Society",
+    nextRead: { title: "Chronicles of the Salt Marsh", author: "H. Penn", lengthType: "Chapters", lengthCount: 18 },
+    bookmark: null },
+  { id: "v2_fictional-circle-2", name: "Midnight Marginalia",
+    nextRead: { title: "A Study in Cedar", author: "R. Finch", lengthType: "Pages", lengthCount: 260 },
+    bookmark: { unit: "percentage", value: 68, total: 100, percent: 68, readKey: "title:a study in cedar|author:r. finch", updatedAt: Date.now() } },
+  { id: "v2_fictional-circle-3", name: "Quiet Hearth Readers",
+    nextRead: null, bookmark: null },
+];
+const seededCircles = circleSeeds.slice(0, circleCount);
+const readerCirclesV2 = Object.fromEntries(seededCircles.map(circle => [
+  circle.id,
+  {
+    name: circle.name,
+    access: { ownerUid: uid, members: { [uid]: { role: "owner" }, "fictional-peer-1": { role: "member" } } },
+    ...(circle.nextRead ? { nextRead: circle.nextRead } : {}),
+    societyRoom: {
+      bookmarks: circle.bookmark ? { [uid]: circle.bookmark } : {},
+    },
+  },
+]));
+const userClubs = Object.fromEntries(seededCircles.map(circle => [circle.id, true]));
+const circleInvitations = invitationCount ? {
+  [uid]: Object.fromEntries(Array.from({ length: invitationCount }, (_, i) => [
+    `v2_invite-circle-${i}`,
+    {
+      [`fictional_inv_${i}_abcdefgh`]: {
+        clubId: `v2_invite-circle-${i}`,
+        status: "offered",
+        invitedByName: `Fictional Host ${i + 1}`,
+        createdAt: Date.now() - i * 60000,
+      },
+    },
+  ])),
+} : {};
+const firstActiveBookId = Object.entries(library).find(([, b]) => b.status === "In Progress")?.[0]
+  || (count ? "fictional-book-0" : "");
 const records = {
   users: {
     [uid]: {
       username: "FictionalReader", displayName: "Reader", avatar: "📚",
-      readerProfile: { biography: "", currentlyReadingBookId: count ? "fictional-book-0" : "" },
+      readerProfile: {
+        biography: "",
+        currentlyReadingBookId: firstActiveBookId,
+        ...(Number.isInteger(goalTarget) && goalTarget >= 1 && goalTarget <= 500
+          ? { annualGoal: { year: new Date().getFullYear(), target: goalTarget, updatedAt: Date.now() } }
+          : {}),
+      },
       library: structuredClone(library),
       bookmarks,
-      clubs: {},
+      clubs: userClubs,
     },
   },
+  readerCirclesV2,
+  circleInvitations,
 };
 if (shelfFateTest) {
   try {
@@ -129,7 +216,63 @@ window.__mobileLayoutTest = {
   writes: [],
   authReady: false,
   setVerified: value => { auth.currentUser.emailVerified = value === true; },
+  setAtmospherePreview(time, weather = "clear") {
+    if (!new Set(["morning", "afternoon", "sunset", "night"]).has(time) ||
+        !new Set(["clear", "partly-cloudy", "overcast", "rain", "snow", "fog"]).has(weather)) return false;
+    const dayNight = document.querySelector("#nookDayNight");
+    if (dayNight?.checked) {
+      dayNight.checked = false;
+      dayNight.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+    const weatherSelect = document.querySelector("#nookManualWeather");
+    const timeSelect = document.querySelector("#nookManualTime");
+    if (!weatherSelect || !timeSelect) return false;
+    weatherSelect.value = weather;
+    weatherSelect.dispatchEvent(new Event("change", { bubbles: true }));
+    timeSelect.value = time;
+    timeSelect.dispatchEvent(new Event("change", { bubbles: true }));
+    return true;
+  },
+  setPreviewDate(value) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(value) ||
+        Number.isNaN(new Date(`${value}T12:00:00`).getTime())) return false;
+    document.documentElement.dataset.nookPreviewDate = value;
+    document.dispatchEvent(new Event("visibilitychange"));
+    return true;
+  },
 };
+if (atmosphereDemo || christmasLightingDemo) {
+  const startDemo = () => {
+    if (!document.querySelector("#nookScreen.active")) return false;
+    let phase = 0;
+    let timer;
+    const advance = () => {
+      if (!document.querySelector("#nookScreen.active")) return;
+      if (document.visibilityState === "hidden") {
+        timer = setTimeout(advance, 1000);
+        return;
+      }
+       const time = christmasLightingDemo
+         ? (phase === 0 ? "sunset" : "night")
+         : (phase === 0 ? "afternoon" : "night");
+       window.__mobileLayoutTest.setAtmospherePreview(time, "clear");
+      phase = (phase + 1) % 2;
+      timer = setTimeout(advance, 6500);
+    };
+    advance();
+    return true;
+  };
+  if (!startDemo()) {
+    const nook = document.querySelector("#nookScreen");
+    if (nook) {
+      const observer = new MutationObserver(() => {
+        if (startDemo()) observer.disconnect();
+      });
+      observer.observe(nook, { attributes: true, attributeFilter: ["class"] });
+      setTimeout(() => observer.disconnect(), 120000);
+    }
+  }
+}
 const subscriptions = new Set();
 let authCallback;
 try {
@@ -199,6 +342,15 @@ export async function update(reference, patch) {
     keys.length === 1 && keys[0] === "currentlyReadingBookId" &&
     (patch.currentlyReadingBookId === "" ||
       Object.hasOwn(records.users[uid].library, patch.currentlyReadingBookId));
+  const personalProgressMatch = reference.path.match(new RegExp(`^users/${uid}/library/([A-Za-z0-9_-]+)$`));
+  const personalProgressUpdate = Boolean(personalProgressMatch) &&
+    Object.hasOwn(records.users[uid].library, personalProgressMatch[1]) &&
+    keys.every(key => ["currentPage", "totalPages", "lengthCount", "lengthType", "progressUpdatedAt"].includes(key));
+  if (personalProgressUpdate && auth.currentUser?.uid === uid && auth.currentUser?.emailVerified === true) {
+    Object.assign(records.users[uid].library[personalProgressMatch[1]], structuredClone(patch));
+    notify(reference.path);
+    return;
+  }
   if (!currentBookUpdate || auth.currentUser?.uid !== uid ||
       auth.currentUser?.emailVerified !== true) {
     throw new Error("Unexpected write during local Shelf of Fate test");
@@ -217,7 +369,25 @@ export async function signOut() {
 export const browserLocalPersistence = {};
 export const setPersistence = async () => {};
 function forbidden() { throw new Error("Mutation/auth action is outside this local layout test"); }
-export const set = forbidden;
+export async function set(reference, value) {
+  if (reference.path !== `users/${uid}/readerProfile/annualGoal` ||
+      auth.currentUser?.uid !== uid || auth.currentUser?.emailVerified !== true) {
+    return forbidden();
+  }
+  if (value === null) {
+    writeAt(reference.path, null, true);
+  } else {
+    if (!value || typeof value !== "object" ||
+        !Number.isInteger(value.year) || value.year < 2000 || value.year > 2100 ||
+        !Number.isInteger(value.target) || value.target < 1 || value.target > 500 ||
+        typeof value.updatedAt !== "number" || value.updatedAt < 0) {
+      throw new Error("Invalid annualGoal payload");
+    }
+    writeAt(reference.path, value);
+  }
+  window.__mobileLayoutTest.writes.push({ path: reference.path, operation: "set", value: structuredClone(value) });
+  notify(reference.path);
+}
 export const push = forbidden;
 export async function remove(reference) {
   if (!new RegExp(`^users/${uid}/bookmarks/[A-Za-z0-9_-]+$`).test(reference.path)) {

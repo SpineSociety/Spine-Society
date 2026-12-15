@@ -35,6 +35,7 @@
 <link rel="stylesheet" href="reader-host.css">
 <link rel="stylesheet" href="library-restoration.css">
 <link rel="stylesheet" href="living-nook.css">
+<link rel="stylesheet" href="living-nook-atmosphere.css">
 <link rel="stylesheet" href="my-library-integration.css">
 <link rel="stylesheet" href="discovery-room-integration.css">
 <link rel="stylesheet" href="shelf-of-fate.css">
@@ -1107,6 +1108,7 @@
 
 </div>
 
+<div id="nookAtmosphere" class="nook-atmosphere" aria-hidden="true"></div>
 <div id="mainApp" style="display:none;">
         <section id="nookScreen" class="screen active phase4b1-nook-view living-nook" aria-labelledby="phase4b1-nook-title">
           <header class="phase4b1-brandbar living-nook-masthead">
@@ -1117,20 +1119,40 @@
                 <div class="living-nook-brand-sub">A private reading refuge</div>
               </div>
             </div>
+            <div class="nook-notifications">
+              <button type="button" id="nookNotificationBell" class="nook-notification-bell" aria-label="Notifications" aria-expanded="false" aria-controls="nookNotificationPanel">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.2v1.3"/><path d="M6.6 16.4V11a5.4 5.4 0 0 1 10.8 0v5.4l1.7 1.9H4.9z"/><path d="M10 20.1a2.1 2.1 0 0 0 4 0"/><path d="M8.6 9.6a3.6 3.6 0 0 1 2.2-2.6" opacity=".55"/></svg>
+                <span class="nook-notification-dot" aria-hidden="true"></span>
+              </button>
+              <div id="nookNotificationPanel" class="nook-notification-panel" role="region" aria-label="Notifications" hidden>
+                <p class="living-nook-kicker">Notes for you</p>
+                <ul data-nook-notifications><li>All quiet. You have no new notifications.</li></ul>
+              </div>
+            </div>
           </header>
 
           <header class="phase4b1-nook-intro living-nook-welcome">
             <div class="phase4b1-nook-intro-copy living-nook-room-welcome">
               <p class="living-nook-kicker">A little room of your own</p>
-              <h1 id="phase4b1-nook-title">Welcome to<br /><em>your Nook.</em></h1>
-              <p class="living-nook-welcome-copy">Rain at the window. A story within reach. Stay awhile.</p>
+              <h1 id="phase4b1-nook-title">Welcome back, <br /><em id="nookReaderName">Reader</em></h1>
+              <p class="living-nook-welcome-copy">A story within reach. Stay awhile.</p>
               <p class="living-nook-private-mark">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2"></rect><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 4v3"></path></svg>
                 <span>Your private reading corner</span>
               </p>
-              <p class="phase4b1-nook-greeting living-nook-greeting">Good evening, <span id="nookReaderName">Reader</span>.</p>
             </div>
           </header>
+
+          <section id="nookJourney" class="nook-journey" aria-labelledby="nookJourneyTitle">
+            <div class="living-nook-section-heading">
+              <div>
+                <p class="living-nook-kicker">At a glance</p>
+                <h2 id="nookJourneyTitle">Your Reading Journey</h2>
+              </div>
+            </div>
+            <div id="nookJourneyStats" class="nook-journey-stats" aria-live="polite"></div>
+            <p class="nook-journey-empty" hidden>Your journey begins with a single book. Add one to My Collection and it will be counted here.</p>
+          </section>
 
           <section class="phase4b1-nook-home" aria-label="Your personal reading nook">
             <section class="nook-collection-section phase4b1-nook-card living-nook-shelf" aria-labelledby="phase4b1-shelf-heading">
@@ -1161,20 +1183,13 @@
                 <h2 id="nook-circles-title">Your Circles</h2>
                 <p class="nook-section-subtitle">Small company for good stories.</p>
               </div>
-              <button
-                type="button"
-                class="nook-create-join-btn"
-                onclick="toggleNookCircleForm()"
-                aria-expanded="false"
-                id="nookCircleToggle"
-              ><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg><span>Create or join</span></button>
             </div>
             <article class="society-lounge-portal" aria-labelledby="societyLoungePortalTitle">
               <div class="society-lounge-portal-art" aria-hidden="true"></div>
               <div class="society-lounge-portal-copy">
                 <p class="lr-kicker">A little company, just beyond the door</p>
                 <h2 id="societyLoungePortalTitle">The Society Lounge</h2>
-                <p>Come in from the rain. There is always room for one more reader.</p>
+                <p>There is always room for one more reader.</p>
                 <div class="society-lounge-counts">
                   <span><strong id="societyLoungeCircleCount">0</strong> reading circles</span>
                   <i aria-hidden="true"></i>
@@ -1183,26 +1198,6 @@
                 <button class="society-lounge-enter" type="button" onclick="showScreen('societyLounge')">Enter the Lounge →</button>
               </div>
             </article>
-            <div id="nookCircleForm" class="nook-circle-form">
-              <div class="nook-circle-form-section">
-                <label for="newClubName">Create a Circle</label>
-                <input id="newClubName" placeholder="New circle name" />
-                <button onclick="createClub()">Create Circle</button>
-              </div>
-              <div class="nook-circle-form-divider"><span>or</span></div>
-              <div class="nook-circle-form-section">
-                <label for="joinClubId">Find a Circle</label>
-                <input id="joinClubId" placeholder="Paste invite code or link" />
-                <button class="secondary" onclick="joinClubFromInput()">Check Circle</button>
-                <div id="circleAccessStatus" class="circle-access-status" role="status" aria-live="polite" hidden></div>
-              </div>
-            </div>
-            <div id="nookCircleInvitationTarget">
-              <div id="circleInvitationInbox" class="circle-invitation-inbox" aria-live="polite"></div>
-            </div>
-            <div id="circleLeaveStatus" class="circle-access-status" aria-live="polite" hidden></div>
-            <div class="nook-circle-count"><span id="clubCount" class="small"></span></div>
-            <div id="clubList"><p class="status">Loading circles...</p></div>
           </section>
         </section>
 
@@ -1227,8 +1222,24 @@
       <section aria-labelledby="societyLoungeCirclesHeading">
         <div class="society-lounge-section-head">
           <div><p>My Reading Circles</p><h2 id="societyLoungeCirclesHeading">Your Circles</h2><span class="society-lounge-section-caption">Small company for good stories.</span></div>
-          <button type="button" class="society-lounge-action-button" onclick="showScreen('nook'); setTimeout(() => toggleNookCircleForm(), 0)"><span aria-hidden="true">+</span> Create or join</button>
+          <button type="button" id="societyLoungeCircleToggle" class="society-lounge-action-button" onclick="toggleNookCircleForm()" aria-expanded="false"><span aria-hidden="true">+</span> Create or join</button>
         </div>
+            <div id="nookCircleForm" class="nook-circle-form">
+          <div class="nook-circle-form-section">
+            <label for="newClubName">Create a Circle</label>
+            <input id="newClubName" placeholder="New circle name" />
+            <button onclick="createClub()">Create Circle</button>
+          </div>
+          <div class="nook-circle-form-divider"><span>or</span></div>
+          <div class="nook-circle-form-section">
+            <label for="joinClubId">Find a Circle</label>
+            <input id="joinClubId" placeholder="Paste invite code or link" />
+            <button class="secondary" onclick="joinClubFromInput()">Check Circle</button>
+            <div id="circleAccessStatus" class="circle-access-status" role="status" aria-live="polite" hidden></div>
+          </div>
+        </div>
+
+        <div id="circleLeaveStatus" class="circle-access-status" aria-live="polite" hidden></div>
         <div id="societyLoungeCircleList" class="society-lounge-circles">
           <p class="society-lounge-empty">Your reading circles will appear here.</p>
         </div>
@@ -1237,8 +1248,12 @@
             <div><p>A note for you</p><h2>Invitations</h2></div>
             <span id="societyLoungeInvitationCountLabel" class="cr-caption">0 waiting</span>
           </div>
-          <div id="societyLoungeInvitationTarget" aria-live="polite"></div>
+          <div id="societyLoungeInvitationTarget" aria-live="polite">
+            <div id="circleInvitationInbox" class="circle-invitation-inbox" aria-live="polite"></div>
+          </div>
         </section>
+        <div class="nook-circle-count" hidden><span id="clubCount" class="small"></span></div>
+        <div id="clubList" hidden><p class="status">Loading circles...</p></div>
       </section>
     </div>
   </div>
@@ -1656,6 +1671,24 @@
 
 <section id="profileScreen" class="screen">
 <div id="goldenReaderHost"></div>
+<section id="nookAtmosphereSettings" class="nook-atmosphere-settings" aria-labelledby="nookAtmosphereSettingsTitle">
+  <p class="nook-settings-kicker">Reader Settings</p>
+  <h2 id="nookAtmosphereSettingsTitle">Nook Atmosphere</h2>
+  <p class="nook-settings-intro">Choose what you see through the Nook window. These choices are kept on this device only.</p>
+  <p id="nookAtmosphereStatus" class="nook-settings-status" role="status"></p>
+  <p id="nookAtmosphereMessage" class="nook-settings-message" role="status" hidden></p>
+  <label class="nook-switch"><input type="checkbox" role="switch" id="nookLiveWeather"><span><strong>Live Weather</strong><small>Match the window to the weather where you are.</small></span></label>
+  <div id="nookLocationConsent" class="nook-location-consent" hidden>
+    <p><strong>Share your approximate location?</strong></p>
+    <p>Your browser will ask for your location once. It is rounded to about 1 km and sent only to the Norwegian Meteorological Institute (MET Norway) to look up the forecast. It is never saved to your Spine Society account, and forecasts are kept on this device for up to two hours.</p>
+    <div><button type="button" id="nookLocationAllow">Allow location</button><button type="button" id="nookLocationDecline" class="secondary">Not now</button></div>
+  </div>
+  <label class="nook-select"><span>Window weather</span><select id="nookManualWeather"></select></label>
+  <label class="nook-switch"><input type="checkbox" role="switch" id="nookDayNight"><span><strong>Day and Night</strong><small>Follow morning, afternoon, sunset and night from your clock.</small></span></label>
+  <label class="nook-select"><span>Time of day</span><select id="nookManualTime"></select></label>
+  <label class="nook-switch"><input type="checkbox" role="switch" id="nookHolidayThemes"><span><strong>Holiday Themes</strong><small>Add subtle seasonal decorations to the room.</small></span></label>
+  <p id="nookWeatherCredit" class="nook-settings-credit" hidden>Weather data from <a href="https://api.met.no/" target="_blank" rel="noopener">MET Norway</a>, licensed under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>.</p>
+</section>
 <div id="readerAccountActions" class="reader-account-actions">
   <button type="button" id="readerLogoutButton" aria-label="Log out of The Spine Society">
     Log Out

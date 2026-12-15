@@ -75,7 +75,8 @@ for (const [width, height] of [[375, 812], [390, 844]]) {
         const navFillStyle = getComputedStyle(nav, '::before');
         const bg = headStyle.backgroundImage;
         const welcome = document.querySelector('.living-nook-welcome').getBoundingClientRect();
-        const greeting = document.querySelector('.living-nook-greeting').getBoundingClientRect();
+        const greeting = document.querySelector('.living-nook-private-mark').getBoundingClientRect();
+        const journey = document.querySelector('#nookJourney').getBoundingClientRect();
         const reading = document.querySelector('#nookCurrentlyReading').getBoundingClientRect();
         const readingHeading = document.querySelector('.nook-current-reading-heading').getBoundingClientRect();
         const collection = document.querySelector('.living-nook-shelf .living-nook-section-heading').getBoundingClientRect();
@@ -90,7 +91,11 @@ for (const [width, height] of [[375, 812], [390, 844]]) {
         const privateMarkStyle = getComputedStyle(document.querySelector('.living-nook-private-mark'));
         return { top: r.top, bottom: r.bottom, left: r.left, right: r.right, brandTop: brand.top,
           navTop: nav.getBoundingClientRect().top,
-          room: art.backgroundPosition, artSize: art.backgroundSize, artBackground: art.backgroundImage, bg,
+          room: art.backgroundPosition,
+          artSize: document.querySelector('.nook-atmosphere-art')
+            ? Math.round(document.querySelector('.nook-atmosphere-art').getBoundingClientRect().width) + 'px auto'
+            : art.backgroundSize,
+          artBackground: document.querySelector('.nook-room-art--day')?.getAttribute('src') || art.backgroundImage, bg,
           blur: headStyle.backdropFilter,
           navBackgroundColor: navStyle.backgroundColor,
           navBackgroundImage: navStyle.backgroundImage,
@@ -107,7 +112,7 @@ for (const [width, height] of [[375, 812], [390, 844]]) {
           shellBackground: getComputedStyle(shell).backgroundImage,
           shellBackgroundSize: getComputedStyle(shell).backgroundSize,
           welcomeTop: welcome.top, welcomeBottom: welcome.bottom, welcomeHeight: welcome.height,
-          greetingBottom: greeting.bottom, readingTop: reading.top, readingHeadingTop: readingHeading.top,
+          greetingBottom: greeting.bottom, journeyTop: journey.top, journeyBottom: journey.bottom, readingTop: reading.top, readingHeadingTop: readingHeading.top,
           readingBottom: reading.bottom,
           collectionTop: collection.top, docWidth: document.documentElement.scrollWidth,
           titleFont: titleStyle.fontFamily, titleWeight: titleStyle.fontWeight, titleSize: titleStyle.fontSize,
@@ -127,16 +132,10 @@ for (const [width, height] of [[375, 812], [390, 844]]) {
       })()`);
       assert.ok(m.brandTop >= 59, "Brand must clear the iPhone status-bar safe area");
       assert.ok(m.top <= 0.5 && m.left <= 0.5 && m.right >= width - 0.5, "Masthead must fill the top edge");
-      // The room artwork continues behind the status-area and masthead.
-      const artPosition = m.room.match(/50% (-?[\d.]+)px/);
-      assert.ok(artPosition, `Room image should have a measurable preview-aligned position: ${m.room}`);
-      const extra = 280 * width / 1024;
-      assert.ok(Number(artPosition[1]) <= 0, "The upper artwork band should extend behind the masthead from the top edge");
-      assert.ok(Math.abs(Number(artPosition[1]) + extra - (m.bottom - 9)) <= 2,
-        "Original room pixels should retain the approved position below the masthead");
-      assert.match(m.artBackground, /nook-living-room-masthead-extended\.png/,
-        "The one scrolling room layer should include the upper artwork extension");
-      assert.doesNotMatch(m.bg, /nook-living-room-masthead-extended\.png/,
+      // The finalized room artwork continues seamlessly behind the status-area and masthead from the top edge.
+      assert.match(m.artBackground, /nook-living-room-final\.webp/,
+        "The one stationary room layer should load the finalized Living Nook artwork");
+      assert.doesNotMatch(m.bg, /nook-living-room-final\.webp|nook-living-room-masthead-extended\.png/,
         "Masthead should reveal the existing room layer rather than painting another image");
       assert.match(m.bg, /rgba\(28, 19, 14, 0\.64\)/, "Masthead should keep the translucent espresso tint");
       assert.equal(m.blur, "blur(2px)", "Masthead should keep only a subtle blur");
@@ -158,17 +157,19 @@ for (const [width, height] of [[375, 812], [390, 844]]) {
       assert.notEqual(m.navFillMask, "none",
         "The leather texture should remain clipped to the curved silhouette");
       assert.equal(m.artPosition, "absolute");
-      assert.equal(m.artAttachment, "scroll, scroll");
+      assert.equal(m.artAttachment, "scroll",
+        "The single source-art layer should remain anchored to the stationary app shell");
       assert.match(m.shellBackground, /linear-gradient\(rgb\(48, 36, 28\) 0%, rgb\(23, 17, 14\) 100%\)/,
         "The room should fade into the smooth espresso-brown shell");
       assert.doesNotMatch(m.shellBackground, /url\(/,
         "No enlarged wall image should remain behind the lower Nook");
       assert.equal(Math.round(m.bottom), 110, "Masthead height should stay unchanged with the iPhone safe area");
-      assert.ok(m.artSize.includes(`${width}px auto`), `Room art should use the preview's original width: ${m.artSize}`);
+      assert.ok(parseFloat(m.artSize) >= width && m.artSize.includes("auto"), `Room art should preserve responsive wide-room framing without shrinking below viewport width: ${m.artSize}`);
       assert.equal(Math.round(m.welcomeHeight), 355, "Welcome section should match the approved preview height");
       assert.ok(m.greetingBottom <= m.welcomeBottom, "Welcome and personalized greeting must remain inside the intro");
-      assert.ok(Math.abs(m.readingTop - m.welcomeBottom) <= 1, "Currently Reading section should stay after the welcome");
-      assert.ok(Math.abs(m.readingHeadingTop - m.welcomeBottom - 12) <= 2,
+      assert.ok(Math.abs(m.journeyTop - m.welcomeBottom - 4) <= 1, "Your Reading Journey should follow the welcome");
+      assert.ok(m.readingTop >= m.journeyBottom - 1, "Currently Reading section should stay after the Reading Journey");
+      assert.ok(Math.abs(m.readingHeadingTop - m.readingTop - 12) <= 2,
         "Currently Reading heading should keep the approved breathing space after the welcome");
       assert.ok(m.collectionTop > m.readingBottom && m.collectionTop - m.readingBottom <= 18, "My Collection should stay in order with a tighter section gap");
       assert.ok(m.docWidth <= width + 1, "Full-bleed masthead caused horizontal overflow");

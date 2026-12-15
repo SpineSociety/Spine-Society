@@ -33,7 +33,11 @@ test("shared dock changes leave Nook and Reader behavior unchanged outside the m
     if (path === "living-nook.css") {
       actual = actual
         .replaceAll(", #clubScreen.active, #marginaliaScreen.active", "")
-        .replaceAll(", #societyLoungeScreen.active", "");
+        .replaceAll(", #societyLoungeScreen.active", "")
+        .replaceAll("text-shadow: 0 1px 5px rgba(9, 6, 5, .4);", "text-shadow: 0 1px 6px rgba(9, 6, 5, .62);")
+        .replace("text-shadow: 0 2px 10px rgba(9, 6, 5, .42), 0 1px 2px rgba(9, 6, 5, .32);",
+          "text-shadow: 0 2px 12px rgba(9, 6, 5, .64), 0 1px 2px rgba(9, 6, 5, .5);")
+        .replace("text-shadow: 0 1px 6px rgba(9, 6, 5, .45);", "text-shadow: 0 1px 7px rgba(9, 6, 5, .66);");
     }
     assert.equal(actual, baseline(path), `${path} changed outside the approved dock behavior`);
   }
@@ -52,19 +56,36 @@ async function currentFromGit(path) {
 
 test("the approved Nook and main navigation remain unchanged beyond its Society Lounge entrance", async () => {
   const html = await current("index.html"), oldHtml = baseline("index.html");
+  // Living Nook finalization: the welcome, bell, Reading Journey, and
+  // relocating Circle invitations/management to the Lounge are the only
+  // intended Nook markup changes.
   const currentNook = segment(html, '<section id="nookScreen"', '<section id="societyLoungeScreen"')
-    .replace(/<article class="society-lounge-portal"[\s\S]*?<\/article>\s*/, "")
-    .replace(
-      /<div id="nookCircleInvitationTarget">\s*(<div id="circleInvitationInbox"[\s\S]*?<\/div>)\s*<\/div>/,
-      "$1",
-    );
-  assert.equal(currentNook,
-    segment(oldHtml, '<section id="nookScreen"', '<section id="collectionScreen"'));
+    .replace(/\s*<article class="society-lounge-portal"[\s\S]*?<\/article>/, "")
+    .replace(/\s*<div class="nook-notifications">[\s\S]*?<\/div>\s*<\/div>\n(?=\s*<\/header>)/, "\n")
+    .replace(/\s*<section id="nookJourney"[\s\S]*?<\/section>\n/, "\n");
+  const approvedNook = segment(oldHtml, '<section id="nookScreen"', '<section id="collectionScreen"')
+    .replace('<h1 id="phase4b1-nook-title">Welcome to<br /><em>your Nook.</em></h1>',
+      '<h1 id="phase4b1-nook-title">Welcome back, <br /><em id="nookReaderName">Reader</em></h1>')
+    .replace("Rain at the window. A story within reach. Stay awhile.", "A story within reach. Stay awhile.")
+    .replace(/\s*<p class="phase4b1-nook-greeting living-nook-greeting">[\s\S]*?<\/p>/, "")
+    .replace(/\s*<button\s+type="button"\s+class="nook-create-join-btn"[\s\S]*?<\/button>/, "")
+    .replace(/\s*<div id="nookCircleForm"[\s\S]*?<div id="circleAccessStatus"[^>]*><\/div>\s*<\/div>\s*<\/div>/, "")
+    .replace(/\s*<div id="circleInvitationInbox"[^>]*><\/div>/, "")
+    .replace(/\s*<div id="circleLeaveStatus"[^>]*><\/div>/, "")
+    .replace(/\s*<div class="nook-circle-count"><span id="clubCount"[^>]*><\/span><\/div>/, "")
+    .replace(/\s*<div id="clubList"><p class="status">Loading circles\.\.\.<\/p><\/div>/, "");
+  assert.equal(currentNook, approvedNook);
+  assert.match(html, /A LITTLE ROOM OF YOUR OWN|A little room of your own/);
+  assert.doesNotMatch(segment(html, '<section id="nookScreen"', '<section id="societyLoungeScreen"'), /rain/i);
+  assert.match(segment(html, '<section id="societyLoungeScreen"', '</section>\n\n<section'),
+    /id="societyLoungeCircleToggle"/);
+  assert.match(html, /<section id="societyLoungeScreen"[\s\S]*id="nookCircleForm"/);
   assert.match(segment(html, '<section id="nookScreen"', '<section id="societyLoungeScreen"'),
     /class="society-lounge-portal"/);
   assert.equal(segment(html, '<nav id="mainNav"', '</nav>'), segment(oldHtml, '<nav id="mainNav"', '</nav>'));
   // Auth entry artwork, SDK configuration, photo controls and bindings remain.
-  assert.equal(segment(html, '<div id="authScreen"', '<section id="nookScreen"'),
+  assert.equal(segment(html, '<div id="authScreen"', '<section id="nookScreen"')
+      .replace('<div id="nookAtmosphere" class="nook-atmosphere" aria-hidden="true"></div>\n', ""),
     segment(oldHtml, '<div id="authScreen"', '<section id="nookScreen"'));
   assert.match(html, /id="phase3g-collection-title">My Library/);
   assert.match(html, /data-library-view="collection"/);
