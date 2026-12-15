@@ -4076,6 +4076,14 @@ document.addEventListener("keydown", event => {
 nookAtmosphere = createNookAtmosphere({
   layer: document.getElementById("nookAtmosphere"),
   settings: document.getElementById("nookAtmosphereSettings"),
+  clock: () => {
+    const previewDate = document.documentElement.dataset.nookPreviewDate;
+    if (previewDate) {
+      const date = new Date(`${previewDate}T12:00:00`);
+      if (Number.isFinite(date.getTime())) return date;
+    }
+    return new Date();
+  },
 });
 nookAtmosphere.refreshWeather();
 setInterval(() => {

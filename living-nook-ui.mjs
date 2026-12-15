@@ -2,7 +2,7 @@
 import {
   WEATHER_OPTIONS, TIME_OPTIONS, loadPreferences, savePreferences, readWeatherCache,
   clearWeatherCache, resolveAtmosphere, fetchWeather, requestApproximatePosition,
-  describeAtmosphere, progressText,
+  describeAtmosphere, progressText, nextLocalMidnight,
 } from "./living-nook.mjs";
 
 // Code-drawn seasonal accents (original vector shapes authored for this app).
@@ -21,6 +21,24 @@ const DECOR = {
       ${[0,50,100,160,210,260,310].map(a=>`<circle cx="${50+31*Math.cos(a*Math.PI/180)}" cy="${48+31*Math.sin(a*Math.PI/180)}" r="2.6" fill="#8e2229"/>`).join("")}
       <path d="M50 78 l-13 26 l13 -8 l13 8z" fill="#7d1f24"/><circle cx="50" cy="79" r="5" fill="#8e2229"/>
     </svg>`,
+  christmas: `
+    <img class="nook-christmas-art" src="assets/nook-christmas-decorations.svg" alt="" width="1448" height="1086" decoding="async">
+    <div class="nook-christmas-lighting">
+      <div class="nook-xmas-bulbs" aria-hidden="true">
+        ${[
+          [77.6,31.7],[75.7,34.9],[79.4,35.4],[73.8,39.4],[80.8,40.3],
+          [72.3,44.4],[82.1,45.2],[75.1,48.5],[79.8,50.2],[70.8,52.7],
+          [83.3,54.1],[73.6,57.3],[80.5,59.5],[69.9,62.1],[84.2,63.3],
+          [75.8,66.1],[79.7,68.8],[72.2,70.6],[82.6,72.1],[77.3,74.2],
+          [74.9,41.2],[78.6,45.8],[71.8,56.1],[81.7,61.7],[76.9,54.6],
+          [85.1,68.4],
+        ].map(([x,y],i) => `<i class="nook-xmas-bulb" style="--x:${x}%;--y:${y}%;--i:${i};--duration:${3.8 + (i % 5) * .52}s;--offset:${i * -.41}s" aria-hidden="true"></i>`).join("")}
+      </div>
+      <i class="nook-xmas-star-glow" aria-hidden="true"></i>
+      <i class="nook-xmas-candle-glow" aria-hidden="true"></i>
+      <i class="nook-xmas-flame" aria-hidden="true"></i>
+      <i class="nook-xmas-reflections" aria-hidden="true"></i>
+    </div>`,
   autumn: `
     <svg class="nook-decor nook-decor-garland" viewBox="0 0 320 120" preserveAspectRatio="none" aria-hidden="true">
       <path d="M6 112 C 20 30, 110 4, 160 4 C 210 4, 300 30, 314 112" fill="none" stroke="#5a3a1e" stroke-width="3"/>
@@ -146,7 +164,14 @@ export function renderAtmosphereLayer(layer, scene) {
   if (decor && decor.dataset.holiday !== (scene.holiday || "none")) {
     decor.dataset.holiday = scene.holiday || "none";
     const sillSlot = decor.querySelector('[data-decor-slot="window-sill"]');
-    if (sillSlot) sillSlot.innerHTML = scene.holiday ? DECOR[scene.holiday] || "" : "";
+    const rightFloor = decor.querySelector('[data-decor-slot="right-floor"]');
+    const rightWall = decor.querySelector('[data-decor-slot="right-wall"]');
+    if (sillSlot) sillSlot.innerHTML = scene.holiday && scene.holiday !== "christmas" ? DECOR[scene.holiday] || "" : "";
+    if (rightFloor) {
+      rightFloor.dataset.decor = scene.holiday === "christmas" ? "christmas" : "seasonal";
+      rightFloor.innerHTML = scene.holiday === "christmas" ? DECOR.christmas : "";
+    }
+    if (rightWall) rightWall.innerHTML = "";
   }
 }
 
@@ -160,12 +185,31 @@ export function createNookAtmosphere({
 }) {
   let preferences = loadPreferences(storage);
   let refreshing = null;
+  let calendarTimer = null;
   let notice = "";
   const el = id => settings?.querySelector(`#${id}`);
   const syncMotionVisibility = () => {
     if (layer) layer.dataset.pageHidden = globalThis.document?.visibilityState === "hidden" ? "true" : "false";
   };
-  globalThis.document?.addEventListener("visibilitychange", syncMotionVisibility, { passive: true });
+  function scheduleCalendarRefresh() {
+    if (calendarTimer !== null) globalThis.clearTimeout(calendarTimer);
+    const now = clock();
+    const next = nextLocalMidnight(now);
+    const delay = Math.max(1000, next.getTime() - now.getTime() + 50);
+    calendarTimer = globalThis.setTimeout(() => {
+      calendarTimer = null;
+      apply();
+      scheduleCalendarRefresh();
+    }, delay);
+  }
+  const handleVisibilityChange = () => {
+    syncMotionVisibility();
+    if (globalThis.document?.visibilityState !== "hidden") {
+      apply();
+      scheduleCalendarRefresh();
+    }
+  };
+  globalThis.document?.addEventListener("visibilitychange", handleVisibilityChange, { passive: true });
   syncMotionVisibility();
 
   function scene() {
@@ -284,9 +328,14 @@ export function createNookAtmosphere({
   }
 
   apply();
+  scheduleCalendarRefresh();
   return {
     apply,
     refreshWeather,
+    destroy() {
+      if (calendarTimer !== null) globalThis.clearTimeout(calendarTimer);
+      globalThis.document?.removeEventListener("visibilitychange", handleVisibilityChange);
+    },
     get preferences() { return { ...preferences }; },
   };
 }

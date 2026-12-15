@@ -11,11 +11,18 @@ const goalTarget = Number(params.get("goal") || 0);
 const previewTime = params.get("time");
 const previewWeather = params.get("weather");
 const previewAtmosphere = params.get("atmosphere");
+const previewDate = params.get("date");
 const atmosphereDemo = params.get("demo") === "day-to-night";
+const christmasLightingDemo = params.get("demo") === "christmas-sunset-to-night";
+if (previewDate && /^\d{4}-\d{2}-\d{2}$/.test(previewDate) &&
+    !Number.isNaN(new Date(`${previewDate}T12:00:00`).getTime())) {
+  document.documentElement.dataset.nookPreviewDate = previewDate;
+}
 if (previewAtmosphere === "original") {
   document.documentElement.dataset.nookAtmospherePreview = "original";
 }
-if (previewTime || previewWeather || previewAtmosphere === "original" || atmosphereDemo) {
+if (previewTime || previewWeather || previewAtmosphere === "original" || atmosphereDemo ||
+    christmasLightingDemo || previewDate || params.has("holidays")) {
   try {
     const allowedTimes = new Set(["morning", "afternoon", "sunset", "night"]);
     const allowedWeathers = new Set(["clear", "partly-cloudy", "overcast", "rain", "snow", "fog"]);
@@ -23,9 +30,10 @@ if (previewTime || previewWeather || previewAtmosphere === "original" || atmosph
     const next = {
       liveWeather: false,
       dayNight: false,
-      holidays: false,
+      holidays: params.get("holidays") !== "off",
       time: previewAtmosphere === "original" || atmosphereDemo
         ? "afternoon"
+        : christmasLightingDemo ? "sunset"
         : (allowedTimes.has(previewTime) ? previewTime : (existing.time || "afternoon")),
       weather: allowedWeathers.has(previewWeather) ? previewWeather : (existing.weather || "clear"),
     };
@@ -225,8 +233,15 @@ window.__mobileLayoutTest = {
     timeSelect.dispatchEvent(new Event("change", { bubbles: true }));
     return true;
   },
+  setPreviewDate(value) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(value) ||
+        Number.isNaN(new Date(`${value}T12:00:00`).getTime())) return false;
+    document.documentElement.dataset.nookPreviewDate = value;
+    document.dispatchEvent(new Event("visibilitychange"));
+    return true;
+  },
 };
-if (atmosphereDemo) {
+if (atmosphereDemo || christmasLightingDemo) {
   const startDemo = () => {
     if (!document.querySelector("#nookScreen.active")) return false;
     let phase = 0;
@@ -237,7 +252,10 @@ if (atmosphereDemo) {
         timer = setTimeout(advance, 1000);
         return;
       }
-      window.__mobileLayoutTest.setAtmospherePreview(phase === 0 ? "afternoon" : "night", "clear");
+       const time = christmasLightingDemo
+         ? (phase === 0 ? "sunset" : "night")
+         : (phase === 0 ? "afternoon" : "night");
+       window.__mobileLayoutTest.setAtmospherePreview(time, "clear");
       phase = (phase + 1) % 2;
       timer = setTimeout(advance, 6500);
     };

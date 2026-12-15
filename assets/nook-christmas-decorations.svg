@@ -1,0 +1,138 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1448" height="1086" viewBox="0 0 1448 1086" role="img" aria-label="Antique Christmas tree, wrapped presents, and candle lantern">
+  <defs>
+    <linearGradient id="pine" x1="0" x2="1" y1="0" y2="1">
+      <stop offset="0" stop-color="#53654b"/>
+      <stop offset=".42" stop-color="#304435"/>
+      <stop offset="1" stop-color="#1d3028"/>
+    </linearGradient>
+    <linearGradient id="pineLight" x1="0" x2="1" y1="0" y2="1">
+      <stop offset="0" stop-color="#748064"/>
+      <stop offset=".5" stop-color="#4b5e47"/>
+      <stop offset="1" stop-color="#314538"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="0" x2="1" y1="0" y2="1">
+      <stop offset="0" stop-color="#f6e4b7"/>
+      <stop offset=".45" stop-color="#c5a36c"/>
+      <stop offset="1" stop-color="#81643d"/>
+    </linearGradient>
+    <linearGradient id="ribbon" x1="0" x2="1" y1="0" y2="1">
+      <stop offset="0" stop-color="#853b41"/>
+      <stop offset=".55" stop-color="#60272f"/>
+      <stop offset="1" stop-color="#421e27"/>
+    </linearGradient>
+    <linearGradient id="kraft" x1="0" x2="1" y1="0" y2="1">
+      <stop offset="0" stop-color="#c6a87b"/>
+      <stop offset="1" stop-color="#8d704e"/>
+    </linearGradient>
+    <radialGradient id="candle" cx=".45" cy=".28">
+      <stop offset="0" stop-color="#fff6d9"/>
+      <stop offset=".58" stop-color="#efdba9"/>
+      <stop offset="1" stop-color="#b89c69"/>
+    </radialGradient>
+    <filter id="softShadow" x="-.4" y="-.4" width="1.8" height="1.8">
+      <feGaussianBlur stdDeviation="10"/>
+    </filter>
+    <g id="bow">
+      <path d="M0 0 C-32-38-73-28-63-5 C-54 13-24 14 0 2 C24 14 54 13 63-5 C73-28 32-38 0 0Z" fill="url(#ribbon)" stroke="#a56b65" stroke-width="2"/>
+      <path d="M0 1 C-28-18-49-22-56-10 M0 1 C28-18 49-22 56-10" fill="none" stroke="#c08b80" stroke-width="3" opacity=".45"/>
+      <path d="M-3 2 C-18 25-31 48-27 68 L-4 52 L12 76 C20 46 12 22 3 3Z" fill="url(#ribbon)" stroke="#a56b65" stroke-width="2"/>
+      <path d="M-2 9 C-10 28-17 41-21 54" fill="none" stroke="#c08b80" stroke-width="3" opacity=".4"/>
+      <ellipse cx="0" cy="1" rx="10" ry="8" fill="#7c3038" stroke="#bd8277" stroke-width="2"/>
+    </g>
+    <g id="bauble">
+      <path d="M-4-13v-8h8v8" fill="none" stroke="#a58a58" stroke-width="3"/>
+      <circle r="15" fill="url(#gold)" stroke="#f3e4be" stroke-width="1.5"/>
+      <ellipse cx="-5" cy="-6" rx="4" ry="7" fill="#fff8e6" opacity=".48"/>
+      <path d="M-9 8q9 5 18-1" fill="none" stroke="#8f7048" stroke-width="1.5" opacity=".6"/>
+    </g>
+    <g id="pineBough" fill="none" stroke-linecap="round">
+      <path d="M0 0 Q45 4 108 18" stroke="#263a2e" stroke-width="11"/>
+      <path d="M20 4l-20-13 M34 6l-16-19 M50 9l-11-22 M66 12l-5-23 M82 14l2-21 M97 16l11-18 M27 6l-22 7 M45 8l-20 13 M63 11l-13 17 M80 13l-4 19 M96 16l7 23" stroke="#617254" stroke-width="4"/>
+      <path d="M4-8l-11-4 M19-12l-10-7 M39-15l-8-8 M61-11l-2-9 M85-7l7-9 M6 13l-12 6 M25 18l-9 8 M51 25l-3 10 M77 30l2 9 M102 36l11 6" stroke="#839074" stroke-width="2.3" opacity=".76"/>
+    </g>
+  </defs>
+
+  <!-- Contact shadow keeps the whole stationary arrangement grounded. -->
+  <ellipse cx="1138" cy="866" rx="203" ry="27" fill="#291f17" opacity=".28" filter="url(#softShadow)"/>
+
+  <!-- Old-fashioned illuminated star, with its steady glow supplied by CSS. -->
+  <path d="M1133 216l8 25 24-13-14 23 26 6-27 5 15 23-24-13-8 27-6-27-25 13 15-23-27-5 26-6-14-23 24 13z"
+        fill="#b69b65" stroke="#e2d0a4" stroke-width="3"/>
+  <circle cx="1133" cy="260" r="5" fill="#ead9ad"/>
+  <path d="M1133 282v26" stroke="#917447" stroke-width="5" stroke-linecap="round"/>
+
+  <!-- Evergreen silhouette and individually drawn bough tiers. -->
+  <path d="M1132 292
+    C1111 333 1084 351 1059 389 C1028 432 1008 449 986 489
+    C1010 478 1035 476 1055 470 C1024 506 994 529 965 573
+    C1000 558 1032 551 1061 541 C1026 579 1000 607 972 655
+    C1015 632 1048 620 1081 608 C1044 654 1018 692 994 737
+    C1043 711 1084 704 1110 692 C1096 737 1080 770 1062 801
+    L1201 801 C1183 770 1167 737 1154 692 C1180 704 1221 711 1270 737
+    C1246 692 1220 654 1183 608 C1216 620 1249 632 1292 655
+    C1264 607 1238 579 1203 541 C1232 551 1264 558 1299 573
+    C1270 529 1240 506 1209 470 C1229 476 1254 478 1278 489
+    C1256 449 1236 432 1205 389 C1180 351 1153 333 1132 292Z"
+    fill="url(#pine)" stroke="#263a2d" stroke-width="5" stroke-linejoin="round"/>
+  <g opacity=".96">
+    <use href="#pineBough" transform="translate(1131 341) rotate(180) scale(.78)"/>
+    <use href="#pineBough" transform="translate(1135 380) scale(-.86 .86)"/>
+    <use href="#pineBough" transform="translate(1130 429) rotate(180) scale(1.02)"/>
+    <use href="#pineBough" transform="translate(1134 479) scale(-1.08 1.08)"/>
+    <use href="#pineBough" transform="translate(1130 530) rotate(180) scale(1.18)"/>
+    <use href="#pineBough" transform="translate(1135 583) scale(-1.27 1.27)"/>
+    <use href="#pineBough" transform="translate(1130 637) rotate(180) scale(1.34)"/>
+    <use href="#pineBough" transform="translate(1135 694) scale(-1.42 1.42)"/>
+    <use href="#pineBough" transform="translate(1130 750) rotate(180) scale(1.5)"/>
+  </g>
+  <path d="M1111 782h45v78h-45z" fill="#5b4631"/>
+  <path d="M1110 797h47v10h-47z" fill="#7b5f3e" opacity=".7"/>
+
+  <!-- Antique champagne ornaments. -->
+  <use href="#bauble" transform="translate(1080 407) scale(.9)"/>
+  <use href="#bauble" transform="translate(1178 438) scale(.8)"/>
+  <use href="#bauble" transform="translate(1038 511) scale(.82)"/>
+  <use href="#bauble" transform="translate(1212 525) scale(.95)"/>
+  <use href="#bauble" transform="translate(1101 574) scale(1.08)"/>
+  <use href="#bauble" transform="translate(1260 615) scale(.82)"/>
+  <use href="#bauble" transform="translate(1037 651) scale(.9)"/>
+  <use href="#bauble" transform="translate(1174 670) scale(.9)"/>
+  <use href="#bauble" transform="translate(1090 724) scale(.78)"/>
+  <use href="#bauble" transform="translate(1233 715) scale(.76)"/>
+  <use href="#bauble" transform="translate(1140 493) scale(.68)"/>
+
+  <!-- Burgundy velvet bows arranged down the tree. -->
+  <use href="#bow" transform="translate(1132 386) scale(.56)"/>
+  <use href="#bow" transform="translate(1134 561) scale(.64)"/>
+  <use href="#bow" transform="translate(1130 685) scale(.54)"/>
+
+  <!-- Cream gathered tree skirt and soft pleated folds. -->
+  <ellipse cx="1134" cy="826" rx="185" ry="34" fill="#d8ccb4" stroke="#f0e8d7" stroke-width="7"/>
+  <path d="M973 824q31-22 57 0t56 0t56 0t56 0t56 0t56 0 M992 838q29-18 55 0t54 0t54 0t54 0t54 0"
+        fill="none" stroke="#b6a88e" stroke-width="4" opacity=".65"/>
+
+  <!-- Kraft-paper parcels with wine-red velvet ribbon. -->
+  <g stroke="#74583b" stroke-width="3">
+    <path d="M1000 780h94v74h-94z" fill="url(#kraft)"/>
+    <path d="M1041 780h13v74h-13z" fill="#702d35"/><path d="M1000 805h94v12h-94z" fill="#702d35"/>
+    <path d="M1070 775q-26-29-36-5q-4 14 13 12q17-2 23-7q6 5 23 7q17 2 13-12q-10-24-36 5z" fill="url(#ribbon)"/>
+    <path d="M1130 799h112v67h-112z" fill="#b99a70"/>
+    <path d="M1179 799h14v67h-14z" fill="#74323a"/><path d="M1130 822h112v12h-112z" fill="#74323a"/>
+    <path d="M1200 794q-23-25-32-5q-4 12 12 11q14-1 20-6q7 5 21 6q16 1 12-11q-9-20-33 5z" fill="url(#ribbon)"/>
+    <path d="M1245 823h78v54h-78z" fill="url(#kraft)"/>
+    <path d="M1278 823h11v54h-11z" fill="#74323a"/><path d="M1245 842h78v9h-78z" fill="#74323a"/>
+  </g>
+
+  <!-- Antique brass lantern, ivory candle and protective glass panes. -->
+  <g stroke="#544737" stroke-linejoin="round">
+    <ellipse cx="1009" cy="831" rx="57" ry="11" fill="#584937"/>
+    <path d="M968 724h82l-7 93h-68z" fill="#493f32" stroke-width="5"/>
+    <path d="M975 738h68v69h-68z" fill="#a28d68" fill-opacity=".2" stroke="#b7a070" stroke-width="3"/>
+    <path d="M983 742v65m52-65v65" stroke="#d0b77e" stroke-width="5" opacity=".78"/>
+    <path d="M968 724l10-18h62l10 18z" fill="#8a7149" stroke-width="4"/>
+    <path d="M979 704q0-28 30-28t30 28" fill="none" stroke="#806b48" stroke-width="6"/>
+    <path d="M988 757h40v51h-40z" fill="url(#candle)" stroke="none"/>
+    <path d="M1009 760v-9" fill="none" stroke="#514538" stroke-width="3" stroke-linecap="round"/>
+  </g>
+  <ellipse cx="1009" cy="786" rx="28" ry="39" fill="#efc96e" opacity=".07"/>
+</svg>

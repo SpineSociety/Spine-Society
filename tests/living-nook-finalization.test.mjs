@@ -7,6 +7,7 @@ import {
   buildCurrentReads,
   fetchWeather,
   holidayFor,
+  nextLocalMidnight,
   personalBookProgress,
   readingJourney,
   resolveAtmosphere,
@@ -58,8 +59,16 @@ test("coordinate rounding, solar times, time of day, and seasonal holidays", () 
   assert.equal(timeOfDay(new Date(sun.sunset - 20 * 60000), sun), "sunset");
   assert.equal(timeOfDay(new Date(sun.sunset + 90 * 60000), sun), "night");
 
-  assert.equal(holidayFor(new Date(2026, 11, 14)), "winter-holidays");
-  assert.equal(holidayFor(new Date(2026, 0, 3)), "winter-holidays");
+  assert.equal(holidayFor(new Date(2026, 11, 14)), null);
+  assert.equal(holidayFor(new Date(2026, 11, 23, 23, 59, 59)), null);
+  assert.equal(holidayFor(new Date(2026, 11, 24)), "christmas");
+  assert.equal(holidayFor(new Date(2026, 11, 25, 23, 59, 59)), "christmas");
+  assert.equal(holidayFor(new Date(2026, 11, 26)), null);
+  assert.equal(holidayFor(new Date(2026, 0, 3)), null);
+  assert.equal(nextLocalMidnight(new Date(2026, 11, 23, 23, 59, 59)).getTime(),
+    new Date(2026, 11, 24).getTime());
+  assert.equal(nextLocalMidnight(new Date(2026, 11, 24, 23, 59, 59)).getTime(),
+    new Date(2026, 11, 25).getTime());
   assert.equal(holidayFor(new Date(2026, 9, 28)), "halloween");
   assert.equal(holidayFor(new Date(2026, 9, 5)), "autumn");
   assert.equal(holidayFor(new Date(2026, 3, 12)), "spring");
@@ -98,12 +107,14 @@ test("fetchWeather rounds coordinates, respects Expires header, and never stores
   assert.equal(liveScene.weather, "rain");
   assert.equal(liveScene.weatherSource, "live");
   assert.equal(liveScene.time, "sunset");
-  assert.equal(liveScene.holiday, "winter-holidays");
+  assert.equal(liveScene.holiday, null);
 
   const fallbackScene = resolveAtmosphere({ liveWeather: true, dayNight: false, holidays: false, weather: "fog", time: "morning" }, new Date(2026, 11, 14), null);
   assert.equal(fallbackScene.weather, "fog");
   assert.equal(fallbackScene.weatherSource, "fallback");
   assert.equal(fallbackScene.holiday, null);
+  assert.equal(resolveAtmosphere({ holidays: false }, new Date(2026, 11, 24)).holiday, null,
+    "The Holiday Themes toggle must suppress Christmas as well as other seasonal decor");
 });
 
 test("readingJourney and buildCurrentReads compute accurate stats without inventing data", () => {
@@ -391,8 +402,8 @@ test("Living Nook Finalization browser flows: welcome, bell, journey, carousel, 
     })()`);
     assert.equal(scene.weather, "snow");
     assert.equal(scene.time, "sunset");
-    assert.equal(scene.holiday, "winter-holidays");
-    await saveShot(browser, "390-nook-sunset-snow-holiday");
+    assert.equal(scene.holiday, "none");
+    await saveShot(browser, "390-nook-sunset-snow-atmosphere");
 
     // Morning, Afternoon, and Sunset clear screenshots (without holiday accents)
     await browser.evaluate(`(() => {
@@ -624,6 +635,152 @@ test("layered 2.5D atmosphere previews, weather masking, teacup steam, and day-t
       await desktop.close();
     }
 
+    assert.equal(browser.exceptions.length, 0, `Unexpected browser exceptions: ${JSON.stringify(browser.exceptions)}`);
+  } finally {
+    await browser.close();
+    server.close();
+  }
+});
+
+test("Christmas calendar boundaries, local rollover, lighting states, and mobile snowfall", async () => {
+  const server = await startLocalApp();
+  const port = server.address().port;
+  const browser = await startBrowser(390, 844);
+  const base = "books=5&completed=2&bookmarks=3&circles=2&invitations=2&goal=12";
+  try {
+    const states = [];
+    for (const [date, expected] of [
+      ["2026-12-23", "none"],
+      ["2026-12-24", "christmas"],
+      ["2026-12-25", "christmas"],
+      ["2026-12-26", "none"],
+    ]) {
+      await openSignedIn(browser, port, `${base}&date=${date}&time=afternoon&weather=clear`);
+      const state = await browser.evaluate(`(() => ({
+        holiday: document.querySelector("#nookAtmosphere").dataset.holiday,
+        source: JSON.parse(localStorage.getItem("spineSociety.nookAtmosphere.v1")),
+        previewDate: document.documentElement.dataset.nookPreviewDate,
+      }))()`);
+      assert.equal(state.holiday, expected, `${date} should resolve from the Reader's local calendar date`);
+      assert.equal(state.source.holidays, true);
+      states.push(state.holiday);
+      if (date === "2026-12-24") {
+        const visual = await browser.evaluate(`(() => {
+          const room = document.querySelector(".nook-atmosphere-art").getBoundingClientRect();
+          const art = document.querySelector(".nook-christmas-art");
+          const treeLeft = room.left + room.width * (.5 + (.655 - .5) * .94 - .03);
+          const treeRight = room.left + room.width * (.5 + (.914 - .5) * .94 - .03);
+          const bulbs = [...document.querySelectorAll(".nook-xmas-bulb")];
+          return {
+            assetLoaded: art?.complete && art?.naturalWidth === 1448 && art?.naturalHeight === 1086,
+            dayArt: document.querySelector(".nook-room-art--day").getAttribute("src"),
+            nightArt: document.querySelector(".nook-room-art--night").getAttribute("src"),
+            bulbCount: bulbs.length,
+            daytimeBulbOpacity: Number(getComputedStyle(bulbs[0]).opacity),
+            treeFitsMobile: treeLeft >= -1 && treeRight <= innerWidth + 1,
+            overflowX: document.documentElement.scrollWidth - innerWidth,
+          };
+        })()`);
+        assert.equal(visual.assetLoaded, true, "The transparent vector layer must share the room's exact dimensions");
+        assert.equal(visual.dayArt, "assets/nook-living-room-final.webp");
+        assert.equal(visual.nightArt, "assets/nook-living-room-night.webp");
+        assert.equal(visual.bulbCount, 26);
+        assert.equal(visual.daytimeBulbOpacity, 0, "Morning and afternoon keep the tree lights off");
+        assert.equal(visual.treeFitsMobile, true, "The topper, tree, skirt, and presents fit the intended mobile crop");
+        assert.ok(visual.overflowX <= 0, `Christmas mobile preview must not overflow horizontally (${visual.overflowX}px)`);
+        await saveShot(browser, "390-christmas-afternoon");
+      }
+    }
+    assert.deepEqual(states, ["none", "christmas", "christmas", "none"]);
+
+    // Exercise a live date rollover without reloading the open Nook.
+    const rollover = await browser.evaluate(`(() => {
+      const test = window.__mobileLayoutTest;
+      const before = document.querySelector("#nookAtmosphere").dataset.holiday;
+      test.setPreviewDate("2026-12-24");
+      const start = document.querySelector("#nookAtmosphere").dataset.holiday;
+      test.setPreviewDate("2026-12-26");
+      return { before, start, end: document.querySelector("#nookAtmosphere").dataset.holiday };
+    })()`);
+    assert.deepEqual(rollover, { before: "none", start: "christmas", end: "none" });
+
+    for (const [time, weather, shot] of [
+      ["morning", "clear", "390-christmas-morning"],
+      ["afternoon", "clear", "390-christmas-afternoon"],
+      ["sunset", "clear", "390-christmas-sunset"],
+      ["night", "clear", "390-christmas-clear-night"],
+      ["night", "snow", "390-christmas-snowy-night"],
+      ["night", "rain", "390-christmas-rainy-night"],
+    ]) {
+      await openSignedIn(browser, port, `${base}&date=2026-12-24&time=${time}&weather=${weather}`);
+      await pause(3100);
+      const state = await browser.evaluate(`(() => {
+        const layer = document.querySelector("#nookAtmosphere");
+        const bulb = document.querySelector(".nook-xmas-bulb");
+        return {
+          time: layer.dataset.time,
+          weather: layer.dataset.weather,
+          holiday: layer.dataset.holiday,
+          bulbOpacity: Number(getComputedStyle(bulb).opacity),
+          bulbAnimation: getComputedStyle(bulb).animationName,
+          starOpacity: Number(getComputedStyle(document.querySelector(".nook-xmas-star-glow")).opacity),
+          flameOpacity: Number(getComputedStyle(document.querySelector(".nook-xmas-flame")).opacity),
+          precipitationOpacity: getComputedStyle(document.querySelector(".nook-snow-field")).opacity,
+          snowAnimation: getComputedStyle(document.querySelector(".nook-snow-layer--mid")).animationName,
+          snowParticleOpacity: Number(getComputedStyle(document.querySelector(".nook-snow-field"), "::after").opacity),
+          snowParticleAnimation: getComputedStyle(document.querySelector(".nook-snow-field"), "::after").animationName,
+        };
+      })()`);
+      assert.equal(state.time, time);
+      assert.equal(state.weather, weather);
+      assert.equal(state.holiday, "christmas");
+      if (time === "morning" || time === "afternoon") {
+        assert.equal(state.bulbOpacity, 0);
+        assert.equal(state.starOpacity, 0);
+        assert.equal(state.flameOpacity, 0);
+      } else {
+        assert.ok(state.bulbOpacity > .5, `${time} lights should be softly illuminated`);
+        assert.ok(state.starOpacity > .3, `${time} star should glow warmly`);
+        assert.ok(state.flameOpacity > .7, `${time} lantern candle should be lit`);
+      }
+      if (time === "night") assert.equal(state.bulbAnimation, "nook-xmas-twinkle");
+      if (weather === "snow") {
+        assert.equal(state.precipitationOpacity, "1");
+        assert.notEqual(state.snowAnimation, "none", "Snow keeps its slow, layered drift on mobile");
+        assert.ok(state.snowParticleOpacity > .5, "Mobile window snow keeps enough contrast to remain visible");
+        assert.equal(state.snowParticleAnimation, "nook-window-flurry");
+        await saveShot(browser, shot);
+      } else if (weather === "rain") await saveShot(browser, shot);
+      else await saveShot(browser, shot);
+    }
+
+    await browser.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
+    const reducedMotion = await browser.evaluate(`(() => ({
+      animation: getComputedStyle(document.querySelector(".nook-xmas-bulb")).animationName,
+      visibility: document.querySelector("#nookAtmosphere").dataset.pageHidden,
+    }))()`);
+    assert.equal(reducedMotion.animation, "none", "Reduced-motion mode keeps the lights steady");
+    assert.equal(reducedMotion.visibility, "false");
+
+    await openSignedIn(browser, port, `${base}&date=2026-12-24&time=night&weather=clear&holidays=off`);
+    const disabled = await browser.evaluate(`(() => ({
+      holiday: document.querySelector("#nookAtmosphere").dataset.holiday,
+      christmas: Boolean(document.querySelector(".nook-christmas-art")),
+    }))()`);
+    assert.deepEqual(disabled, { holiday: "none", christmas: false });
+    await saveShot(browser, "390-christmas-holidays-disabled");
+
+    await openSignedIn(browser, port, `${base}&date=2026-06-15&time=afternoon&weather=clear`);
+    assert.equal(await browser.evaluate(`document.querySelector("#nookAtmosphere").dataset.holiday`), "none");
+    await saveShot(browser, "390-christmas-outside-dates");
+
+    await openSignedIn(browser, port, `${base}&date=2026-12-24&demo=christmas-sunset-to-night`);
+    const demoStartsAtSunset = await browser.evaluate(`document.querySelector("#nookAtmosphere").dataset.time`);
+    assert.equal(demoStartsAtSunset, "sunset");
+    await saveShot(browser, "390-christmas-sunset-to-night");
+    await pause(6800);
+    assert.equal(await browser.evaluate(`document.querySelector("#nookAtmosphere").dataset.time`), "night",
+      "The preview demo must progress from sunset into nighttime lighting without user input");
     assert.equal(browser.exceptions.length, 0, `Unexpected browser exceptions: ${JSON.stringify(browser.exceptions)}`);
   } finally {
     await browser.close();

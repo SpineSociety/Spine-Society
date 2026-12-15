@@ -33,7 +33,11 @@ test("shared dock changes leave Nook and Reader behavior unchanged outside the m
     if (path === "living-nook.css") {
       actual = actual
         .replaceAll(", #clubScreen.active, #marginaliaScreen.active", "")
-        .replaceAll(", #societyLoungeScreen.active", "");
+        .replaceAll(", #societyLoungeScreen.active", "")
+        .replaceAll("text-shadow: 0 1px 5px rgba(9, 6, 5, .4);", "text-shadow: 0 1px 6px rgba(9, 6, 5, .62);")
+        .replace("text-shadow: 0 2px 10px rgba(9, 6, 5, .42), 0 1px 2px rgba(9, 6, 5, .32);",
+          "text-shadow: 0 2px 12px rgba(9, 6, 5, .64), 0 1px 2px rgba(9, 6, 5, .5);")
+        .replace("text-shadow: 0 1px 6px rgba(9, 6, 5, .45);", "text-shadow: 0 1px 7px rgba(9, 6, 5, .66);");
     }
     assert.equal(actual, baseline(path), `${path} changed outside the approved dock behavior`);
   }

@@ -151,14 +151,14 @@
   font: 700 9px/1.5 "DM Sans", ui-sans-serif, system-ui, sans-serif;
   letter-spacing: .2em;
   text-transform: uppercase;
-  text-shadow: 0 1px 6px rgba(9, 6, 5, .62);
+  text-shadow: 0 1px 5px rgba(9, 6, 5, .4);
 }
 #nookScreen .living-nook-welcome h1 {
   margin: 4px 0 0;
   color: #fbf1e2;
   font: 500 clamp(2.25rem, 10vw, 2.75rem)/.94 "Cormorant Garamond", Georgia, serif !important;
   letter-spacing: -.025em;
-  text-shadow: 0 2px 12px rgba(9, 6, 5, .64), 0 1px 2px rgba(9, 6, 5, .5);
+  text-shadow: 0 2px 10px rgba(9, 6, 5, .42), 0 1px 2px rgba(9, 6, 5, .32);
 }
 #nookScreen .living-nook-welcome h1 em { color: #efd19a; font-style: italic; font-weight: 500; }
 #nookScreen .living-nook-welcome-copy {
@@ -166,7 +166,7 @@
   margin: 9px 0;
   color: #f5ead8;
   font: italic 400 12px/1.38 "Cormorant Garamond", Georgia, serif;
-  text-shadow: 0 1px 7px rgba(9, 6, 5, .66);
+  text-shadow: 0 1px 6px rgba(9, 6, 5, .45);
 }
 #nookScreen .living-nook-private-mark {
   display: flex;
@@ -177,7 +177,7 @@
   font: 400 9px/1.5 "DM Sans", ui-sans-serif, system-ui, sans-serif;
   letter-spacing: .045em;
   text-transform: uppercase;
-  text-shadow: 0 1px 6px rgba(9, 6, 5, .62);
+  text-shadow: 0 1px 5px rgba(9, 6, 5, .4);
 }
 #nookScreen .living-nook-private-mark svg,
 #nookScreen .nook-create-join-btn svg {

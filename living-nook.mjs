@@ -132,11 +132,18 @@ export function timeOfDay(now, sun = null) {
 export function holidayFor(now) {
   const m = now.getMonth() + 1, d = now.getDate();
   const md = m * 100 + d;
-  if (md >= 1201 || md <= 106) return "winter-holidays";
+  if (md === 1224 || md === 1225) return "christmas";
+  // The everyday room returns outside Christmas Eve and Christmas Day.
+  if (md >= 1201 || md <= 106) return null;
   if (md >= 1015 && md <= 1031) return "halloween";
   if (md >= 922 && md <= 1130) return "autumn";
   if (md >= 320 && md <= 531) return "spring";
   return null;
+}
+
+/** The next local calendar midnight, including daylight-saving transitions. */
+export function nextLocalMidnight(now) {
+  return new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
 }
 
 export function readWeatherCache(storage, now = Date.now()) {
@@ -221,6 +228,7 @@ export function describeAtmosphere(scene) {
   }[scene.weatherSource];
   const holiday = {
     "winter-holidays": "winter holiday greenery",
+    christmas: "Christmas at the Nook",
     halloween: "a little Halloween",
     autumn: "autumn decorations",
     spring: "spring flowers",
