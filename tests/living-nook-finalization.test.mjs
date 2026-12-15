@@ -665,30 +665,78 @@ test("Christmas calendar boundaries, local rollover, lighting states, and mobile
       assert.equal(state.source.holidays, true);
       states.push(state.holiday);
       if (date === "2026-12-24") {
+        await pause(3000);
         const visual = await browser.evaluate(`(() => {
-          const room = document.querySelector(".nook-atmosphere-art").getBoundingClientRect();
-          const art = document.querySelector(".nook-christmas-art");
-          const treeLeft = room.left + room.width * (.5 + (.655 - .5) * .94 - .03);
-          const treeRight = room.left + room.width * (.5 + (.914 - .5) * .94 - .03);
+          const unlit = document.querySelector(".nook-christmas-art--unlit");
+          const illuminated = document.querySelector(".nook-christmas-art--illuminated");
+          const art = unlit.getBoundingClientRect();
+          const treeLeft = art.left + art.width * (85 / 1084);
+          const treeRight = art.left + art.width * ((85 + 933) / 1084);
+          const treeBottom = art.top + art.height * (1405 / 1451);
           const bulbs = [...document.querySelectorAll(".nook-xmas-bulb")];
           return {
-            assetLoaded: art?.complete && art?.naturalWidth === 1448 && art?.naturalHeight === 1086,
+            assetLoaded: unlit?.complete && unlit.naturalWidth === 800 && unlit.naturalHeight === 1071
+              && illuminated?.complete && illuminated.naturalWidth === 800 && illuminated.naturalHeight === 1071,
+            sceneImageCount: document.querySelectorAll(".nook-christmas-art").length,
             dayArt: document.querySelector(".nook-room-art--day").getAttribute("src"),
             nightArt: document.querySelector(".nook-room-art--night").getAttribute("src"),
             bulbCount: bulbs.length,
+            firstMappedSourcePoint: [Number(bulbs[0].dataset.sourceX), Number(bulbs[0].dataset.sourceY)],
             daytimeBulbOpacity: Number(getComputedStyle(bulbs[0]).opacity),
-            treeFitsMobile: treeLeft >= -1 && treeRight <= innerWidth + 1,
+            dayImageOpacity: Number(getComputedStyle(unlit).opacity),
+            litImageOpacity: Number(getComputedStyle(illuminated).opacity),
+            treeFitsMobile: treeLeft >= -1 && treeRight <= innerWidth + 1 && treeBottom < innerHeight,
             overflowX: document.documentElement.scrollWidth - innerWidth,
           };
         })()`);
-        assert.equal(visual.assetLoaded, true, "The transparent vector layer must share the room's exact dimensions");
+        assert.equal(visual.assetLoaded, true, "Both optimized transparent photo derivatives must load");
+        assert.equal(visual.sceneImageCount, 2, "Day and night art must use separate matching photo layers");
         assert.equal(visual.dayArt, "assets/nook-living-room-final.webp");
         assert.equal(visual.nightArt, "assets/nook-living-room-night.webp");
         assert.equal(visual.bulbCount, 26);
         assert.equal(visual.daytimeBulbOpacity, 0, "Morning and afternoon keep the tree lights off");
+        assert.equal(visual.dayImageOpacity, 1, "Morning and afternoon show the unlit photographic derivative");
+        assert.equal(visual.litImageOpacity, 0, "Morning and afternoon hide the illuminated photographic derivative");
+        assert.deepEqual(visual.firstMappedSourcePoint, [440.5, 281.5], "Light overlays must retain measured source-image coordinates");
         assert.equal(visual.treeFitsMobile, true, "The topper, tree, skirt, and presents fit the intended mobile crop");
         assert.ok(visual.overflowX <= 0, `Christmas mobile preview must not overflow horizontally (${visual.overflowX}px)`);
         await saveShot(browser, "390-christmas-afternoon");
+
+        for (const viewport of [
+          { width: 390, height: 844, mobile: true },
+          { width: 430, height: 932, mobile: true },
+          { width: 768, height: 1024, mobile: false },
+          { width: 1280, height: 800, mobile: false },
+        ]) {
+          await browser.send("Emulation.setDeviceMetricsOverride", {
+            width: viewport.width,
+            height: viewport.height,
+            screenWidth: viewport.width,
+            screenHeight: viewport.height,
+            deviceScaleFactor: 1,
+            mobile: viewport.mobile,
+          });
+          await pause(150);
+          const bounds = await browser.evaluate(`(() => {
+            const art = document.querySelector(".nook-christmas-art--unlit");
+            const rect = art.getBoundingClientRect();
+            return {
+              width: innerWidth,
+              left: rect.left + rect.width * (85 / 1084),
+              right: rect.left + rect.width * ((85 + 933) / 1084),
+              top: rect.top,
+              bottom: rect.top + rect.height * (1405 / 1451),
+              overflow: document.documentElement.scrollWidth - innerWidth,
+            };
+          })()`);
+          assert.ok(bounds.left >= -1, `${viewport.width}px art must not clip its left edge (${bounds.left})`);
+          assert.ok(bounds.right <= bounds.width + 1, `${viewport.width}px art must not clip its right edge (${bounds.right})`);
+          assert.ok(bounds.top >= -1 && bounds.bottom < viewport.height, `${viewport.width}px art must fit vertically`);
+          assert.ok(bounds.overflow <= 0, `${viewport.width}px page must not overflow horizontally`);
+        }
+        await browser.send("Emulation.setDeviceMetricsOverride", {
+          width: 390, height: 844, screenWidth: 390, screenHeight: 844, deviceScaleFactor: 1, mobile: true,
+        });
       }
     }
     assert.deepEqual(states, ["none", "christmas", "christmas", "none"]);
@@ -719,14 +767,20 @@ test("Christmas calendar boundaries, local rollover, lighting states, and mobile
         const bulb = document.querySelector(".nook-xmas-bulb");
         const snowXs = [...document.querySelectorAll(".nook-snowflake")]
           .map(flake => flake.getBoundingClientRect().left);
+          const bulbTimings = [...document.querySelectorAll(".nook-xmas-bulb")]
+            .map(light => getComputedStyle(light).animationDuration + "/" + getComputedStyle(light).animationDelay);
         return {
           time: layer.dataset.time,
           weather: layer.dataset.weather,
           holiday: layer.dataset.holiday,
           bulbOpacity: Number(getComputedStyle(bulb).opacity),
           bulbAnimation: getComputedStyle(bulb).animationName,
+            bulbTimingVariants: new Set(bulbTimings).size,
+          unlitImageOpacity: Number(getComputedStyle(document.querySelector(".nook-christmas-art--unlit")).opacity),
+          illuminatedImageOpacity: Number(getComputedStyle(document.querySelector(".nook-christmas-art--illuminated")).opacity),
           starOpacity: Number(getComputedStyle(document.querySelector(".nook-xmas-star-glow")).opacity),
-          flameOpacity: Number(getComputedStyle(document.querySelector(".nook-xmas-flame")).opacity),
+          candleGlowOpacity: Number(getComputedStyle(document.querySelector(".nook-xmas-candle-glow")).opacity),
+          candleAnimation: getComputedStyle(document.querySelector(".nook-xmas-candle-glow")).animationName,
           precipitationOpacity: getComputedStyle(document.querySelector(".nook-snow-field")).opacity,
           snowAnimation: getComputedStyle(document.querySelector(".nook-snow-layer--mid")).animationName,
           snowParticleCount: document.querySelectorAll(".nook-snowflake").length,
@@ -741,13 +795,27 @@ test("Christmas calendar boundaries, local rollover, lighting states, and mobile
       if (time === "morning" || time === "afternoon") {
         assert.equal(state.bulbOpacity, 0);
         assert.equal(state.starOpacity, 0);
-        assert.equal(state.flameOpacity, 0);
+        assert.equal(state.candleGlowOpacity, 0);
+        assert.equal(state.unlitImageOpacity, 1);
+        assert.equal(state.illuminatedImageOpacity, 0);
+      } else if (time === "sunset") {
+        assert.equal(state.unlitImageOpacity, 1, "Sunset keeps the matching unlit photo in place");
+        assert.equal(state.illuminatedImageOpacity, 0, "Sunset lighting is added by overlays, not by blending misaligned photos");
+        assert.ok(state.bulbOpacity > .2);
+        assert.ok(state.starOpacity > .2);
+        assert.ok(state.candleGlowOpacity > .2);
       } else {
-        assert.ok(state.bulbOpacity > .5, `${time} lights should be softly illuminated`);
+        assert.ok(state.bulbOpacity > .2, `${time} lights should be softly illuminated`);
         assert.ok(state.starOpacity > .3, `${time} star should glow warmly`);
-        assert.ok(state.flameOpacity > .7, `${time} lantern candle should be lit`);
+        assert.ok(state.candleGlowOpacity > .2, `${time} lantern candlelight should flicker gently`);
+        assert.equal(state.unlitImageOpacity, 0);
+        assert.equal(state.illuminatedImageOpacity, 1);
       }
-      if (time === "night") assert.equal(state.bulbAnimation, "nook-xmas-twinkle");
+      if (time === "night") {
+        assert.equal(state.bulbAnimation, "nook-xmas-twinkle");
+        assert.ok(state.bulbTimingVariants > 10, "Individual lights must twinkle on independent timings");
+        assert.equal(state.candleAnimation, "nook-xmas-candle-flicker");
+      }
       if (weather === "snow") {
         assert.equal(state.precipitationOpacity, "1");
         assert.notEqual(state.snowAnimation, "none", "Snow keeps its slow, layered drift on mobile");
@@ -785,8 +853,13 @@ test("Christmas calendar boundaries, local rollover, lighting states, and mobile
     assert.equal(demoStartsAtSunset, "sunset");
     await saveShot(browser, "390-christmas-sunset-to-night");
     await pause(6800);
-    assert.equal(await browser.evaluate(`document.querySelector("#nookAtmosphere").dataset.time`), "night",
-      "The preview demo must progress from sunset into nighttime lighting without user input");
+    const demoNight = await browser.evaluate(`(() => ({
+      time: document.querySelector("#nookAtmosphere").dataset.time,
+      unlitOpacity: Number(getComputedStyle(document.querySelector(".nook-christmas-art--unlit")).opacity),
+      illuminatedOpacity: Number(getComputedStyle(document.querySelector(".nook-christmas-art--illuminated")).opacity),
+    }))()`);
+    assert.deepEqual(demoNight, { time: "night", unlitOpacity: 0, illuminatedOpacity: 1 },
+      "The preview demo must switch from sunset overlays to the supplied illuminated art");
     assert.equal(browser.exceptions.length, 0, `Unexpected browser exceptions: ${JSON.stringify(browser.exceptions)}`);
   } finally {
     await browser.close();

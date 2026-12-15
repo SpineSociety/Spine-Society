@@ -5,6 +5,26 @@ import {
   describeAtmosphere, progressText, nextLocalMidnight,
 } from "./living-nook.mjs";
 
+// Measured centers of warm bulbs in the owner-supplied illuminated photo.
+// Convert source-image pixels to room-canvas percentages so every glow stays
+// attached to a real bulb when the Christmas artwork scales for mobile.
+const CHRISTMAS_BULB_SOURCE_POINTS = [
+  [440.5, 281.5], [663.8, 397.3], [562.6, 563.9], [709.1, 577.3],
+  [494.4, 577.8], [322.7, 617.4], [629.1, 626.9], [558.9, 661.5],
+  [312.4, 667.5], [378.1, 679.2], [648.2, 692.9], [785, 706.5],
+  [479.1, 758], [394.4, 817.4], [287.8, 837.1], [725.3, 888.1],
+  [695.3, 931], [550, 937.4], [320.1, 969.2], [352.8, 992.9],
+  [491.3, 1006], [628.3, 1023.2], [797.9, 1031.9], [718.2, 1033.4],
+  [431.4, 1036.1], [299.2, 1062.5],
+];
+const christmasBulbsMarkup = CHRISTMAS_BULB_SOURCE_POINTS.map(([sourceX, sourceY], i) => {
+  const x = 63 + sourceX / 1084 * 29;
+  const y = 27.5 + sourceY / 1451 * 51.758;
+  const duration = 4.1 + (i % 7) * .47;
+  const delay = -((i * .73) % 6.2);
+  return `<i class="nook-xmas-bulb" data-source-x="${sourceX}" data-source-y="${sourceY}" style="--x:${x.toFixed(3)}%;--y:${y.toFixed(3)}%;--duration:${duration}s;--offset:${delay.toFixed(2)}s" aria-hidden="true"></i>`;
+}).join("");
+
 // Code-drawn seasonal accents (original vector shapes authored for this app).
 // Positions are percentages of the room artwork so replacement art can move them.
 const DECOR = {
@@ -22,22 +42,16 @@ const DECOR = {
       <path d="M50 78 l-13 26 l13 -8 l13 8z" fill="#7d1f24"/><circle cx="50" cy="79" r="5" fill="#8e2229"/>
     </svg>`,
   christmas: `
-    <img class="nook-christmas-art" src="assets/nook-christmas-decorations.svg" alt="" width="1448" height="1086" decoding="async">
-    <div class="nook-christmas-lighting">
-      <div class="nook-xmas-bulbs" aria-hidden="true">
-        ${[
-          [77.6,31.7],[75.7,34.9],[79.4,35.4],[73.8,39.4],[80.8,40.3],
-          [72.3,44.4],[82.1,45.2],[75.1,48.5],[79.8,50.2],[70.8,52.7],
-          [83.3,54.1],[73.6,57.3],[80.5,59.5],[69.9,62.1],[84.2,63.3],
-          [75.8,66.1],[79.7,68.8],[72.2,70.6],[82.6,72.1],[77.3,74.2],
-          [74.9,41.2],[78.6,45.8],[71.8,56.1],[81.7,61.7],[76.9,54.6],
-          [85.1,68.4],
-        ].map(([x,y],i) => `<i class="nook-xmas-bulb" style="--x:${x}%;--y:${y}%;--i:${i};--duration:${3.8 + (i % 5) * .52}s;--offset:${i * -.41}s" aria-hidden="true"></i>`).join("")}
+    <div class="nook-christmas-scene" aria-hidden="true">
+      <i class="nook-xmas-contact-shadow"></i>
+      <img class="nook-christmas-art nook-christmas-art--unlit" src="assets/nook-christmas-unlit.webp" alt="" width="800" height="1071" decoding="async">
+      <img class="nook-christmas-art nook-christmas-art--illuminated" src="assets/nook-christmas-illuminated.webp" alt="" width="800" height="1071" decoding="async">
+      <div class="nook-christmas-lighting">
+        <div class="nook-xmas-bulbs">${christmasBulbsMarkup}</div>
+        <i class="nook-xmas-star-glow"></i>
+        <i class="nook-xmas-candle-glow"></i>
+        <i class="nook-xmas-reflections"></i>
       </div>
-      <i class="nook-xmas-star-glow" aria-hidden="true"></i>
-      <i class="nook-xmas-candle-glow" aria-hidden="true"></i>
-      <i class="nook-xmas-flame" aria-hidden="true"></i>
-      <i class="nook-xmas-reflections" aria-hidden="true"></i>
     </div>`,
   autumn: `
     <svg class="nook-decor nook-decor-garland" viewBox="0 0 320 120" preserveAspectRatio="none" aria-hidden="true">
