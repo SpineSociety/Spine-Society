@@ -97,6 +97,16 @@ export function renderAtmosphereLayer(layer, scene) {
       [30,28,38,.95,.34],[92,106,42,.9,.3],[158,44,36,1.0,.35],[202,146,40,.9,.31],
       [62,194,37,.95,.32],[128,224,41,.9,.29],[184,18,35,.95,.33],[12,162,39,.9,.28],
     ];
+    const snowFlakes = Array.from({ length: 26 }, (_, i) => {
+      const x = 41 + (i * 8) % 21;
+      const y = 18 + (i * 13) % 38;
+      const size = 2 + (i % 4) * .45;
+      const opacity = .48 + (i % 4) * .08;
+      const duration = 8 + (i % 7);
+      const delay = -((i * 1.37) % 13);
+      const drift = 5 + (i % 9);
+      return `<i class="nook-snowflake" style="--sx:${x}%;--sy:${y}%;--ss:${size}px;--so:${opacity};--sd:${duration}s;--sl:${delay}s;--sdrift:${drift}px"></i>`;
+    }).join("");
     // Occasional realistic water droplets gliding slowly down the centered window panes (1448x1086)
     const drops = [
       [43.8, 21, 13.1, -1.8, 1.0],
@@ -130,6 +140,7 @@ export function renderAtmosphereLayer(layer, scene) {
               <div class="nook-snow-layer nook-snow-layer--far"></div>
               <div class="nook-snow-layer nook-snow-layer--mid"></div>
               <div class="nook-snow-layer nook-snow-layer--near"></div>
+              ${snowFlakes}
             </div>
           </div>
           <div class="nook-window-fog"></div>

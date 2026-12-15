@@ -311,36 +311,22 @@
   filter: blur(1.35px);
   animation: nook-snow-near 9.4s linear -2.6s infinite;
 }
-.nook-snow-field::after {
+.nook-snowflake {
   position: absolute;
-  inset: 0;
-  content: "";
-  opacity: .7;
-  background:
-    radial-gradient(3.4px 3.4px at 41% 20%, rgba(247, 250, 255, .88) 0 1.3px, transparent 100%),
-    radial-gradient(3px 3px at 47% 29%, rgba(247, 250, 255, .8) 0 1.1px, transparent 100%),
-    radial-gradient(3.6px 3.6px at 54% 22%, rgba(247, 250, 255, .88) 0 1.4px, transparent 100%),
-    radial-gradient(3.2px 3.2px at 60% 33%, rgba(247, 250, 255, .82) 0 1.2px, transparent 100%),
-    radial-gradient(3.2px 3.2px at 44% 39%, rgba(247, 250, 255, .86) 0 1.2px, transparent 100%),
-    radial-gradient(3px 3px at 51% 45%, rgba(247, 250, 255, .78) 0 1.1px, transparent 100%),
-    radial-gradient(3.4px 3.4px at 58% 49%, rgba(247, 250, 255, .84) 0 1.3px, transparent 100%),
-    radial-gradient(3px 3px at 39% 47%, rgba(247, 250, 255, .78) 0 1.1px, transparent 100%),
-    radial-gradient(3.2px 3.2px at 62% 25%, rgba(247, 250, 255, .82) 0 1.2px, transparent 100%),
-    radial-gradient(3px 3px at 48% 53%, rgba(247, 250, 255, .8) 0 1.1px, transparent 100%),
-    radial-gradient(3.4px 3.4px at 56% 38%, rgba(247, 250, 255, .86) 0 1.3px, transparent 100%),
-    radial-gradient(3px 3px at 42% 31%, rgba(247, 250, 255, .78) 0 1.1px, transparent 100%),
-    radial-gradient(3.2px 3.2px at 59% 47%, rgba(247, 250, 255, .82) 0 1.2px, transparent 100%),
-    radial-gradient(2.8px 2.8px at 54% 55%, rgba(247, 250, 255, .78) 0 1px, transparent 100%),
-    radial-gradient(3.4px 3.4px at 62% 51%, rgba(247, 250, 255, .84) 0 1.3px, transparent 100%),
-    radial-gradient(3px 3px at 47% 57%, rgba(247, 250, 255, .78) 0 1.1px, transparent 100%),
-    radial-gradient(3.2px 3.2px at 57% 58%, rgba(247, 250, 255, .82) 0 1.2px, transparent 100%);
-  filter: blur(.15px);
-  animation: nook-window-flurry 13s linear -4s infinite;
+  left: var(--sx);
+  top: var(--sy);
+  width: var(--ss);
+  height: var(--ss);
+  border-radius: 50%;
+  background: rgba(248, 251, 255, .92);
+  box-shadow: 0 0 2px rgba(238, 246, 255, .55);
+  opacity: var(--so);
+  animation: nook-snowflake-fall var(--sd) linear var(--sl) infinite;
   will-change: transform;
 }
-@keyframes nook-window-flurry {
+@keyframes nook-snowflake-fall {
   from { transform: translate3d(0, -16px, 0); }
-  to { transform: translate3d(6px, 58px, 0); }
+  to { transform: translate3d(var(--sdrift), 42px, 0); }
 }
 @keyframes nook-snow-far {
   0%   { transform: translate3d(0, 0, 0); }

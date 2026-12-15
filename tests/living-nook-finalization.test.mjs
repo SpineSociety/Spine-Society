@@ -717,6 +717,8 @@ test("Christmas calendar boundaries, local rollover, lighting states, and mobile
       const state = await browser.evaluate(`(() => {
         const layer = document.querySelector("#nookAtmosphere");
         const bulb = document.querySelector(".nook-xmas-bulb");
+        const snowXs = [...document.querySelectorAll(".nook-snowflake")]
+          .map(flake => flake.getBoundingClientRect().left);
         return {
           time: layer.dataset.time,
           weather: layer.dataset.weather,
@@ -727,8 +729,10 @@ test("Christmas calendar boundaries, local rollover, lighting states, and mobile
           flameOpacity: Number(getComputedStyle(document.querySelector(".nook-xmas-flame")).opacity),
           precipitationOpacity: getComputedStyle(document.querySelector(".nook-snow-field")).opacity,
           snowAnimation: getComputedStyle(document.querySelector(".nook-snow-layer--mid")).animationName,
-          snowParticleOpacity: Number(getComputedStyle(document.querySelector(".nook-snow-field"), "::after").opacity),
-          snowParticleAnimation: getComputedStyle(document.querySelector(".nook-snow-field"), "::after").animationName,
+          snowParticleCount: document.querySelectorAll(".nook-snowflake").length,
+          snowParticleOpacity: Number(getComputedStyle(document.querySelector(".nook-snowflake")).opacity),
+          snowParticleAnimation: getComputedStyle(document.querySelector(".nook-snowflake")).animationName,
+          snowParticleSpan: Math.max(...snowXs) - Math.min(...snowXs),
         };
       })()`);
       assert.equal(state.time, time);
@@ -747,8 +751,10 @@ test("Christmas calendar boundaries, local rollover, lighting states, and mobile
       if (weather === "snow") {
         assert.equal(state.precipitationOpacity, "1");
         assert.notEqual(state.snowAnimation, "none", "Snow keeps its slow, layered drift on mobile");
-        assert.ok(state.snowParticleOpacity > .5, "Mobile window snow keeps enough contrast to remain visible");
-        assert.equal(state.snowParticleAnimation, "nook-window-flurry");
+        assert.equal(state.snowParticleCount, 26, "Mobile snowfall displays a full, varied set of flakes");
+        assert.ok(state.snowParticleOpacity > .4, "Mobile flakes remain visible without becoming dense");
+        assert.equal(state.snowParticleAnimation, "nook-snowflake-fall");
+        assert.ok(state.snowParticleSpan > 80, "Snow is distributed across the mobile window panes");
         await saveShot(browser, shot);
       } else if (weather === "rain") await saveShot(browser, shot);
       else await saveShot(browser, shot);
