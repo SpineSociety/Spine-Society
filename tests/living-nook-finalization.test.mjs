@@ -249,8 +249,9 @@ test("Living Nook Finalization browser flows: welcome, bell, journey, carousel, 
         nookHasInvitations: Boolean(document.querySelector('#nookScreen #circleInvitationInbox, #nookScreen .circle-access-card, #nookScreen #clubList')),
         nookCircleChildren: [...document.querySelectorAll('#nookScreen .living-nook-circles > *')].map(el => el.tagName),
         decorSlots: document.querySelectorAll('#nookScreen .nook-shelf-decor-slot').length,
-        roomArt: document.querySelector('.nook-room-art--day')?.getAttribute('src') || '',
-        nightArt: document.querySelector('.nook-room-art--night')?.getAttribute('src') || '',
+        roomBackground: getComputedStyle(document.querySelector('.app-content'), '::after').backgroundImage,
+        atmosphereDisplay: getComputedStyle(document.querySelector('#nookAtmosphere')).display,
+        atmosphereChildren: document.querySelector('#nookAtmosphere').childElementCount,
         journeyBackdrop: getComputedStyle(document.querySelector('#nookJourney'), '::before').content,
       };
     })()`);
@@ -262,8 +263,10 @@ test("Living Nook Finalization browser flows: welcome, bell, journey, carousel, 
     assert.equal(bellBefore.nookHasInvitations, false, "Invitation inbox and Circle management must not appear on the Nook");
     assert.deepEqual(bellBefore.nookCircleChildren, ["DIV", "ARTICLE"], "Your Circles on Nook contains only its heading and the Society Lounge entrance");
     assert.equal(bellBefore.decorSlots, 0, "Shelf must remain simple with no added lantern/globe/plant decor slots");
-    assert.match(bellBefore.roomArt, /nook-living-room-final\.webp/, "Finalized daytime reading-room artwork must be active");
-    assert.match(bellBefore.nightArt, /nook-living-room-night\.webp/, "Dedicated nighttime reading-room artwork must be loaded");
+    assert.match(bellBefore.roomBackground, /nook-living-room-masthead-extended\.png/, "The original dark Victorian room must be active");
+    assert.doesNotMatch(bellBefore.roomBackground, /nook-living-room-final\.webp/, "The creamy wide-room artwork must not be active");
+    assert.equal(bellBefore.atmosphereDisplay, "none", "Archived weather and holiday visuals stay hidden");
+    assert.equal(bellBefore.atmosphereChildren, 0, "The active Nook must not render archived room or decoration layers");
     assert.equal(bellBefore.journeyBackdrop, "none", "Lower sections must remain transparent over the room");
     await browser.evaluate("document.querySelector('#nookNotificationBell').click()");
     const bellOpen = await browser.evaluate(`(() => ({
@@ -473,7 +476,7 @@ test("Living Nook Finalization browser flows: welcome, bell, journey, carousel, 
   }
 });
 
-test("layered 2.5D atmosphere previews, weather masking, teacup steam, and day-to-night transitions", async () => {
+test("original Victorian room stays active while saved weather and day/night preferences update", async () => {
   const server = await startLocalApp();
   const port = server.address().port;
   const browser = await startBrowser(390, 844);
@@ -487,9 +490,9 @@ test("layered 2.5D atmosphere previews, weather masking, teacup steam, and day-t
       weather: document.querySelector("#nookAtmosphere").dataset.weather,
       source: JSON.parse(localStorage.getItem("spineSociety.nookAtmosphere.v1")),
       preview: document.documentElement.dataset.nookAtmospherePreview,
-      dayArtVisible: getComputedStyle(document.querySelector(".nook-room-art--day")).visibility,
-      windowHidden: getComputedStyle(document.querySelector(".nook-window")).visibility,
-      steamHidden: getComputedStyle(document.querySelector(".nook-teacup-steam")).visibility,
+      background: getComputedStyle(document.querySelector(".app-content"), "::after").backgroundImage,
+      visualLayerDisplay: getComputedStyle(document.querySelector("#nookAtmosphere")).display,
+      visualLayerChildren: document.querySelector("#nookAtmosphere").childElementCount,
     }))()`);
     assert.equal(original.time, "afternoon");
     assert.equal(original.weather, "clear");
@@ -497,34 +500,24 @@ test("layered 2.5D atmosphere previews, weather masking, teacup steam, and day-t
     assert.equal(original.source.dayNight, false);
     assert.equal(original.source.liveWeather, false);
     assert.equal(original.preview, "original");
-    assert.equal(original.dayArtVisible, "visible", "Original comparison must keep the daytime room art visible");
-    assert.equal(original.windowHidden, "hidden", "Original comparison must hide window overlays");
-    assert.equal(original.steamHidden, "hidden", "Original comparison must hide animated steam");
-    await saveShot(browser, "390-nook-atmosphere-original");
+    assert.match(original.background, /nook-living-room-masthead-extended\.png/);
+    assert.equal(original.visualLayerDisplay, "none");
+    assert.equal(original.visualLayerChildren, 0);
+    await saveShot(browser, "390-original-room-mobile");
 
     for (const time of ["morning", "afternoon", "sunset", "night"]) {
       await openSignedIn(browser, port, `${base}&time=${time}&weather=clear`);
-      await pause(1950);
       const state = await browser.evaluate(`(() => {
         const layer = document.querySelector("#nookAtmosphere");
         const source = JSON.parse(localStorage.getItem("spineSociety.nookAtmosphere.v1"));
-        const dayEl = document.querySelector(".nook-room-art--day");
-        const nightEl = document.querySelector(".nook-room-art--night");
-        const winStyle = getComputedStyle(document.querySelector(".nook-window"));
-        const dRect = dayEl.getBoundingClientRect();
-        const nRect = nightEl.getBoundingClientRect();
-        const steamRect = document.querySelector(".nook-teacup-steam").getBoundingClientRect();
         return {
           time: layer.dataset.time,
           weather: layer.dataset.weather,
-          nightArtState: layer.dataset.nightArt,
+          holiday: layer.dataset.holiday,
           source,
-          dayOpacity: Number(getComputedStyle(dayEl).opacity),
-          nightOpacity: Number(getComputedStyle(nightEl).opacity),
-          skyCoverOpacity: Number(getComputedStyle(document.querySelector(".nook-window-sky-cover")).opacity),
-          windowMask: winStyle.maskImage || winStyle.webkitMaskImage || "",
-          alignedDelta: Math.abs(dRect.left - nRect.left) + Math.abs(dRect.top - nRect.top) + Math.abs(dRect.width - nRect.width) + Math.abs(dRect.height - nRect.height),
-          steamInsideRoom: steamRect.left >= dRect.left && steamRect.right <= dRect.right && steamRect.top >= dRect.top && steamRect.bottom <= dRect.bottom,
+          background: getComputedStyle(document.querySelector(".app-content"), "::after").backgroundImage,
+          visualLayerDisplay: getComputedStyle(layer).display,
+          visualLayerChildren: layer.childElementCount,
           rootPreview: document.documentElement.dataset.nookAtmospherePreview || "",
         };
       })()`);
@@ -535,105 +528,66 @@ test("layered 2.5D atmosphere previews, weather masking, teacup steam, and day-t
       assert.equal(state.source.dayNight, false, "Direct time previews must disable automatic day/night");
       assert.equal(state.source.liveWeather, false, "Direct time previews must disable live weather");
       assert.equal(state.rootPreview, "");
-      assert.equal(state.nightArtState, "ready", "Dedicated nighttime artwork must load cleanly");
-      assert.match(state.windowMask, /nook-window-mask\.png/, "Window layer must use the alpha foreground occlusion mask");
-      assert.ok(state.alignedDelta < 0.5, `Day and night base layers must align identically (delta=${state.alignedDelta})`);
-      assert.equal(state.steamInsideRoom, true, "Animated teacup steam must stay aligned inside the shared room canvas");
-      if (time === "night") {
-        assert.equal(state.dayOpacity, 0, "Night must fade out the daytime base");
-        assert.equal(state.nightOpacity, 1, "Night must display the dedicated nighttime base");
-        assert.equal(state.skyCoverOpacity, 0, "Clear night must leave the original nighttime moon, stars, and trees untouched");
-      } else {
-        assert.equal(state.dayOpacity, 1, "Daytime states must show the daytime base");
-        assert.equal(state.nightOpacity, 0, "Daytime states must hide the nighttime base");
-        assert.equal(state.skyCoverOpacity, 0, "Daytime states must not apply nighttime sky cover");
-      }
+      assert.match(state.background, /nook-living-room-masthead-extended\.png/);
+      assert.equal(state.visualLayerDisplay, "none", "Time preferences must not activate archived lighting layers");
+      assert.equal(state.visualLayerChildren, 0, "No room, weather, or holiday artwork may be rendered");
       states.push(state.time);
-      await saveShot(browser, `390-nook-atmosphere-${time}`);
     }
     assert.deepEqual(states, ["morning", "afternoon", "sunset", "night"]);
 
-    // Verify all 6 nighttime weather states + sky-cover gating, plus daytime rain/fog previews
-    const weatherShots = [
-      ["afternoon", "rain", 0, "390-nook-weather-day-rain"],
-      ["afternoon", "fog", 0, "390-nook-weather-day-fog"],
-      ["night", "partly-cloudy", 0.48, "390-nook-weather-night-partly-cloudy"],
-      ["night", "overcast", 0.96, "390-nook-weather-night-overcast"],
-      ["night", "rain", 0.96, "390-nook-weather-night-rain"],
-      ["night", "snow", 0.96, "390-nook-weather-night-snow"],
-      ["night", "fog", 0.96, "390-nook-weather-night-fog"],
-    ];
-    for (const [time, weather, expectedCover, shotName] of weatherShots) {
+    // Weather preferences still update, but never overlay the original baked-in rain.
+    for (const weather of ["clear", "partly-cloudy", "overcast", "rain", "snow", "fog"]) {
+      const time = "night";
       await openSignedIn(browser, port, `${base}&time=${time}&weather=${weather}`);
-      await pause(1950);
-      const cov = await browser.evaluate("Number(getComputedStyle(document.querySelector('.nook-window-sky-cover')).opacity)");
-      assert.ok(Math.abs(cov - expectedCover) < 0.05, `${time}/${weather} sky-cover opacity should be ${expectedCover}, got ${cov}`);
-      await saveShot(browser, shotName);
+      const state = await browser.evaluate(`(() => {
+        const layer = document.querySelector("#nookAtmosphere");
+        return {
+          time: layer.dataset.time,
+          weather: layer.dataset.weather,
+          background: getComputedStyle(document.querySelector(".app-content"), "::after").backgroundImage,
+          childCount: layer.childElementCount,
+        };
+      })()`);
+      assert.equal(state.time, time);
+      assert.equal(state.weather, weather);
+      assert.match(state.background, /nook-living-room-masthead-extended\.png/);
+      assert.equal(state.childCount, 0, `${weather} must not add a weather overlay`);
     }
 
-    // Verify hidden-page animation pause and automatic local-time mode
+    // Verify automatic local-time mode remains available without visual animation layers.
     const motionAndAuto = await browser.evaluate(`(async () => {
       const layer = document.querySelector("#nookAtmosphere");
       layer.dataset.pageHidden = "true";
-      const pausedState = getComputedStyle(document.querySelector(".nook-steam-plume--one")).animationPlayState;
-      layer.dataset.pageHidden = "false";
       const dayNight = document.querySelector("#nookDayNight");
       dayNight.checked = true;
       dayNight.dispatchEvent(new Event("change", { bubbles: true }));
       await new Promise(resolve => setTimeout(resolve, 20));
       const { timeOfDay } = await import("/living-nook.mjs");
       return {
-        pausedState,
         selected: layer.dataset.time,
         expected: timeOfDay(new Date()),
         enabled: dayNight.checked,
+        childCount: layer.childElementCount,
       };
     })()`);
-    assert.equal(motionAndAuto.pausedState, "paused", "Hidden tabs must pause decorative CSS animations");
     assert.equal(motionAndAuto.enabled, true);
     assert.equal(motionAndAuto.selected, motionAndAuto.expected, "Automatic day/night must follow local time");
+    assert.equal(motionAndAuto.childCount, 0);
 
-    // Verify reserved seasonal decoration placement slots + desktop (1280×800) responsive framing
+    // Verify the original room remains responsive on the phone viewport.
     const slotsMobile = await browser.evaluate(`(() => {
-      const art = document.querySelector(".nook-atmosphere-art").getBoundingClientRect();
-      const rf = document.querySelector('[data-decor-slot="right-floor"]').getBoundingClientRect();
-      const rw = document.querySelector('[data-decor-slot="right-wall"]').getBoundingClientRect();
+      const layer = document.querySelector("#nookAtmosphere");
       return {
         overflowX: document.documentElement.scrollWidth - window.innerWidth,
-        rightFloorVisibleOnMobile: rf.left < window.innerWidth - 20 && rf.right > rf.left,
-        rightWallInsideArt: rw.left >= art.left && rw.right <= art.right + 1,
-        rightFloorInsideArt: rf.left >= art.left && rf.right <= art.right + 1,
+        background: getComputedStyle(document.querySelector(".app-content"), "::after").backgroundImage,
+        layerDisplay: getComputedStyle(layer).display,
+        childCount: layer.childElementCount,
       };
     })()`);
     assert.ok(slotsMobile.overflowX <= 0, `Mobile must have zero horizontal overflow (got ${slotsMobile.overflowX})`);
-    assert.equal(slotsMobile.rightFloorVisibleOnMobile, true, "Mobile framing must preserve the open right-hand seasonal decoration area");
-    assert.equal(slotsMobile.rightWallInsideArt, true, "Right-wall seasonal slot must stay anchored inside the room canvas");
-    assert.equal(slotsMobile.rightFloorInsideArt, true, "Right-floor seasonal slot must stay anchored inside the room canvas");
-
-    // Capture desktop (1280×800) daytime and nighttime comparison screenshots + verify zero overflow
-    const desktop = await startBrowser(1280, 800);
-    try {
-      for (const [time, shotName] of [["afternoon", "1280-nook-atmosphere-afternoon"], ["night", "1280-nook-atmosphere-night"]]) {
-        await openSignedIn(desktop, port, `${base}&time=${time}&weather=clear`);
-        await pause(1950);
-        const desk = await desktop.evaluate(`(() => {
-          const art = document.querySelector(".nook-atmosphere-art").getBoundingClientRect();
-          const rf = document.querySelector('[data-decor-slot="right-floor"]').getBoundingClientRect();
-          return {
-            overflowX: document.documentElement.scrollWidth - window.innerWidth,
-            artWidth: Math.round(art.width),
-            rightFloorVisible: rf.left >= 0 && rf.right <= window.innerWidth + 1,
-          };
-        })()`);
-        assert.ok(desk.overflowX <= 0, `Desktop ${time} must have zero horizontal overflow`);
-        assert.ok(desk.artWidth >= 1000, `Desktop must show the full wide room (got width=${desk.artWidth})`);
-        assert.equal(desk.rightFloorVisible, true, "Desktop must display the entire open right-hand seasonal decoration area");
-        await saveShot(desktop, shotName);
-      }
-      assert.equal(desktop.exceptions.length, 0, `Unexpected desktop browser exceptions: ${JSON.stringify(desktop.exceptions)}`);
-    } finally {
-      await desktop.close();
-    }
+    assert.match(slotsMobile.background, /nook-living-room-masthead-extended\.png/);
+    assert.equal(slotsMobile.layerDisplay, "none");
+    assert.equal(slotsMobile.childCount, 0);
 
     assert.equal(browser.exceptions.length, 0, `Unexpected browser exceptions: ${JSON.stringify(browser.exceptions)}`);
   } finally {
@@ -642,7 +596,7 @@ test("layered 2.5D atmosphere previews, weather masking, teacup steam, and day-t
   }
 });
 
-test("Christmas calendar boundaries, local rollover, lighting states, and mobile snowfall", async () => {
+test("holiday calendar preferences persist without rendering Christmas or weather overlays", async () => {
   const server = await startLocalApp();
   const port = server.address().port;
   const browser = await startBrowser(390, 844);
@@ -665,78 +619,22 @@ test("Christmas calendar boundaries, local rollover, lighting states, and mobile
       assert.equal(state.source.holidays, true);
       states.push(state.holiday);
       if (date === "2026-12-24") {
-        await pause(3000);
         const visual = await browser.evaluate(`(() => {
-          const unlit = document.querySelector(".nook-christmas-art--unlit");
-          const illuminated = document.querySelector(".nook-christmas-art--illuminated");
-          const art = unlit.getBoundingClientRect();
-          const treeLeft = art.left + art.width * (85 / 1084);
-          const treeRight = art.left + art.width * ((85 + 933) / 1084);
-          const treeBottom = art.top + art.height * (1405 / 1451);
-          const bulbs = [...document.querySelectorAll(".nook-xmas-bulb")];
+          const layer = document.querySelector("#nookAtmosphere");
           return {
-            assetLoaded: unlit?.complete && unlit.naturalWidth === 800 && unlit.naturalHeight === 1071
-              && illuminated?.complete && illuminated.naturalWidth === 800 && illuminated.naturalHeight === 1071,
-            sceneImageCount: document.querySelectorAll(".nook-christmas-art").length,
-            dayArt: document.querySelector(".nook-room-art--day").getAttribute("src"),
-            nightArt: document.querySelector(".nook-room-art--night").getAttribute("src"),
-            bulbCount: bulbs.length,
-            firstMappedSourcePoint: [Number(bulbs[0].dataset.sourceX), Number(bulbs[0].dataset.sourceY)],
-            daytimeBulbOpacity: Number(getComputedStyle(bulbs[0]).opacity),
-            dayImageOpacity: Number(getComputedStyle(unlit).opacity),
-            litImageOpacity: Number(getComputedStyle(illuminated).opacity),
-            treeFitsMobile: treeLeft >= -1 && treeRight <= innerWidth + 1 && treeBottom < innerHeight,
+            background: getComputedStyle(document.querySelector(".app-content"), "::after").backgroundImage,
+            display: getComputedStyle(layer).display,
+            childCount: layer.childElementCount,
+            decorativeLayers: document.querySelectorAll(".nook-christmas-art, .nook-xmas-bulb, .nook-snowflake, .nook-rain-layer, .nook-window").length,
             overflowX: document.documentElement.scrollWidth - innerWidth,
           };
         })()`);
-        assert.equal(visual.assetLoaded, true, "Both optimized transparent photo derivatives must load");
-        assert.equal(visual.sceneImageCount, 2, "Day and night art must use separate matching photo layers");
-        assert.equal(visual.dayArt, "assets/nook-living-room-final.webp");
-        assert.equal(visual.nightArt, "assets/nook-living-room-night.webp");
-        assert.equal(visual.bulbCount, 26);
-        assert.equal(visual.daytimeBulbOpacity, 0, "Morning and afternoon keep the tree lights off");
-        assert.equal(visual.dayImageOpacity, 1, "Morning and afternoon show the unlit photographic derivative");
-        assert.equal(visual.litImageOpacity, 0, "Morning and afternoon hide the illuminated photographic derivative");
-        assert.deepEqual(visual.firstMappedSourcePoint, [440.5, 281.5], "Light overlays must retain measured source-image coordinates");
-        assert.equal(visual.treeFitsMobile, true, "The topper, tree, skirt, and presents fit the intended mobile crop");
-        assert.ok(visual.overflowX <= 0, `Christmas mobile preview must not overflow horizontally (${visual.overflowX}px)`);
-        await saveShot(browser, "390-christmas-afternoon");
-
-        for (const viewport of [
-          { width: 390, height: 844, mobile: true },
-          { width: 430, height: 932, mobile: true },
-          { width: 768, height: 1024, mobile: false },
-          { width: 1280, height: 800, mobile: false },
-        ]) {
-          await browser.send("Emulation.setDeviceMetricsOverride", {
-            width: viewport.width,
-            height: viewport.height,
-            screenWidth: viewport.width,
-            screenHeight: viewport.height,
-            deviceScaleFactor: 1,
-            mobile: viewport.mobile,
-          });
-          await pause(150);
-          const bounds = await browser.evaluate(`(() => {
-            const art = document.querySelector(".nook-christmas-art--unlit");
-            const rect = art.getBoundingClientRect();
-            return {
-              width: innerWidth,
-              left: rect.left + rect.width * (85 / 1084),
-              right: rect.left + rect.width * ((85 + 933) / 1084),
-              top: rect.top,
-              bottom: rect.top + rect.height * (1405 / 1451),
-              overflow: document.documentElement.scrollWidth - innerWidth,
-            };
-          })()`);
-          assert.ok(bounds.left >= -1, `${viewport.width}px art must not clip its left edge (${bounds.left})`);
-          assert.ok(bounds.right <= bounds.width + 1, `${viewport.width}px art must not clip its right edge (${bounds.right})`);
-          assert.ok(bounds.top >= -1 && bounds.bottom < viewport.height, `${viewport.width}px art must fit vertically`);
-          assert.ok(bounds.overflow <= 0, `${viewport.width}px page must not overflow horizontally`);
-        }
-        await browser.send("Emulation.setDeviceMetricsOverride", {
-          width: 390, height: 844, screenWidth: 390, screenHeight: 844, deviceScaleFactor: 1, mobile: true,
-        });
+        assert.match(visual.background, /nook-living-room-masthead-extended\.png/);
+        assert.equal(visual.display, "none", "Christmas art stays disabled on the original room");
+        assert.equal(visual.childCount, 0);
+        assert.equal(visual.decorativeLayers, 0, "No weather, snow, or Christmas visual layer may be added");
+        assert.ok(visual.overflowX <= 0, `Original room preview must not overflow horizontally (${visual.overflowX}px)`);
+        await saveShot(browser, "390-original-room-mobile");
       }
     }
     assert.deepEqual(states, ["none", "christmas", "christmas", "none"]);
@@ -752,114 +650,61 @@ test("Christmas calendar boundaries, local rollover, lighting states, and mobile
     })()`);
     assert.deepEqual(rollover, { before: "none", start: "christmas", end: "none" });
 
-    for (const [time, weather, shot] of [
-      ["morning", "clear", "390-christmas-morning"],
-      ["afternoon", "clear", "390-christmas-afternoon"],
-      ["sunset", "clear", "390-christmas-sunset"],
-      ["night", "clear", "390-christmas-clear-night"],
-      ["night", "snow", "390-christmas-snowy-night"],
-      ["night", "rain", "390-christmas-rainy-night"],
+    for (const [time, weather] of [
+      ["morning", "clear"],
+      ["afternoon", "clear"],
+      ["sunset", "clear"],
+      ["night", "clear"],
+      ["night", "snow"],
+      ["night", "rain"],
     ]) {
       await openSignedIn(browser, port, `${base}&date=2026-12-24&time=${time}&weather=${weather}`);
-      await pause(3100);
       const state = await browser.evaluate(`(() => {
         const layer = document.querySelector("#nookAtmosphere");
-        const bulb = document.querySelector(".nook-xmas-bulb");
-        const snowXs = [...document.querySelectorAll(".nook-snowflake")]
-          .map(flake => flake.getBoundingClientRect().left);
-          const bulbTimings = [...document.querySelectorAll(".nook-xmas-bulb")]
-            .map(light => getComputedStyle(light).animationDuration + "/" + getComputedStyle(light).animationDelay);
         return {
           time: layer.dataset.time,
           weather: layer.dataset.weather,
           holiday: layer.dataset.holiday,
-          bulbOpacity: Number(getComputedStyle(bulb).opacity),
-          bulbAnimation: getComputedStyle(bulb).animationName,
-            bulbTimingVariants: new Set(bulbTimings).size,
-          unlitImageOpacity: Number(getComputedStyle(document.querySelector(".nook-christmas-art--unlit")).opacity),
-          illuminatedImageOpacity: Number(getComputedStyle(document.querySelector(".nook-christmas-art--illuminated")).opacity),
-          starOpacity: Number(getComputedStyle(document.querySelector(".nook-xmas-star-glow")).opacity),
-          candleGlowOpacity: Number(getComputedStyle(document.querySelector(".nook-xmas-candle-glow")).opacity),
-          candleAnimation: getComputedStyle(document.querySelector(".nook-xmas-candle-glow")).animationName,
-          precipitationOpacity: getComputedStyle(document.querySelector(".nook-snow-field")).opacity,
-          snowAnimation: getComputedStyle(document.querySelector(".nook-snow-layer--mid")).animationName,
-          snowParticleCount: document.querySelectorAll(".nook-snowflake").length,
-          snowParticleOpacity: Number(getComputedStyle(document.querySelector(".nook-snowflake")).opacity),
-          snowParticleAnimation: getComputedStyle(document.querySelector(".nook-snowflake")).animationName,
-          snowParticleSpan: Math.max(...snowXs) - Math.min(...snowXs),
+          childCount: layer.childElementCount,
+          display: getComputedStyle(layer).display,
+          background: getComputedStyle(document.querySelector(".app-content"), "::after").backgroundImage,
+          visualLayers: document.querySelectorAll(".nook-christmas-art, .nook-xmas-bulb, .nook-snowflake, .nook-rain-layer, .nook-window").length,
         };
       })()`);
       assert.equal(state.time, time);
       assert.equal(state.weather, weather);
       assert.equal(state.holiday, "christmas");
-      if (time === "morning" || time === "afternoon") {
-        assert.equal(state.bulbOpacity, 0);
-        assert.equal(state.starOpacity, 0);
-        assert.equal(state.candleGlowOpacity, 0);
-        assert.equal(state.unlitImageOpacity, 1);
-        assert.equal(state.illuminatedImageOpacity, 0);
-      } else if (time === "sunset") {
-        assert.equal(state.unlitImageOpacity, 1, "Sunset keeps the matching unlit photo in place");
-        assert.equal(state.illuminatedImageOpacity, 0, "Sunset lighting is added by overlays, not by blending misaligned photos");
-        assert.ok(state.bulbOpacity > .2);
-        assert.ok(state.starOpacity > .2);
-        assert.ok(state.candleGlowOpacity > .2);
-      } else {
-        assert.ok(state.bulbOpacity > .2, `${time} lights should be softly illuminated`);
-        assert.ok(state.starOpacity > .3, `${time} star should glow warmly`);
-        assert.ok(state.candleGlowOpacity > .2, `${time} lantern candlelight should flicker gently`);
-        assert.equal(state.unlitImageOpacity, 0);
-        assert.equal(state.illuminatedImageOpacity, 1);
-      }
-      if (time === "night") {
-        assert.equal(state.bulbAnimation, "nook-xmas-twinkle");
-        assert.ok(state.bulbTimingVariants > 10, "Individual lights must twinkle on independent timings");
-        assert.equal(state.candleAnimation, "nook-xmas-candle-flicker");
-      }
-      if (weather === "snow") {
-        assert.equal(state.precipitationOpacity, "1");
-        assert.notEqual(state.snowAnimation, "none", "Snow keeps its slow, layered drift on mobile");
-        assert.equal(state.snowParticleCount, 26, "Mobile snowfall displays a full, varied set of flakes");
-        assert.ok(state.snowParticleOpacity > .4, "Mobile flakes remain visible without becoming dense");
-        assert.equal(state.snowParticleAnimation, "nook-snowflake-fall");
-        assert.ok(state.snowParticleSpan > 80, "Snow is distributed across the mobile window panes");
-        await saveShot(browser, shot);
-      } else if (weather === "rain") await saveShot(browser, shot);
-      else await saveShot(browser, shot);
+      assert.equal(state.display, "none");
+      assert.equal(state.childCount, 0, "No Christmas decorations or weather layers are rendered");
+      assert.equal(state.visualLayers, 0);
+      assert.match(state.background, /nook-living-room-masthead-extended\.png/);
     }
-
-    await browser.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
-    const reducedMotion = await browser.evaluate(`(() => ({
-      animation: getComputedStyle(document.querySelector(".nook-xmas-bulb")).animationName,
-      visibility: document.querySelector("#nookAtmosphere").dataset.pageHidden,
-    }))()`);
-    assert.equal(reducedMotion.animation, "none", "Reduced-motion mode keeps the lights steady");
-    assert.equal(reducedMotion.visibility, "false");
 
     await openSignedIn(browser, port, `${base}&date=2026-12-24&time=night&weather=clear&holidays=off`);
     const disabled = await browser.evaluate(`(() => ({
       holiday: document.querySelector("#nookAtmosphere").dataset.holiday,
-      christmas: Boolean(document.querySelector(".nook-christmas-art")),
+      childCount: document.querySelector("#nookAtmosphere").childElementCount,
+      source: JSON.parse(localStorage.getItem("spineSociety.nookAtmosphere.v1")),
     }))()`);
-    assert.deepEqual(disabled, { holiday: "none", christmas: false });
-    await saveShot(browser, "390-christmas-holidays-disabled");
+    assert.equal(disabled.holiday, "none");
+    assert.equal(disabled.childCount, 0);
+    assert.equal(disabled.source.holidays, false, "Holiday Themes preference remains saved when disabled");
 
     await openSignedIn(browser, port, `${base}&date=2026-06-15&time=afternoon&weather=clear`);
     assert.equal(await browser.evaluate(`document.querySelector("#nookAtmosphere").dataset.holiday`), "none");
-    await saveShot(browser, "390-christmas-outside-dates");
 
     await openSignedIn(browser, port, `${base}&date=2026-12-24&demo=christmas-sunset-to-night`);
     const demoStartsAtSunset = await browser.evaluate(`document.querySelector("#nookAtmosphere").dataset.time`);
     assert.equal(demoStartsAtSunset, "sunset");
-    await saveShot(browser, "390-christmas-sunset-to-night");
     await pause(6800);
     const demoNight = await browser.evaluate(`(() => ({
       time: document.querySelector("#nookAtmosphere").dataset.time,
-      unlitOpacity: Number(getComputedStyle(document.querySelector(".nook-christmas-art--unlit")).opacity),
-      illuminatedOpacity: Number(getComputedStyle(document.querySelector(".nook-christmas-art--illuminated")).opacity),
+      childCount: document.querySelector("#nookAtmosphere").childElementCount,
+      background: getComputedStyle(document.querySelector(".app-content"), "::after").backgroundImage,
     }))()`);
-    assert.deepEqual(demoNight, { time: "night", unlitOpacity: 0, illuminatedOpacity: 1 },
-      "The preview demo must switch from sunset overlays to the supplied illuminated art");
+    assert.equal(demoNight.time, "night", "The day/night system continues to update while visuals are disabled");
+    assert.equal(demoNight.childCount, 0, "The transition must not add decoration or lighting layers");
+    assert.match(demoNight.background, /nook-living-room-masthead-extended\.png/);
     assert.equal(browser.exceptions.length, 0, `Unexpected browser exceptions: ${JSON.stringify(browser.exceptions)}`);
   } finally {
     await browser.close();

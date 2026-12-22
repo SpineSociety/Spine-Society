@@ -94,7 +94,7 @@ for (const [width, height] of [[375, 812], [390, 844]]) {
           room: art.backgroundPosition,
           artSize: document.querySelector('.nook-atmosphere-art')
             ? Math.round(document.querySelector('.nook-atmosphere-art').getBoundingClientRect().width) + 'px auto'
-            : art.backgroundSize,
+            : (art.backgroundSize.split(',').at(-1) || art.backgroundSize).trim(),
           artBackground: document.querySelector('.nook-room-art--day')?.getAttribute('src') || art.backgroundImage, bg,
           blur: headStyle.backdropFilter,
           navBackgroundColor: navStyle.backgroundColor,
@@ -132,10 +132,10 @@ for (const [width, height] of [[375, 812], [390, 844]]) {
       })()`);
       assert.ok(m.brandTop >= 59, "Brand must clear the iPhone status-bar safe area");
       assert.ok(m.top <= 0.5 && m.left <= 0.5 && m.right >= width - 0.5, "Masthead must fill the top edge");
-      // The finalized room artwork continues seamlessly behind the status-area and masthead from the top edge.
-      assert.match(m.artBackground, /nook-living-room-final\.webp/,
-        "The one stationary room layer should load the finalized Living Nook artwork");
-      assert.doesNotMatch(m.bg, /nook-living-room-final\.webp|nook-living-room-masthead-extended\.png/,
+      // The original room continues seamlessly behind the status area and masthead from the top edge.
+      assert.match(m.artBackground, /nook-living-room-masthead-extended\.png/,
+        "The one stationary room layer should use the original dark Victorian room");
+      assert.doesNotMatch(m.bg, /nook-living-room-masthead-extended\.png/,
         "Masthead should reveal the existing room layer rather than painting another image");
       assert.match(m.bg, /rgba\(28, 19, 14, 0\.64\)/, "Masthead should keep the translucent espresso tint");
       assert.equal(m.blur, "blur(2px)", "Masthead should keep only a subtle blur");
@@ -157,14 +157,14 @@ for (const [width, height] of [[375, 812], [390, 844]]) {
       assert.notEqual(m.navFillMask, "none",
         "The leather texture should remain clipped to the curved silhouette");
       assert.equal(m.artPosition, "absolute");
-      assert.equal(m.artAttachment, "scroll",
+      assert.equal(m.artAttachment, "scroll, scroll",
         "The single source-art layer should remain anchored to the stationary app shell");
       assert.match(m.shellBackground, /linear-gradient\(rgb\(48, 36, 28\) 0%, rgb\(23, 17, 14\) 100%\)/,
         "The room should fade into the smooth espresso-brown shell");
       assert.doesNotMatch(m.shellBackground, /url\(/,
         "No enlarged wall image should remain behind the lower Nook");
       assert.equal(Math.round(m.bottom), 110, "Masthead height should stay unchanged with the iPhone safe area");
-      assert.ok(parseFloat(m.artSize) >= width && m.artSize.includes("auto"), `Room art should preserve responsive wide-room framing without shrinking below viewport width: ${m.artSize}`);
+      assert.ok(parseFloat(m.artSize) >= width && m.artSize.includes("auto"), `Original room art should preserve responsive framing without shrinking below viewport width: ${m.artSize}`);
       assert.equal(Math.round(m.welcomeHeight), 355, "Welcome section should match the approved preview height");
       assert.ok(m.greetingBottom <= m.welcomeBottom, "Welcome and personalized greeting must remain inside the intro");
       assert.ok(Math.abs(m.journeyTop - m.welcomeBottom - 4) <= 1, "Your Reading Journey should follow the welcome");

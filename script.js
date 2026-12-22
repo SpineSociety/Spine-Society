@@ -4076,6 +4076,7 @@ document.addEventListener("keydown", event => {
 nookAtmosphere = createNookAtmosphere({
   layer: document.getElementById("nookAtmosphere"),
   settings: document.getElementById("nookAtmosphereSettings"),
+  visualsEnabled: false,
   clock: () => {
     const previewDate = document.documentElement.dataset.nookPreviewDate;
     if (previewDate) {

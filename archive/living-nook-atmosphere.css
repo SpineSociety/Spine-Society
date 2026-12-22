@@ -1,7 +1,7 @@
-/* Living Nook layers share the supplied 1448×1086 (4:3) wide-room coordinate
-   system. The app-content image remains a no-JavaScript daytime fallback. */
+/* ARCHIVED — not loaded by index.html. Restore the original room first before
+   re-enabling these 2.5D wide-room layers. */
 .app-content:has(#mainApp[style*="block"] #nookScreen.active)::after {
-  background: url("assets/nook-living-room-final.webp") 53% top / clamp(515px, 140vw, 1180px) auto no-repeat !important;
+  background: url("../assets/archive/living-nook-atmosphere/nook-living-room-final.webp") 53% top / clamp(515px, 140vw, 1180px) auto no-repeat !important;
   -webkit-mask-image: linear-gradient(180deg, black 0, black 340px, transparent 480px) !important;
   mask-image: linear-gradient(180deg, black 0, black 340px, transparent 480px) !important;
 }
@@ -90,10 +90,10 @@
   overflow: hidden;
   pointer-events: none;
   isolation: isolate;
-  -webkit-mask-image: url("assets/nook-window-mask.png");
+  -webkit-mask-image: url("../assets/archive/living-nook-atmosphere/nook-window-mask.png");
   -webkit-mask-size: 100% 100%;
   -webkit-mask-repeat: no-repeat;
-  mask-image: url("assets/nook-window-mask.png");
+  mask-image: url("../assets/archive/living-nook-atmosphere/nook-window-mask.png");
   mask-size: 100% 100%;
   mask-repeat: no-repeat;
 }

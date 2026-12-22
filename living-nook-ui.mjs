@@ -44,8 +44,8 @@ const DECOR = {
   christmas: `
     <div class="nook-christmas-scene" aria-hidden="true">
       <i class="nook-xmas-contact-shadow"></i>
-      <img class="nook-christmas-art nook-christmas-art--unlit" src="assets/nook-christmas-unlit.webp" alt="" width="800" height="1071" decoding="async">
-      <img class="nook-christmas-art nook-christmas-art--illuminated" src="assets/nook-christmas-illuminated.webp" alt="" width="800" height="1071" decoding="async">
+      <img class="nook-christmas-art nook-christmas-art--unlit" src="assets/archive/living-nook-atmosphere/nook-christmas-unlit.webp" alt="" width="800" height="1071" decoding="async">
+      <img class="nook-christmas-art nook-christmas-art--illuminated" src="assets/archive/living-nook-atmosphere/nook-christmas-illuminated.webp" alt="" width="800" height="1071" decoding="async">
       <div class="nook-christmas-lighting">
         <div class="nook-xmas-bulbs">${christmasBulbsMarkup}</div>
         <i class="nook-xmas-star-glow"></i>
@@ -83,11 +83,15 @@ const DECOR = {
     </svg>`,
 };
 
-export function renderAtmosphereLayer(layer, scene) {
+export function renderAtmosphereLayer(layer, scene, { visualsEnabled = true } = {}) {
   if (!layer) return;
   layer.dataset.weather = scene.weather;
   layer.dataset.time = scene.time;
   layer.dataset.holiday = scene.holiday || "none";
+  if (!visualsEnabled) {
+    layer.replaceChildren();
+    return;
+  }
   if (!layer.firstElementChild) {
     // Lightweight, non-repeating rain streak templates (varied lengths, widths, and opacities)
     const rainLayer = (cls, streaks) => `
@@ -133,11 +137,11 @@ export function renderAtmosphereLayer(layer, scene) {
 
     layer.innerHTML = `
       <div class="nook-atmosphere-art">
-        <img class="nook-room-art nook-room-art--day" src="assets/nook-living-room-final.webp" alt="" width="1448" height="1086" aria-hidden="true" decoding="async">
-        <img class="nook-room-art nook-room-art--night" src="assets/nook-living-room-night.webp" alt="" width="1448" height="1086" aria-hidden="true" decoding="async">
+        <img class="nook-room-art nook-room-art--day" src="assets/archive/living-nook-atmosphere/nook-living-room-final.webp" alt="" width="1448" height="1086" aria-hidden="true" decoding="async">
+        <img class="nook-room-art nook-room-art--night" src="assets/archive/living-nook-atmosphere/nook-living-room-night.webp" alt="" width="1448" height="1086" aria-hidden="true" decoding="async">
         <div class="nook-window" aria-hidden="true">
           <div class="nook-window-sky"></div>
-          <img class="nook-window-sky-cover" src="assets/nook-night-sky-cover.webp" alt="" width="1448" height="1086" aria-hidden="true" decoding="async">
+          <img class="nook-window-sky-cover" src="assets/archive/living-nook-atmosphere/nook-night-sky-cover.webp" alt="" width="1448" height="1086" aria-hidden="true" decoding="async">
           <div class="nook-window-clouds"></div>
           <div class="nook-window-precip">
             <div class="nook-rain-field">
@@ -206,7 +210,7 @@ export function renderAtmosphereLayer(layer, scene) {
  */
 export function createNookAtmosphere({
   layer, settings, storage = globalThis.localStorage, fetchImpl = globalThis.fetch,
-  geolocation = globalThis.navigator?.geolocation, clock = () => new Date(),
+  geolocation = globalThis.navigator?.geolocation, clock = () => new Date(), visualsEnabled = true,
 }) {
   let preferences = loadPreferences(storage);
   let refreshing = null;
@@ -243,7 +247,7 @@ export function createNookAtmosphere({
 
   function apply() {
     const current = scene();
-    renderAtmosphereLayer(layer, current);
+    renderAtmosphereLayer(layer, current, { visualsEnabled });
     syncSettings(current);
     return current;
   }
@@ -258,7 +262,11 @@ export function createNookAtmosphere({
     if (weatherSelect) { weatherSelect.value = preferences.weather; weatherSelect.disabled = preferences.liveWeather; }
     if (timeSelect) { timeSelect.value = preferences.time; timeSelect.disabled = preferences.dayNight; }
     const status = el("nookAtmosphereStatus");
-    if (status) status.textContent = `Now showing: ${describeAtmosphere(current)}.`;
+    if (status) {
+      status.textContent = visualsEnabled
+        ? `Now showing: ${describeAtmosphere(current)}.`
+        : "Weather and day/night preferences are saved; visual effects and seasonal decorations are archived for the original room.";
+    }
     const message = el("nookAtmosphereMessage");
     if (message) { message.textContent = notice; message.hidden = !notice; }
     const credit = el("nookWeatherCredit");
