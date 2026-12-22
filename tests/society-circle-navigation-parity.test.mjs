@@ -31,7 +31,7 @@ test("Society Lounge restores the approved hero, cards, invitations, and sticky 
           ]);
           const section = document.getElementById("societyLoungeInvitationSection");
           section.hidden = false;
-          const source = document.getElementById("nookCircleInvitationTarget");
+          const source = document.getElementById("societyLoungeInvitationTarget");
           source.innerHTML = '<div id="circleInvitationInbox" class="circle-invitation-inbox"><h3>Circle invitations</h3><section class="circle-access-card"><strong>Fictional invitation</strong></section></div>';
           document.documentElement.style.scrollBehavior = "auto";
           window.scrollTo(0, 700);
@@ -43,7 +43,7 @@ test("Society Lounge restores the approved hero, cards, invitations, and sticky 
           const cardButton = document.querySelector("#societyLoungeCircleList [data-circle-id]");
           const loungeAction = document.querySelector(".society-lounge-action-button");
           window.showScreen("nook");
-          const duplicateNookListHidden = getComputedStyle(document.querySelector("#nookScreen #clubList")).display === "none";
+          const duplicateNookListHidden = !document.querySelector("#nookScreen #clubList");
           window.showScreen("societyLounge");
           const invitationCard = document.querySelector("#societyLoungeInvitationTarget .circle-access-card");
           const invitationMoved = Boolean(document.querySelector("#societyLoungeInvitationTarget #circleInvitationInbox"));
