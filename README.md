@@ -2,6 +2,10 @@
 
 This isolated candidate integrates the physically iPhone-approved My Library design and arrangement interactions. Its current visuals and behavior are locked for release preparation. See `MY-LIBRARY-RELEASE.md` for preservation evidence, remaining live-rules/backup gates, the proposed rules-first release sequence, and rollback. A draft PR does not deploy production Firebase or authorize merging or publication.
 
+## Permanent iPhone rendering requirement
+
+All Spine Society screens must keep regular iPhone Safari and Home Screen standalone behavior on one responsive foundation. See `IOS-SAFARI-STANDALONE-FOUNDATION.md` for the layout, cache-update, testing, and official GitHub Pages release requirements.
+
 The current Society follow-up candidate is `agent/society-circle-followup-2026`,
 draft PR #31. The corrected Lounge and individual Reading Circle were visually
 approved after physical iPhone testing and are locked against further cosmetic

@@ -35,7 +35,16 @@ test("shared dock changes leave Nook and Reader behavior unchanged outside the m
         .replaceAll(", #clubScreen.active, #marginaliaScreen.active", "")
         .replaceAll(", #societyLoungeScreen.active", "");
     }
-    assert.equal(actual, baseline(path), `${path} changed outside the approved dock behavior`);
+    let expected = baseline(path);
+    if (path === "styles.css") {
+      // Safari and Home Screen now share one cover rendering, so only this
+      // standalone-only override is removed from the baseline.
+      expected = expected.replace(
+        /\/\* =+\n   HOME SCREEN COVER — FINAL\n=+ \*\/\n\.home-screen-app \.society-cover-image \{[^}]*\}\n/,
+        "",
+      );
+    }
+    assert.equal(actual, expected, `${path} changed outside the approved dock behavior`);
   }
   const rules = JSON.parse(await current("rules/reader-release-1-1-2-rtdb-rules.json"));
   const oldRules = JSON.parse(await currentFromGit("rules/reader-release-1-1-2-rtdb-rules.json"));

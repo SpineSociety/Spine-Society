@@ -22,6 +22,7 @@
 
 <meta name="theme-color" content="#160e0a" />
 <link rel="icon" href="data:," />
+<script src="responsive-foundation.js?v=spine-20261227-standalone-01"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=DM+Sans:wght@400;500;600;700&family=Courier+Prime:wght@400;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -30,16 +31,17 @@
 
 <link rel="stylesheet" href="https://unpkg.com/cropperjs@1.6.2/dist/cropper.min.css">
 <script src="https://unpkg.com/cropperjs@1.6.2/dist/cropper.min.js"></script>
-<link rel="stylesheet" href="styles.css">
-<link rel="stylesheet" href="shelf-controls.css">
-<link rel="stylesheet" href="reader-host.css">
-<link rel="stylesheet" href="library-restoration.css">
-<link rel="stylesheet" href="living-nook.css">
-<link rel="stylesheet" href="my-library-integration.css">
-<link rel="stylesheet" href="discovery-room-integration.css">
-<link rel="stylesheet" href="shelf-of-fate.css">
-<link rel="stylesheet" href="society-circle-integration.css">
-<link rel="stylesheet" href="circle-of-fate-host.css">
+<link rel="stylesheet" href="styles.css?v=spine-20261227-standalone-01">
+<link rel="stylesheet" href="shelf-controls.css?v=spine-20261227-standalone-01">
+<link rel="stylesheet" href="reader-host.css?v=spine-20261227-standalone-01">
+<link rel="stylesheet" href="library-restoration.css?v=spine-20261227-standalone-01">
+<link rel="stylesheet" href="living-nook.css?v=spine-20261227-standalone-01">
+<link rel="stylesheet" href="my-library-integration.css?v=spine-20261227-standalone-01">
+<link rel="stylesheet" href="discovery-room-integration.css?v=spine-20261227-standalone-01">
+<link rel="stylesheet" href="shelf-of-fate.css?v=spine-20261227-standalone-01">
+<link rel="stylesheet" href="society-circle-integration.css?v=spine-20261227-standalone-01">
+<link rel="stylesheet" href="circle-of-fate-host.css?v=spine-20261227-standalone-01">
+<link rel="stylesheet" href="responsive-foundation.css?v=spine-20261227-standalone-01">
 
 </head>
 
@@ -75,11 +77,15 @@
     aria-hidden="true"
   ></span>
 
-  <img
-    src="Spine-Society-Cover.png"
-    alt="Spine Society"
-    class="society-cover-image"
-  />
+  <!-- The same cover drawn for two screen shapes. Chosen by shape, never by display mode. -->
+  <picture class="society-cover-picture">
+    <source media="(max-aspect-ratio: 51/100)" srcset="Spine-Society-Cover.png?v=spine-20261227-standalone-01" />
+    <img
+      src="spine-society-cover-safari.jpg?v=spine-20261227-standalone-01"
+      alt="Spine Society"
+      class="society-cover-image"
+    />
+  </picture>
 
   <span class="society-entrance-hint">
     Tap to enter
@@ -2869,15 +2875,6 @@ overflow-y: auto;
     });
   })();
 </script>
-<script>
-  const isHomeScreen =
-    window.navigator.standalone === true ||
-    window.matchMedia("(display-mode: standalone)").matches;
-
-  if (isHomeScreen) {
-    document.documentElement.classList.add("home-screen-app");
-  }
-</script>
-<script type="module" src="script.js"></script>
+<script type="module" src="script.js?v=spine-20261227-standalone-01"></script>
 </body>
 </html>

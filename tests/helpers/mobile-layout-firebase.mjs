@@ -1,6 +1,7 @@
 // Local browser-test adapter only. No Firebase SDK or network connection.
 const uid = "fictional-mobile-layout-reader";
 const params = new URL(location.href).searchParams;
+const signedOut = params.get("signedOut") === "1";
 const count = Number(params.get("books") || 3);
 const spacedShelves = params.get("spacedShelves") === "1";
 const addBookTest = params.get("addBook") === "1";
@@ -116,7 +117,7 @@ if (shelfFateTest) {
   } catch { /* A clean local test session starts with a fictional default profile. */ }
 }
 export const auth = {
-  currentUser: {
+  currentUser: signedOut ? null : {
     uid,
     email: "fictional@example.invalid",
     emailVerified: true,

@@ -32,7 +32,14 @@ export async function startLocalApp(port = 0, host = "127.0.0.1") {
   return server;
 }
 
-export async function startBrowser(width = 390, height = 844, { externalNetwork = false } = {}) {
+export async function startBrowser(width = 390, height = 844, {
+  externalNetwork = false,
+  displayMode = "browser",
+  safeAreaInsets = null,
+} = {}) {
+  if (!["browser", "standalone", "standalone-legacy", "standalone-modern"].includes(displayMode)) {
+    throw new Error(`Unsupported display mode: ${displayMode}`);
+  }
   const profile = await mkdtemp(`${tmpdir()}/living-nook-release-`);
   const child = spawn("/repl/tools/bin/chromium", [
     "--headless=new", "--no-sandbox", "--disable-gpu", "--disable-dev-shm-usage",
@@ -75,6 +82,32 @@ export async function startBrowser(width = 390, height = 844, { externalNetwork 
   await send("Runtime.enable");
   await send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: true });
   await send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 1 });
+  if (displayMode !== "browser") {
+    const nativeStandalone = displayMode !== "standalone-modern";
+    const mediaStandalone = displayMode !== "standalone-legacy";
+    await send("Page.addScriptToEvaluateOnNewDocument", {
+      source: `(() => {
+        Object.defineProperty(navigator, "standalone", {
+          configurable: true,
+          value: ${nativeStandalone}
+        });
+        const nativeMatchMedia = window.matchMedia.bind(window);
+        window.matchMedia = query => {
+          const result = nativeMatchMedia(query);
+          if (query === "(display-mode: standalone)") {
+            Object.defineProperty(result, "matches", {
+              configurable: true,
+              value: ${mediaStandalone}
+            });
+          }
+          return result;
+        };
+      })();`,
+    });
+  }
+  if (safeAreaInsets) {
+    await send("Emulation.setSafeAreaInsetsOverride", { insets: safeAreaInsets });
+  }
   return {
     send, exceptions,
     async evaluate(expression) {
