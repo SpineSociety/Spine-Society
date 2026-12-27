@@ -25,9 +25,5 @@ magick $t/clean-alpha.png -fill black -draw 'rectangle 171,189 200,1023' $t/colu
 magick $o/chatgpt-walnut-set-upload.png $t/column-alpha.png -alpha off -compose CopyOpacity -composite $t/sheet.png
 cut walnut-column-shaft   160x600+19+189
 cut walnut-column-foot    160x145+18+864
-# The lamp keeps only solid metal and diffuser; the soft glow is drawn in CSS.
-magick $t/alpha.png -threshold 92% $t/solid.png
-magick $o/chatgpt-walnut-set-upload.png $t/solid.png -alpha off -compose CopyOpacity -composite $t/sheet.png
-cut aged-brass-lamp         382x258+1122+364
 magick $o/chatgpt-damask-upload.png -strip -resize 900x900 -quality 84 $d/damask-wallpaper.webp
 rm -r "$t"
