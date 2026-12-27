@@ -77,12 +77,22 @@ test("My Library retains the approved Victorian room, brass light, and walnut ma
   assert.ok(wallAsset.length > 0 && lampAsset.length > 0 && walnutAsset.length > 0);
 });
 
-test("Browse and Arrange expose accessible, persistent orientation and stack controls", () => {
-  assert.match(shelves, /modeGroup\.setAttribute\("role", "group"\)/);
-  assert.match(shelves, /browse\.textContent = "Browse"/);
-  assert.match(shelves, /arrange\.textContent = "Arrange"/);
+test("shelf menus switch Browse and Arrange, and Done exits without changing saved behavior", () => {
+  assert.match(shelves, /addModeAction\("Browse", false\)/);
+  assert.match(shelves, /addModeAction\("Arrange", true\)/);
+  assert.match(shelves, /rename\.textContent = "Rename shelf"/);
+  assert.match(shelves, /doneButton\.textContent = "Done"/);
+  assert.match(shelves, /setCollectionMode\(view, false\)/);
+  assert.doesNotMatch(shelves, /modeGroup\.className = "personal-shelf-mode-group"/);
   assert.match(shelves, /saveArrangement\(capturedUid, next, capturedSession\)/);
   assert.match(shelves, /personal-shelf-row-scroll/);
+  assert.match(integrationCss, /personal-shelf-menu-actions/);
+  assert.match(integrationCss, /personal-shelf-done/);
+  assert.match(integrationCss, /max-width: calc\(100% - 104px\)/);
+  assert.match(integrationCss, /padding-top: 16px/);
+  assert.match(integrationCss, /my-library-antique-light \{ margin-bottom:24px; \}/);
+  assert.match(integrationCss, /grid-template-columns:minmax\(0,1fr\) minmax\(94px,112px\) minmax\(72px,78px\)/);
+  assert.match(integrationCss, /\.gcv4-stage > \.gcv4-button \{ grid-row:2; grid-column:3/);
   assert.match(shelves, /renderV4Spine\(book, horizontal\)/);
   assert.match(shelves, /Lean left/);
   assert.match(shelves, /Stack selected/);
@@ -103,8 +113,6 @@ test("Browse and Arrange expose accessible, persistent orientation and stack con
   assert.match(rulesObject.rules.users.$uid.shelfArrangementV1[".read"], /auth\.uid === \$uid/);
   assert.match(rulesObject.rules.users.$uid.shelfArrangementV1[".write"], /email_verified === true/);
   assert.match(rulesObject.rules.users.$uid.shelfArrangementV2[".write"], /email_verified === true/);
-  assert.match(css, /\.personal-shelf-mode-group/);
-  assert.match(css, /\.personal-shelf-mode-group \{[^}]*width: 100%;[^}]*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/s);
   assert.match(screenshotRunner, /"nook-lower"/);
   assert.match(screenshotRunner, /"collection-shelf"/);
   assert.match(screenshotRunner, /"collection-shelf-next"/);

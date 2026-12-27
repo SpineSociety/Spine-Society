@@ -29,6 +29,11 @@ const render=()=>shelves.render(host,"collection",books);
 const button=text=>[...host.querySelectorAll("button")].find(b=>b.textContent===text);
 const book=id=>host.querySelector(`[data-book-id="${id}"]`);
 const click=async node=>{if(!node)throw new Error("Missing control");node.click();await wait(35)};
+const menuAction=async text=>{
+ const menu=host.querySelector(".personal-shelf-menu");
+ await click(menu?.querySelector("summary"));
+ await click([...menu.querySelectorAll(".personal-shelf-menu-action")].find(b=>b.textContent===text));
+};
 async function drag(sourceId,target,hoverCheck){
  const source=book(sourceId).closest(".personal-shelf-stack")||book(sourceId);
  source.scrollIntoView({block:"center",inline:"center"}); await wait(20);
@@ -47,7 +52,7 @@ let phase="initial";
 try{
  render();await wait(30);
  check(host.querySelectorAll(".personal-shelf-compartment").length===2,"continuous compartments render");
- await click(button("Arrange"));
+  await menuAction("Arrange");
  phase="unsupported lean";await click(book("book-a"));await click(button("Lean right"));
  check(saved===null,"unsupported lean does not save");
  await click(button("Clear selection"));
@@ -79,7 +84,7 @@ try{
  phase="reload";
  shelves.dispose();shelves=create();render();await wait(25);
  check(host.querySelectorAll(".is-horizontal[data-book-id]").length===3,"three-book stack survives rehydration");
- await click(button("Arrange"));
+  await menuAction("Arrange");
  book("book-c").dispatchEvent(new KeyboardEvent("keydown",{key:"ArrowUp",bubbles:true}));
  await wait(50);
  const nook=document.createElement("div");nook.style.cssText="position:relative;width:350px;height:162px";document.body.append(nook);

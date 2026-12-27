@@ -98,10 +98,8 @@ export function createPersonalShelves({
       ? "Tap books to select. Hold and drag to move across shelves; use the controls for orientation and stacking."
       : "";
     view.status.textContent = saving ? "Saving arrangement…" : (text || fallback);
-    view.browse.classList.toggle("is-active", !view.arranging);
-    view.browse.setAttribute("aria-pressed", String(!view.arranging));
-    view.arrange.classList.toggle("is-active", view.arranging);
-    view.arrange.setAttribute("aria-pressed", String(view.arranging));
+    view.tools.hidden = !view.arranging;
+    view.doneButton.hidden = !view.arranging;
     view.viewport.classList.toggle("is-arranging", view.arranging);
     view.controls.hidden = !view.arranging;
     for (const node of view.track.querySelectorAll("[data-book-id]")) {
@@ -294,24 +292,25 @@ export function createPersonalShelves({
     }
   }
 
+  function setCollectionMode(view, arranging) {
+    if (!view) return;
+    cancelDrag();
+    view.arranging = arranging === true;
+    notice = "";
+    if (!view.arranging) selected.clear();
+    render(view.host, view.kind, view.visibleBooks, view.options);
+  }
+
   function createCollectionView(host) {
     const tools = document.createElement("div");
     tools.className = "personal-shelf-tools";
-    const modeGroup = document.createElement("div");
-    modeGroup.className = "personal-shelf-mode-group";
-    modeGroup.setAttribute("role", "group");
-    modeGroup.setAttribute("aria-label", "My Collection mode");
-    const browse = document.createElement("button");
-    browse.type = "button";
-    browse.className = "personal-shelf-mode is-active";
-    browse.textContent = "Browse";
-    browse.setAttribute("aria-pressed", "true");
-    const arrange = document.createElement("button");
-    arrange.type = "button";
-    arrange.className = "personal-shelf-mode";
-    arrange.textContent = "Arrange";
-    arrange.setAttribute("aria-pressed", "false");
-    modeGroup.append(browse, arrange);
+    tools.hidden = true;
+    const doneButton = document.createElement("button");
+    doneButton.type = "button";
+    doneButton.className = "personal-shelf-done";
+    doneButton.textContent = "Done";
+    doneButton.setAttribute("aria-label", "Done arranging; return to Browse");
+    doneButton.hidden = true;
     const navigation = document.createElement("div");
     navigation.className = "personal-shelf-navigation";
     for (const [text, amount, label] of [
@@ -404,10 +403,10 @@ export function createPersonalShelves({
     renameCancel.type = "button";
     renameCancel.textContent = "Cancel";
     renameForm.append(renameLabel, renameInput, renameSave, renameCancel);
-    tools.append(modeGroup, navigation);
+    tools.append(doneButton, navigation);
     host.replaceChildren(tools, controls, statusNode, viewport, caseBase, newShelfButton, newShelfForm, renameForm);
     host.classList.add("personal-shelf-host");
-    const view = { host, kind: "collection", tools, browse, arrange, status: statusNode,
+    const view = { host, kind: "collection", tools, doneButton, status: statusNode,
       controls, viewport, track, newShelfButton, newShelfForm, newShelfInput, renameForm, renameInput,
       renameShelfId: null, arranging: false, visibleBooks: [], options: {}, initialScrollSet: false };
     const commitShelfChange = async result => {
@@ -441,15 +440,7 @@ export function createPersonalShelves({
       view.renameForm.hidden = true;
       view.renameShelfId = null;
     });
-    for (const [button, arranging] of [[browse, false], [arrange, true]]) {
-      button.addEventListener("click", () => {
-        cancelDrag();
-        view.arranging = arranging;
-        notice = "";
-        if (!arranging) selected.clear();
-        render(view.host, view.kind, view.visibleBooks, view.options);
-      });
-    }
+    doneButton.addEventListener("click", () => setCollectionMode(view, false));
     views.set(host, view);
     return view;
   }
@@ -804,10 +795,53 @@ export function createPersonalShelves({
       const summary = document.createElement("summary");
       summary.setAttribute("aria-label", `Manage ${label.textContent}`);
       summary.textContent = "⋯";
+      const menuActions = document.createElement("div");
+      menuActions.className = "personal-shelf-menu-actions";
+      menuActions.setAttribute("role", "group");
+      menuActions.setAttribute("aria-label", `Actions for ${label.textContent}`);
+      const addModeAction = (text, arranging) => {
+        const action = document.createElement("button");
+        action.type = "button";
+        action.className = "personal-shelf-menu-action";
+        action.textContent = text;
+        action.setAttribute("aria-pressed", String(view.arranging === arranging));
+        if (view.arranging === arranging) action.dataset.current = "true";
+        action.addEventListener("click", () => {
+          menu.open = false;
+          setCollectionMode(view, arranging);
+        });
+        menuActions.append(action);
+      };
+      addModeAction("Browse", false);
+      addModeAction("Arrange", true);
       const rename = document.createElement("button");
-      rename.type = "button"; rename.textContent = "Rename shelf";
+      rename.type = "button";
+      rename.className = "personal-shelf-menu-action";
+      rename.textContent = "Rename shelf";
       rename.onclick = () => { menu.open = false; showRenameShelf(view, shelfId, label.textContent); };
-      menu.append(summary, rename); plate.append(label, menu);
+      menuActions.append(rename);
+      menu.addEventListener("toggle", () => {
+        menu.classList.remove("opens-down");
+        menuActions.style.maxHeight = "";
+        if (!menu.open) return;
+        requestAnimationFrame(() => {
+          if (!menu.isConnected || !menu.open) return;
+          const probe = document.createElement("div");
+          probe.style.cssText = "position:fixed;visibility:hidden;padding-top:env(safe-area-inset-top, 0px);padding-bottom:env(safe-area-inset-bottom, 0px)";
+          document.body.append(probe);
+          const safeTop = Math.max(8, parseFloat(getComputedStyle(probe).paddingTop) + 8 || 8);
+          const safeBottom = Math.max(8, parseFloat(getComputedStyle(probe).paddingBottom) + 8 || 8);
+          probe.remove();
+          const trigger = summary.getBoundingClientRect();
+          const viewportHeight = window.visualViewport?.height || window.innerHeight;
+          const spaceAbove = Math.max(0, trigger.top - safeTop);
+          const spaceBelow = Math.max(0, viewportHeight - safeBottom - trigger.bottom);
+          const panelHeight = menuActions.getBoundingClientRect().height;
+          menu.classList.toggle("opens-down", spaceAbove < panelHeight && spaceBelow > spaceAbove);
+          menuActions.style.maxHeight = `${Math.max(80, Math.min(260, Math.max(spaceAbove, spaceBelow)))}px`;
+        });
+      });
+      menu.append(summary, menuActions); plate.append(label, menu);
       section.append(row, plate); view.track.append(section);
       row.scrollLeft = scrolls.get(shelfId) || 0;
     }

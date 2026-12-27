@@ -2,6 +2,8 @@
 const uid = "fictional-mobile-layout-reader";
 const params = new URL(location.href).searchParams;
 const count = Number(params.get("books") || 3);
+const spacedShelves = params.get("spacedShelves") === "1";
+const addBookTest = params.get("addBook") === "1";
 const shelfFateTest = params.get("shelfFate") === "1";
 const bookmarkCount = Math.max(0, Number(params.get("bookmarks") ?? 2));
 const titles = [
@@ -14,7 +16,7 @@ const titles = [
 const defaultLibrary = Object.fromEntries(titles.slice(0, count).map((title, i) => [
   `fictional-book-${i}`,
   { title, author: "Fictional Author", category: "Fiction", status: "In Progress",
-    shelfOrder: i, shelfX: i * 78, lengthType: "Pages", lengthCount: 240 + i * 35 },
+    shelfOrder: i, shelfX: i * (spacedShelves ? 112 : 78), lengthType: "Pages", lengthCount: 240 + i * 35 },
 ]));
 const shelfFateBooks = [
   { title: "The Lantern at Fenwick", author: "Mara Vale", category: "Mystery",
@@ -165,6 +167,20 @@ export const getDatabase = () => ({ localTestOnly: true });
 export const connectDatabaseEmulator = () => {};
 export const ref = (_database, path) => ({ path });
 export const get = async reference => snapshot(valueAt(reference.path));
+let addedBookSequence = 0;
+export const push = reference => {
+  if (!addBookTest || reference.path !== `users/${uid}/library`) return forbidden();
+  addedBookSequence += 1;
+  return { path: `${reference.path}/fictional-added-${addedBookSequence}` };
+};
+export async function set(reference, value) {
+  if (!addBookTest ||
+      !new RegExp(`^users/${uid}/library/fictional-added-[0-9]+$`).test(reference.path) ||
+      typeof value?.title !== "string" || !value.title.trim()) return forbidden();
+  writeAt(reference.path, value);
+  window.__mobileLayoutTest.writes.push({ path: reference.path, value: structuredClone(value) });
+  notify(`users/${uid}/library`);
+}
 function notify(path) {
   for (const subscription of subscriptions) {
     if (subscription.path === path ||
@@ -217,8 +233,6 @@ export async function signOut() {
 export const browserLocalPersistence = {};
 export const setPersistence = async () => {};
 function forbidden() { throw new Error("Mutation/auth action is outside this local layout test"); }
-export const set = forbidden;
-export const push = forbidden;
 export async function remove(reference) {
   if (!new RegExp(`^users/${uid}/bookmarks/[A-Za-z0-9_-]+$`).test(reference.path)) {
     throw new Error("Unexpected write during local layout test");
