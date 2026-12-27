@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  DISCOVERY_BOOKS_PER_LEDGE,
+  DISCOVERY_INITIAL_LEDGE_COUNT,
+  DISCOVERY_LEDGE_BATCH_COUNT,
+  getDiscoveryBatchSize,
+  getDiscoveryBooksPerLedge,
   filterDiscoveryBooks,
   getDiscoverySpineMetrics,
   groupDiscoveryBooks,
@@ -14,22 +17,38 @@ const books = count => Array.from({ length: count }, (_, index) => ({
   author: "Fictional Author",
 }));
 
-test("Discovery Room ledges expand at the approved collection sizes", () => {
-  assert.equal(DISCOVERY_BOOKS_PER_LEDGE, 8);
-  for (const [count, ledgeCount] of [[0, 0], [1, 1], [8, 1], [9, 2], [16, 2], [24, 3], [40, 5]]) {
-    const ledges = groupDiscoveryBooks(books(count));
-    assert.equal(ledges.length, ledgeCount, `${count} saved books`);
-    assert.deepEqual(ledges.flat(), books(count));
-    assert.ok(ledges.every(ledge => ledge.length <= 8));
+test("responsive ledge capacity keeps real book spines legible", () => {
+  for (const [width, capacity] of [[230, 4], [320, 6], [390, 7], [780, 15]]) {
+    assert.equal(getDiscoveryBooksPerLedge(width), capacity);
   }
+  assert.throws(() => getDiscoveryBooksPerLedge(0), RangeError);
+  assert.throws(() => groupDiscoveryBooks(books(1), 0), RangeError);
+});
+
+test("collections expand into complete ledges without a display cap", () => {
+  const perLedge = getDiscoveryBooksPerLedge(320);
+  for (const count of [0, 1, 5, 25, 100, 250]) {
+    const ledges = groupDiscoveryBooks(books(count), perLedge);
+    assert.equal(ledges.length, Math.ceil(count / perLedge), `${count} saved books`);
+    assert.deepEqual(ledges.flat(), books(count));
+    assert.ok(ledges.every(ledge => ledge.length <= perLedge));
+  }
+});
+
+test("progressive rendering batches do not cap access to saved books", () => {
+  const perLedge = getDiscoveryBooksPerLedge(320);
+  assert.equal(DISCOVERY_INITIAL_LEDGE_COUNT, 2);
+  assert.equal(DISCOVERY_LEDGE_BATCH_COUNT, 3);
+  assert.equal(getDiscoveryBatchSize(perLedge), perLedge * 3);
+  assert.throws(() => getDiscoveryBatchSize(0), RangeError);
 });
 
 test("spine dimensions remain fixed and vary without shrinking as the count grows", () => {
   const metrics = Array.from({ length: 40 }, (_, index) => getDiscoverySpineMetrics(index));
-  assert.equal(Math.min(...metrics.map(item => item.width)), 30);
-  assert.equal(Math.max(...metrics.map(item => item.width)), 36);
-  assert.equal(Math.min(...metrics.map(item => item.height)), 126);
-  assert.equal(Math.max(...metrics.map(item => item.height)), 143);
+  assert.equal(Math.min(...metrics.map(item => item.width)), 43);
+  assert.equal(Math.max(...metrics.map(item => item.width)), 49);
+  assert.equal(Math.min(...metrics.map(item => item.height)), 138);
+  assert.equal(Math.max(...metrics.map(item => item.height)), 166);
 });
 
 test("search and status filtering keep the saved records unchanged", () => {

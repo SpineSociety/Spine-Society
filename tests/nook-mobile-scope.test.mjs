@@ -99,7 +99,7 @@ test("the approved Nook and main navigation remain unchanged beyond its Society 
   assert.ok(bookmarkBranchStart >= 0 && collectionModalStart > bookmarkBranchStart,
     "Expected the Discovery Record branch before the existing book modal");
   assert.match(currentBookModal.slice(bookmarkBranchStart, collectionModalStart),
-    /selectedDiscoveryBookId = selectedDiscoveryBookId === book\.id \? null : book\.id/);
+    /openDiscoveryRecord\(book\.id\)/);
   assert.equal(
     currentBookModal.slice(0, bookmarkBranchStart) + currentBookModal.slice(collectionModalStart + 1),
     openBookModal(oldScript),

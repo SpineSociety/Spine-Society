@@ -1,4 +1,18 @@
-export const DISCOVERY_BOOKS_PER_LEDGE = 8;
+export const DISCOVERY_SPINE_GAP = 3;
+export const DISCOVERY_SPINE_MAX_WIDTH = 49;
+export const DISCOVERY_INITIAL_LEDGE_COUNT = 2;
+export const DISCOVERY_LEDGE_BATCH_COUNT = 3;
+
+export function getDiscoveryBooksPerLedge(availableWidth) {
+  if (!Number.isFinite(availableWidth) || availableWidth <= 0) {
+    throw new RangeError("The available ledge width must be a positive number.");
+  }
+  return Math.max(
+    1,
+    Math.floor((availableWidth + DISCOVERY_SPINE_GAP) /
+      (DISCOVERY_SPINE_MAX_WIDTH + DISCOVERY_SPINE_GAP))
+  );
+}
 
 export function filterDiscoveryBooks(books, query = "", status = "all") {
   const normalizedQuery = String(query).trim().toLowerCase();
@@ -10,7 +24,7 @@ export function filterDiscoveryBooks(books, query = "", status = "all") {
   });
 }
 
-export function groupDiscoveryBooks(books, perLedge = DISCOVERY_BOOKS_PER_LEDGE) {
+export function groupDiscoveryBooks(books, perLedge) {
   if (!Number.isInteger(perLedge) || perLedge < 1) {
     throw new RangeError("Books per ledge must be a positive integer.");
   }
@@ -25,9 +39,17 @@ export function getDiscoverySpineMetrics(index) {
     throw new RangeError("Spine index must be a non-negative integer.");
   }
   return {
-    width: 30 + (index % 3) * 3,
-    height: 126 + ((index * 17) % 34)
+    width: 43 + (index % 3) * 3,
+    height: 138 + ((index * 13) % 29)
   };
+}
+
+export function getDiscoveryBatchSize(booksPerLedge, ledgeCount = DISCOVERY_LEDGE_BATCH_COUNT) {
+  if (!Number.isInteger(booksPerLedge) || booksPerLedge < 1 ||
+      !Number.isInteger(ledgeCount) || ledgeCount < 1) {
+    throw new RangeError("The batch needs positive ledge and book counts.");
+  }
+  return booksPerLedge * ledgeCount;
 }
 
 export function toPersonalLibraryRecord(book, shelfOrder) {

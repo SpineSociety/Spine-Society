@@ -10,6 +10,16 @@ import {
 import { createCircleFateHost } from "./circle-of-fate-production.mjs";
 import { bookIdentity, unifiedEligibleBooks } from "./circle-fate-unified.mjs";
 import { DEFAULT_PERMISSIONS, PERMISSION_ACTIONS, mayPerform } from "./circle-fate-domain.mjs";
+import {
+  DISCOVERY_INITIAL_LEDGE_COUNT,
+  DISCOVERY_LEDGE_BATCH_COUNT,
+  filterDiscoveryBooks,
+  getDiscoveryBatchSize,
+  getDiscoveryBooksPerLedge,
+  getDiscoverySpineMetrics,
+  groupDiscoveryBooks,
+  toPersonalLibraryRecord
+} from "./discovery-room.mjs";
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import {
   getAuth,
@@ -51,13 +61,6 @@ import { createPersonalLibrarySession, saveExistingPersonalBookPosition } from "
 import { isExistingPersonalBook } from "./personal-library-session.mjs";
 import { createShelfOfFate } from "./shelf-of-fate.mjs";
 import { createLibraryArrangementSession } from "./library-arrangement-session.mjs";
-import {
-  DISCOVERY_BOOKS_PER_LEDGE,
-  filterDiscoveryBooks,
-  getDiscoverySpineMetrics,
-  groupDiscoveryBooks,
-  toPersonalLibraryRecord
-} from "./discovery-room.mjs";
 import { createFriendshipSession, isFriendshipPermissionDenied, friendshipDiagnostic } from "./friendship-session.mjs";
 import { createCircleSession, circleStep, CIRCLE_SESSION_ENDED } from "./circle-session.mjs";
 import { markOptionalCircleListenerUnavailable } from "./circle-listener-policy.mjs";
@@ -107,6 +110,10 @@ let currentLibraryBooks = [];
 let shelfOfFate = null;
 let currentBookmarkBooks = [];
 let selectedDiscoveryBookId = null;
+let discoveryLedgeLimit = DISCOVERY_INITIAL_LEDGE_COUNT;
+let discoveryBooksPerLedge = 0;
+let discoveryOpeningTimers = [];
+let discoveryRecordStatus = "";
 const bookmarkAddInFlight = new Set();
 let libraryArrangementSession = null;
 let currentLibraryFilter = "All";
@@ -648,24 +655,6 @@ const friendshipSession = createFriendshipSession({
   onUnexpected: operation => reportFriendshipFailure(operation, new Error("Internal friendship failure"))
 });
 
-let discoveryWainscotingFrame = 0;
-function scheduleDiscoveryWainscotingHeight() {
-  if (discoveryWainscotingFrame) cancelAnimationFrame(discoveryWainscotingFrame);
-  discoveryWainscotingFrame = requestAnimationFrame(() => {
-    discoveryWainscotingFrame = 0;
-    const screen = document.getElementById("collectionScreen");
-    const room = document.getElementById("bookmarksScreen");
-    const panel = document.getElementById("discoveryWainscoting");
-    if (!screen || !room?.classList.contains("active") || room.hidden || !panel) return;
-
-    const screenRect = screen.getBoundingClientRect();
-    const panelRect = panel.getBoundingClientRect();
-    const panelContentTop = panelRect.top - screenRect.top + screen.scrollTop;
-    const neededHeight = Math.max(308, Math.ceil(screen.clientHeight - panelContentTop));
-    panel.style.setProperty("--discovery-wainscoting-height", `${neededHeight}px`);
-  });
-}
-
 window.showScreen = showScreen;
 function showScreen(screenName) {
   if (screenName !== "circleOfFate" && circleFateHost?.isOpen) circleFateHost.close();
@@ -693,7 +682,8 @@ function showScreen(screenName) {
   discoveryRoom?.classList.toggle("active", isDiscoveryRoom);
   document.getElementById("collectionScreen")?.classList.toggle("discovery-room-active", isDiscoveryRoom);
   document.getElementById("mainApp")?.classList.toggle("phase4d-discovery-only", isDiscoveryRoom);
-  if (isDiscoveryRoom) scheduleDiscoveryWainscotingHeight();
+  if (isDiscoveryRoom) requestAnimationFrame(refreshDiscoveryLayout);
+  else closeDiscoveryDialog({ restoreFocus: false });
 
   const screen = document.getElementById(activeScreenName + "Screen");
   if (screen) {
@@ -762,9 +752,8 @@ function showScreen(screenName) {
         libraryView === "bookmarks" ? "libraryBookmarksTabCount" : "libraryCollectionTabCount"
       );
       const count = Number(countElement?.textContent || 0);
-      topCount.textContent = libraryView === "bookmarks"
-        ? `${count} SAVED`
-        : `${count} ${count === 1 ? "VOLUME" : "VOLUMES"}`;
+      if (libraryView === "bookmarks") setSavedDiscoveryCount(topCount, count);
+      else topCount.textContent = `${count} ${count === 1 ? "VOLUME" : "VOLUMES"}`;
     }
 
     document.querySelectorAll(".phase3g-collection-tabs [data-library-view]").forEach((button) => {
@@ -4103,7 +4092,7 @@ function renderMyLibrary() {
   const filteredBooks = filterLibraryBooks(currentLibraryBooks, currentLibraryFilter, currentLibrarySearch);
   const counts = countLibraryBookStatuses(currentLibraryBooks);
   const totalCount = document.getElementById("phase3g-book-count");
-  if (totalCount) totalCount.textContent = `${currentLibraryBooks.length} ${currentLibraryBooks.length === 1 ? "VOLUME" : "VOLUMES"}`;
+  if (totalCount && !document.getElementById("bookmarksScreen")?.classList.contains("active")) totalCount.textContent = `${currentLibraryBooks.length} ${currentLibraryBooks.length === 1 ? "VOLUME" : "VOLUMES"}`;
   const collectionTabCount = document.getElementById("libraryCollectionTabCount");
   if (collectionTabCount) collectionTabCount.textContent = currentLibraryBooks.length;
   const statusSelect = document.getElementById("libraryStatusSelect");
@@ -4413,14 +4402,7 @@ window.openBookModal = function (bookId, source = "library") {
   }
 
   if (isBookmark) {
-    selectedDiscoveryBookId = selectedDiscoveryBookId === book.id ? null : book.id;
-    renderDiscoveryRoom();
-    if (selectedDiscoveryBookId) {
-      requestAnimationFrame(() => document.getElementById("discoveryRecord")?.scrollIntoView({
-        behavior: "smooth",
-        block: "nearest"
-      }));
-    }
+    openDiscoveryRecord(book.id);
     return;
   }
 
@@ -7831,13 +7813,14 @@ window.listenForFriends = function (session = friendshipSession.current) {
 };
 function clearBookmarkDisplays() {
   currentBookmarkBooks = [];
-  selectedDiscoveryBookId = null;
+  closeDiscoveryDialog({ restoreFocus: false });
+  discoveryLedgeLimit = DISCOVERY_INITIAL_LEDGE_COUNT;
   document.getElementById("libraryBookmarksTabCount")?.replaceChildren();
   const savedCount = document.getElementById("phase3g-bookmark-count");
   if (savedCount) savedCount.textContent = "0";
   if (document.getElementById("bookmarksScreen")?.classList.contains("active")) {
     const topCount = document.getElementById("phase3g-book-count");
-    if (topCount) topCount.textContent = "0 SAVED";
+    if (topCount) setSavedDiscoveryCount(topCount, 0);
   }
   document.getElementById("phase4d-discovery-results")?.replaceChildren();
   const search = document.getElementById("phase4d-bookmark-search");
@@ -7868,32 +7851,37 @@ function filteredDiscoveryBooks() {
   return filterDiscoveryBooks(currentBookmarkBooks, search, filter);
 }
 
+function setSavedDiscoveryCount(element, count) {
+  element.innerHTML = `<strong>${Number(count) || 0}</strong><small>Saved ${Number(count) === 1 ? "Discovery" : "Discoveries"}</small>`;
+}
+
+const DISCOVERY_COVERS = ["#284536", "#66242b", "#223a52", "#6b4a26", "#4b2942", "#1f4447", "#55552d", "#70392a"];
+
 function renderDiscoverySpine(book, index) {
-  const colors = ["#596746", "#824b43", "#42606a", "#866744", "#765263", "#465c67", "#68704d", "#80543c"];
   const { width, height } = getDiscoverySpineMetrics(index);
-  const ornaments = ["❧", "✦", "✥", "◇"];
-  const ornament = ornaments[index % ornaments.length];
-  const isOpen = selectedDiscoveryBookId === book.id;
-  const isAdding = bookmarkAddInFlight.has(`${currentUser?.uid}:${book.id}`);
+  const ornaments = ["❧", "✦", "✥", "❦"];
+  const title = book.title || "Untitled book";
+  const author = book.author || "Unknown author";
   return `
     <button
       type="button"
-      class="dr-book dr-book--${index % 8}${isOpen ? " is-open" : ""}"
-      style="--cover:${colors[index % colors.length]};--spine-width:${width}px;--book-height:${height}px"
-      title="${escapeAttr(book.title || "Untitled book")}"
-      aria-label="Open ${escapeAttr(book.title || "Untitled book")} discovery record"
-      aria-expanded="${isOpen}"
+      class="dr-book dr-book--${index % 8}"
+      data-book-id="${escapeAttr(book.id)}"
+      style="--cover:${DISCOVERY_COVERS[index % DISCOVERY_COVERS.length]};--spine-width:${width}px;--book-height:${height}px"
+      title="${escapeAttr(title)}"
+      aria-label="Open ${escapeAttr(title)} by ${escapeAttr(author)}, saved discovery"
+      aria-haspopup="dialog"
       onclick="openBookModal(${escapeInlineJson(book.id)}, 'bookmark')"
     >
       <span class="dr-spine-grain" aria-hidden="true"></span>
+      <span class="dr-ribbon" aria-hidden="true"></span>
       <span class="dr-spine-band dr-spine-band--top" aria-hidden="true"></span>
-      <span class="dr-spine-ornament dr-spine-ornament--${index % ornaments.length}" aria-hidden="true">${ornament}</span>
       <span class="dr-spine-copy">
-        <span class="dr-spine-title">${escapeHTML(book.title || "Untitled book")}</span>
-        <span class="dr-spine-author">${escapeHTML(book.author || "Unknown author")}</span>
+        <span class="dr-spine-title">${escapeHTML(title)}</span>
+        <span class="dr-spine-author">${escapeHTML(author)}</span>
       </span>
+      <span class="dr-spine-ornament" aria-hidden="true">${ornaments[index % ornaments.length]}</span>
       <span class="dr-spine-band dr-spine-band--bottom" aria-hidden="true"></span>
-      ${isAdding ? '<span class="phase4d-visually-hidden">Adding to My Collection</span>' : ""}
     </button>
   `;
 }
@@ -7909,34 +7897,115 @@ function renderDiscoveryRecord(book) {
   const discoveredThrough = book.sourceReaderName || book.sourceReader || "";
   const detailText = book.note || book.synopsis || book.description || "";
   const length = book.lengthCount
-    ? `${book.lengthCount} ${book.lengthType === "chapters" ? "chapters" : "pages"}`
+    ? `${book.lengthCount} ${String(book.lengthType).toLowerCase() === "chapters" ? "chapters" : "pages"}`
     : "";
-  const sourceMarkup = discoveredThrough
-    ? `<p class="dr-reader"><span>FOUND IN</span>${escapeHTML(discoveredThrough)}</p>`
+  const savedAt = Number(book.savedAt);
+  const savedDate = savedAt > 946684800000
+    ? new Date(savedAt).toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" })
     : "";
+  const detail = (label, value) => value ? `<div><dt>${label}</dt><dd>${escapeHTML(value)}</dd></div>` : "";
   const isAdding = bookmarkAddInFlight.has(`${currentUser?.uid}:${book.id}`);
   target.innerHTML = `
-    <article class="dr-record" aria-live="polite" aria-labelledby="dr-record-title">
-      <div class="dr-record-head">
-        <div>
-          <small>THE DISCOVERY RECORD</small>
-          <h2 id="dr-record-title">${escapeHTML(book.title || "Untitled Book")}</h2>
-          <p>by ${escapeHTML(book.author || "Unknown author")}</p>
+    <article class="dr-record dr-spread">
+      <button type="button" class="dr-close" aria-label="Close and return the book to its shelf" onclick="closeDiscoveryRecord()">×</button>
+      <div class="dr-spread-page dr-spread-page--left">
+        <span class="dr-record-kicker">THE DISCOVERY RECORD</span>
+        <h2 id="dr-record-title">${escapeHTML(book.title || "Untitled Book")}</h2>
+        <p class="dr-record-author">by ${escapeHTML(book.author || "Unknown author")}</p>
+        ${discoveredThrough ? `<p class="dr-record-source dr-reader"><strong>Found in</strong>${escapeHTML(discoveredThrough)}</p>` : ""}
+        <p class="dr-record-note">${detailText ? escapeHTML(detailText) : "No note was saved with this discovery."}</p>
+      </div>
+      <div class="dr-spread-page">
+        <dl class="dr-record-details">
+          ${detail("Category", book.category || "Saved discovery")}
+          ${detail("Length", length)}
+          ${detail("Saved", savedDate)}
+          ${detail("Kept in", "Saved to Dog-Eared Pages")}
+        </dl>
+        <div class="dr-record-actions">
+          <button type="button" class="primary" ${isAdding ? "disabled" : ""} onclick="addBookmarkToCollection(${escapeInlineJson(book.id)})">${isAdding ? "Adding…" : "Add to My Collection"}</button>
+          <button type="button" class="dr-remove" onclick="removeBookmarkFromLibrary(${escapeInlineJson(book.id)})">Remove from Dog-Eared Pages</button>
         </div>
-        <button type="button" class="dr-close" aria-label="Close discovery details" onclick="closeDiscoveryRecord()">×</button>
-      </div>
-      ${sourceMarkup}
-      <blockquote>${detailText ? escapeHTML(detailText) : "No note was saved with this discovery."}</blockquote>
-      <div class="dr-record-meta">
-        <span>${escapeHTML(book.category || "Saved discovery")}${length ? ` · ${escapeHTML(length)}` : ""}</span>
-        <span>Saved to Dog-Eared Pages</span>
-      </div>
-      <div class="dr-record-actions">
-        <button type="button" class="primary" ${isAdding ? "disabled" : ""} onclick="addBookmarkToCollection(${escapeInlineJson(book.id)})">${isAdding ? "Adding…" : "Add to My Collection"}</button>
-        <button type="button" class="dr-remove" onclick="removeBookmarkFromLibrary(${escapeInlineJson(book.id)})">Remove from Dog-Eared Pages</button>
+        <p class="dr-record-status" role="status">${escapeHTML(discoveryRecordStatus)}</p>
       </div>
     </article>
   `;
+}
+
+function setDiscoveryRecordStatus(message) {
+  discoveryRecordStatus = message;
+  const status = document.querySelector("#discoveryRecord .dr-record-status");
+  if (status) status.textContent = message;
+}
+
+function discoverySpineElement(bookId) {
+  return [...document.querySelectorAll("#bookmarksList .dr-book")]
+    .find(element => element.dataset.bookId === String(bookId));
+}
+
+function clearDiscoveryOpeningTimers() {
+  discoveryOpeningTimers.forEach(clearTimeout);
+  discoveryOpeningTimers = [];
+}
+
+function openDiscoveryRecord(bookId) {
+  const dialog = document.getElementById("discoveryRecordDialog");
+  const book = currentBookmarkBooks.find(item => item.id === bookId);
+  if (!dialog || !book || dialog.open || selectedDiscoveryBookId) return;
+  selectedDiscoveryBookId = bookId;
+  discoveryRecordStatus = "";
+  const spine = discoverySpineElement(bookId);
+  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const show = () => {
+    dialog.showModal();
+    dialog.querySelector(".dr-close")?.focus();
+  };
+  if (reduced) {
+    dialog.dataset.phase = "open";
+    renderDiscoveryRecord(book);
+    show();
+    return;
+  }
+  spine?.classList.add("is-opening");
+  discoveryOpeningTimers.push(setTimeout(() => {
+    dialog.dataset.phase = "opening";
+    renderDiscoveryRecord(book);
+    const stage = document.getElementById("discoveryOpeningBook");
+    stage.style.setProperty("--cover", spine?.style.getPropertyValue("--cover") || DISCOVERY_COVERS[0]);
+    stage.querySelector("strong").textContent = book.title || "Untitled book";
+    stage.querySelector("small").textContent = book.author || "Unknown author";
+    show();
+    discoveryOpeningTimers.push(setTimeout(() => { dialog.dataset.phase = "open"; }, 1250));
+  }, 380));
+}
+
+function closeDiscoveryDialog({ restoreFocus = true } = {}) {
+  const dialog = document.getElementById("discoveryRecordDialog");
+  const bookId = selectedDiscoveryBookId;
+  clearDiscoveryOpeningTimers();
+  selectedDiscoveryBookId = null;
+  discoveryRecordStatus = "";
+  if (dialog?.open) dialog.close();
+  if (dialog) delete dialog.dataset.phase;
+  renderDiscoveryRecord(null);
+  const spine = bookId ? discoverySpineElement(bookId) : null;
+  spine?.classList.remove("is-opening");
+  if (spine && restoreFocus) {
+    spine.focus({ preventScroll: true });
+    spine.classList.add("is-returning");
+    spine.addEventListener("animationend", () => spine.classList.remove("is-returning"), { once: true });
+  }
+}
+
+function measureDiscoveryCapacity(container) {
+  const width = container.clientWidth || Math.max(220, Math.min(window.innerWidth, 920) - 90);
+  return getDiscoveryBooksPerLedge(width);
+}
+
+function refreshDiscoveryLayout() {
+  const container = document.getElementById("bookmarksList");
+  if (!container?.clientWidth) return;
+  if (measureDiscoveryCapacity(container) !== discoveryBooksPerLedge) renderDiscoveryRoom();
 }
 
 function renderDiscoveryRoom() {
@@ -7950,49 +8019,59 @@ function renderDiscoveryRoom() {
   if (tabCount) tabCount.textContent = String(currentBookmarkBooks.length);
   if (document.getElementById("bookmarksScreen")?.classList.contains("active")) {
     const topCount = document.getElementById("phase3g-book-count");
-    if (topCount) topCount.textContent = `${currentBookmarkBooks.length} SAVED`;
+    if (topCount) setSavedDiscoveryCount(topCount, currentBookmarkBooks.length);
   }
   const books = filteredDiscoveryBooks();
   if (results) {
-    const noun = books.length === 1 ? "page" : "pages";
-    results.innerHTML = `<span>${books.length} ${noun} on display</span><span>Tap a spine to open its Discovery Record.</span>`;
+    const noun = books.length === 1 ? "discovery" : "discoveries";
+    results.innerHTML = books.length
+      ? `<span>${books.length} ${noun} on display</span><span>Tap a spine to open its Discovery Record.</span>`
+      : "";
   }
 
+  if (selectedDiscoveryBookId) {
+    const selected = books.find(book => book.id === selectedDiscoveryBookId);
+    if (!selected) closeDiscoveryDialog({ restoreFocus: false });
+    else if (document.getElementById("discoveryRecordDialog")?.open) renderDiscoveryRecord(selected);
+  }
+
+  discoveryBooksPerLedge = measureDiscoveryCapacity(container);
+  const focusedId = document.activeElement?.closest?.("#bookmarksList .dr-book")?.dataset.bookId;
+
   if (!books.length) {
-    container.innerHTML = `<p class="phase4d-empty">${currentBookmarkBooks.length ? "No pages on this ledge. Try another search or filter." : "No dog-eared pages yet."}</p>`;
-    renderDiscoveryRecord(null);
-    scheduleDiscoveryWainscotingHeight();
+    container.innerHTML = `<p class="phase4d-empty">${currentBookmarkBooks.length ? "No saved books match. Try another search or filter." : "No dog-eared pages yet."}</p>`;
     return;
   }
 
-  const ledges = groupDiscoveryBooks(books, DISCOVERY_BOOKS_PER_LEDGE);
-  container.innerHTML = ledges.map((shelfBooks, ledgeIndex) => `
-    <section class="antiquarian-book-row" aria-label="Display ledge ${ledgeIndex + 1}">
+  const spineIndex = new Map(currentBookmarkBooks.map((book, index) => [book.id, index]));
+  const ledges = groupDiscoveryBooks(books, discoveryBooksPerLedge);
+  const visible = ledges.slice(0, discoveryLedgeLimit);
+  const remaining = books.length - visible.reduce((total, ledge) => total + ledge.length, 0);
+  container.innerHTML = visible.map((shelfBooks, ledgeIndex) => `
+    <section class="antiquarian-book-row" aria-label="Shelf ${ledgeIndex + 1} of ${ledges.length}">
       <div class="antiquarian-shelf-unit">
         <div class="antiquarian-row-books">
-          ${shelfBooks.map(book => renderDiscoverySpine(
-            book,
-            currentBookmarkBooks.findIndex(saved => saved.id === book.id)
-          )).join("")}
+          ${shelfBooks.map(book => renderDiscoverySpine(book, spineIndex.get(book.id))).join("")}
         </div>
-        <img class="antiquarian-shelf-art" src="assets/discovery-room/discovery-room-antiquarian-carved-shelf.png" alt="" aria-hidden="true">
+        <span class="antiquarian-shelf-art" aria-hidden="true"></span>
       </div>
     </section>
-  `).join("");
-
-  const selectedBook = currentBookmarkBooks.find(book => book.id === selectedDiscoveryBookId);
-  if (!selectedBook || !books.some(book => book.id === selectedDiscoveryBookId)) {
-    selectedDiscoveryBookId = null;
-    renderDiscoveryRecord(null);
-  } else {
-    renderDiscoveryRecord(selectedBook);
-  }
-  scheduleDiscoveryWainscotingHeight();
+  `).join("") + (remaining
+    ? `<div class="dr-load-more-wrap"><button type="button" class="dr-load-more" onclick="showMoreDiscoveries()">Show more shelves (${remaining} more ${remaining === 1 ? "book" : "books"})</button></div>`
+    : "");
+  if (focusedId) discoverySpineElement(focusedId)?.focus({ preventScroll: true });
 }
 
-window.closeDiscoveryRecord = function () {
-  selectedDiscoveryBookId = null;
+window.showMoreDiscoveries = function () {
+  const shown = document.querySelectorAll("#bookmarksList .dr-book").length;
+  const batch = getDiscoveryBatchSize(discoveryBooksPerLedge);
+  discoveryLedgeLimit += Math.max(DISCOVERY_LEDGE_BATCH_COUNT, batch / discoveryBooksPerLedge);
   renderDiscoveryRoom();
+  document.querySelectorAll("#bookmarksList .dr-book")[shown]?.focus({ preventScroll: true });
+};
+
+window.closeDiscoveryRecord = function () {
+  closeDiscoveryDialog();
 };
 
 window.addBookmarkToCollection = async function (bookmarkId) {
@@ -8022,6 +8101,7 @@ window.addBookmarkToCollection = async function (bookmarkId) {
       String(item?.author || "").trim().toLowerCase() === normalizedAuthor
     );
     if (alreadyPresent) {
+      setDiscoveryRecordStatus("This book is already in My Collection.");
       showToast("This book is already in My Collection.");
       return;
     }
@@ -8036,6 +8116,7 @@ window.addBookmarkToCollection = async function (bookmarkId) {
     });
     if (!isCurrent()) return;
     if (result.committed) {
+      setDiscoveryRecordStatus("Added to My Collection.");
       showToast("Added to My Collection.");
       return;
     }
@@ -8043,13 +8124,16 @@ window.addBookmarkToCollection = async function (bookmarkId) {
     if (existing &&
         String(existing.title || "").trim().toLowerCase() === normalizedTitle &&
         String(existing.author || "").trim().toLowerCase() === normalizedAuthor) {
+      setDiscoveryRecordStatus("This book is already in My Collection.");
       showToast("This book is already in My Collection.");
     } else {
+      setDiscoveryRecordStatus("This book could not be added without replacing an existing record.");
       showToast("This book could not be added without replacing an existing record.", "error");
     }
   } catch (error) {
     if (isCurrent()) {
       console.error("Discovery Room add-to-collection failed", error);
+      setDiscoveryRecordStatus("This book could not be added.");
       showToast("This book could not be added.", "error");
     }
   } finally {
@@ -8071,13 +8155,14 @@ window.removeBookmarkFromLibrary = async function (bookmarkId) {
   try {
     await remove(ref(database, `users/${user.uid}/bookmarks/${bookmarkId}`));
     if (isCurrent()) {
-      selectedDiscoveryBookId = null;
+      closeDiscoveryDialog({ restoreFocus: false });
       showToast("Removed from Dog-Eared Pages.");
       renderDiscoveryRoom();
     }
   } catch (error) {
     if (isCurrent()) {
       console.error("Discovery Room remove-bookmark failed", error);
+      setDiscoveryRecordStatus("This saved book could not be removed.");
       showToast("This saved book could not be removed.", "error");
     }
   }
@@ -8167,10 +8252,20 @@ window.listenForBookmarks = function (session = personalLibrarySession.current) 
 window.openBookmarksPage = function () {
   window.showLibraryView("bookmarks");
 };
-document.getElementById("phase4d-bookmark-search")?.addEventListener("input", renderDiscoveryRoom);
-document.getElementById("phase4d-bookmark-filter")?.addEventListener("change", renderDiscoveryRoom);
-window.addEventListener("resize", scheduleDiscoveryWainscotingHeight, { passive: true });
-window.visualViewport?.addEventListener("resize", scheduleDiscoveryWainscotingHeight, { passive: true });
+function resetDiscoveryResults() {
+  discoveryLedgeLimit = DISCOVERY_INITIAL_LEDGE_COUNT;
+  renderDiscoveryRoom();
+}
+document.getElementById("phase4d-bookmark-search")?.addEventListener("input", resetDiscoveryResults);
+document.getElementById("phase4d-bookmark-filter")?.addEventListener("change", resetDiscoveryResults);
+document.getElementById("discoveryRecordDialog")?.addEventListener("cancel", event => {
+  event.preventDefault();
+  closeDiscoveryDialog();
+});
+document.getElementById("discoveryRecordDialog")?.addEventListener("click", event => {
+  if (event.target === event.currentTarget) closeDiscoveryDialog();
+});
+window.addEventListener("resize", refreshDiscoveryLayout, { passive: true });
 window.loadReaderFriendStatus = function (uid, view = friendshipSession.view) {
   if (!FRIENDS_ACTIONS_ENABLED) {
     friendshipSession.stop("profile-status");

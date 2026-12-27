@@ -53,8 +53,8 @@ test("My Collection and Dog-Eared Pages use two shared library tabs", () => {
   assert.match(html, /id="phase4d-library-subtitle">A personal catalogue, in its own quiet corner\./);
   assert.match(html, /id="phase4d-library-eyebrow" class="gcv4-eyebrow"/);
   assert.match(html, /id="phase4d-library-page-title" class="phase4d-library-page-title" hidden>Dog-Eared Pages<\/h2>/);
-  assert.match(html, /A shelf of borrowed discoveries\./);
-  assert.match(html, /id="phase3g-bookmark-count">0<\/span>/);
+  assert.match(html, /id="discoveryRecordDialog" class="dr-dialog"/);
+  assert.match(html, /id="phase3g-bookmark-count"[^>]*>0<\/span>/);
   assert.match(script, /Stories discovered in the libraries of others\./);
   assert.match(script, /count\.textContent = String\(currentBookmarkBooks\.length\)/);
   assert.match(html, /id="collectionPane"/);
