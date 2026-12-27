@@ -50,6 +50,54 @@ for (const width of [375, 390]) {
   }
 }
 
+test("lamp stays centered and the lower wall follows expanding shelves", async () => {
+  await withRoom(390, 260, async browser => {
+    const geometry = () => browser.evaluate(`(() => {
+      const lamp = document.querySelector('.dr-wall-light img');
+      const lampRect = lamp.getBoundingClientRect();
+      const markRect = document.querySelector('.dr-crown-mark').getBoundingClientRect();
+      const caseRect = document.querySelector('.dr-bookcase').getBoundingClientRect();
+      const floor = document.querySelector('.dr-room-floor');
+      const floorRect = floor.getBoundingClientRect();
+      const wall = getComputedStyle(floor, '::before');
+      const base = document.querySelector('.dr-bookcase-base').getBoundingClientRect();
+      const wallTop = floorRect.top - parseFloat(wall.height);
+      return {
+        lampLoaded: lamp.complete && lamp.naturalWidth > 0,
+        lampCenter: lampRect.left + lampRect.width / 2,
+        markCenter: markRect.left + markRect.width / 2,
+        caseBottom: caseRect.bottom,
+        floorOffset: floorRect.top - caseRect.bottom,
+        railBehindCase: wallTop < base.top - 40,
+        wallWidth: parseFloat(wall.width),
+        panelingAsset: wall.backgroundImage.includes('walnut-wainscoting'),
+        baseHeight: base.height,
+        bookCount: document.querySelectorAll('#bookmarksList .dr-book').length
+      };
+    })()`);
+
+    const initial = await geometry();
+    assert.equal(initial.lampLoaded, true);
+    assert.ok(Math.abs(initial.lampCenter - initial.markCenter) <= 1);
+    assert.equal(initial.wallWidth, 390);
+    assert.equal(initial.panelingAsset, true);
+    assert.equal(initial.railBehindCase, true);
+    assert.ok(initial.baseHeight <= 20);
+
+    while (await browser.evaluate("Boolean(document.querySelector('.dr-load-more'))")) {
+      await browser.evaluate("document.querySelector('.dr-load-more').click()");
+    }
+
+    const expanded = await geometry();
+    assert.equal(expanded.bookCount, 260);
+    assert.equal(expanded.railBehindCase, true);
+    assert.ok(expanded.caseBottom - initial.caseBottom > 5000);
+    assert.equal(expanded.floorOffset, initial.floorOffset);
+    assert.ok(Math.abs(expanded.lampCenter - expanded.markCenter) <= 1);
+    assert.equal(await browser.evaluate(fits), true);
+  });
+});
+
 test("search, filter, record actions and closing keep saved data correct", async () => {
   await withRoom(390, 3, async browser => {
     const set = (id, value, type) => browser.evaluate(`(() => { const el = document.getElementById('${id}');

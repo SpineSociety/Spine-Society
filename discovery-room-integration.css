@@ -20,11 +20,28 @@
 #bookmarksScreen[hidden] { display: none !important; }
 
 #mainApp:has(#bookmarksScreen.active) > #collectionScreen.discovery-room-active {
+  position: relative;
   min-height: 100%;
   padding-bottom: 0 !important;
   color: #f3e9d6;
   background: transparent !important;
   scroll-padding-bottom: 0;
+}
+
+#collectionScreen.discovery-room-active::before {
+  position: absolute;
+  z-index: 3;
+  top: 0;
+  right: 0;
+  left: 0;
+  height: 24px;
+  content: "";
+  background:
+    linear-gradient(180deg, rgba(255, 229, 184, .18), transparent 26%, rgba(14, 8, 4, .34)),
+    url("assets/dog-eared-room/walnut-shelf-front.webp") center / 106% 24px no-repeat,
+    #382416;
+  box-shadow: 0 4px 7px rgba(0, 0, 0, .38);
+  pointer-events: none;
 }
 
 /* Back link and saved-discoveries tag */
@@ -237,12 +254,12 @@
   margin: 0;
 }
 
-/* Brass picture light mounted above the crown */
+/* Straight-on antique brass picture light with a soft, feathered beam. */
 #bookmarksScreen .dr-wall-light {
   position: relative;
   z-index: 4;
-  width: 112px;
-  margin: 4px auto 2px;
+  width: min(250px, 68vw);
+  margin: 3px auto 1px;
   pointer-events: none;
 }
 
@@ -250,17 +267,18 @@
   display: block;
   width: 100%;
   height: auto;
-  filter: drop-shadow(0 6px 6px rgba(5, 9, 12, .5));
+  filter: drop-shadow(0 5px 5px rgba(5, 8, 10, .48));
 }
 
 #bookmarksScreen .dr-wall-light::after {
   position: absolute;
-  top: 86%;
-  left: 43%;
-  width: 300px;
-  height: 150px;
+  z-index: 1;
+  top: 62px;
+  left: 50%;
+  width: min(380px, 100vw);
+  height: 220px;
   content: "";
-  background: radial-gradient(50% 55% at 50% 16%, rgba(255, 218, 156, .5), rgba(255, 204, 130, .14) 55%, transparent 100%);
+  background: radial-gradient(55% 48% at 50% 0, rgba(255, 221, 163, .28), rgba(255, 211, 146, .12) 39%, rgba(255, 203, 127, .035) 70%, transparent 100%);
   mix-blend-mode: screen;
   transform: translateX(-50%);
 }
@@ -331,15 +349,16 @@
 #bookmarksScreen .dr-bookcase-interior::before { left: 0; }
 #bookmarksScreen .dr-bookcase-interior::after { right: 0; }
 
-/* End caps keep their shape at any width; only the plain run between them stretches. */
+/* One slim base: the case stands on the floor with no stacked mouldings. */
 #bookmarksScreen .dr-bookcase-base {
   position: relative;
   z-index: 3;
-  height: 42px;
-  margin: 0 .5%;
-  border-style: solid;
-  border-width: 0 14px;
-  border-image: url("assets/dog-eared-room/walnut-plinth.webp") 0 44 fill / 0 14px stretch;
+  height: 16px;
+  margin: 0 1.5%;
+  border-bottom: 2px solid #170b05;
+  background:
+    linear-gradient(180deg, rgba(255, 220, 170, .34) 0 1px, transparent 2px, rgba(0, 0, 0, .42)),
+    linear-gradient(90deg, #3a1d0d, #6b3a1c 12%, #552c14 50%, #6b3a1c 88%, #3a1d0d);
 }
 
 #bookmarksScreen .antiquarian-ledges { display: grid; width: 100%; gap: 14px; }
@@ -368,21 +387,44 @@
   pointer-events: none;
 }
 
-/* Wall panelling the case stands against */
+/* The floor. Its top edge is where the wall meets it, just behind the case's feet. */
 #bookmarksScreen .dr-room-floor {
   position: relative;
   z-index: 1;
   display: flex;
-  min-height: 250px;
+  min-height: 130px;
   flex: 1 0 auto;
   align-items: flex-start;
   justify-content: center;
-  margin-top: -74px;
-  padding: 108px 16px 92px;
+  margin: -5px -13px 0;
+  padding: 18px 16px 92px;
   background:
-    linear-gradient(180deg, rgba(255, 214, 156, .06), rgba(0, 0, 0, .12) 60%, rgba(0, 0, 0, .45)),
-    url("assets/dog-eared-room/walnut-wainscoting.webp") center 36px / auto 230px repeat-x,
-    linear-gradient(180deg, transparent 36px, #1d0e08 36px);
+    linear-gradient(180deg, rgba(0, 0, 0, .62), rgba(0, 0, 0, .12) 22px, rgba(0, 0, 0, .5)),
+    repeating-linear-gradient(90deg, transparent 0 63px, rgba(0, 0, 0, .45) 63px 65px),
+    linear-gradient(180deg, #3b2113, #1d0e08);
+}
+
+/* Full-width chair rail and wainscoting on the wall behind the bookcase.
+   It is anchored to the floor line, so it travels down as shelves are added. */
+#bookmarksScreen .dr-room-floor::before {
+  position: absolute;
+  z-index: -1;
+  right: 0;
+  bottom: 100%;
+  left: 0;
+  height: 228px;
+  content: "";
+  background:
+    linear-gradient(180deg, rgba(18, 9, 4, .12), rgba(18, 9, 4, .3)),
+    url("assets/dog-eared-room/walnut-wainscoting.webp") center bottom / auto 228px repeat-x;
+  box-shadow: 0 -5px 9px rgba(3, 6, 9, .34);
+  pointer-events: none;
+}
+
+/* The empty case is short, so the rail sits lower and still crosses behind it. */
+#bookmarksScreen .phase4d-room:has(.phase4d-empty) .dr-room-floor::before {
+  height: 118px;
+  background-size: auto, auto 118px;
 }
 
 #bookmarksScreen .phase4d-footnote {
