@@ -290,7 +290,9 @@ test("Living Nook full-app mobile flows, fictional local records only", async t 
           }
           if (count === 1) {
             await browser.evaluate(`document.querySelector('#collectionScreen [data-arrangement-shelf]').scrollLeft=0;
-              [...document.querySelectorAll('#libraryGrid .personal-shelf-mode')].find(n=>n.textContent==='Arrange').click();
+              const menu=document.querySelector('#libraryGrid .personal-shelf-menu');
+              menu.querySelector('summary').click();
+              [...menu.querySelectorAll('.personal-shelf-menu-action')].find(n=>n.textContent==='Arrange').click();
               document.querySelector('#libraryGrid [data-book-id]').dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight',bubbles:true}));`);
             await pause(150);
             assert.equal(await browser.evaluate("window.__mobileLayoutTest.writes.filter(w=>w.path.endsWith('/shelfArrangementV2')).length"), 1);

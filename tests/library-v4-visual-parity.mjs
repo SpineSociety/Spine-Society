@@ -11,16 +11,11 @@ const candidateURL = "http://127.0.0.1:8008/";
 const approvedURL = "http://127.0.0.1:8081/__mockup/preview/my-library-grand-collectors-v4/GrandCollectorsLibraryV4?view=collection";
 const selectors = {
   back: [".vgl-back", ".gcv4-back"],
-  addBook: [".vgl-actions > .vgl-button", ".gcv4-stage > .gcv4-button"],
   heading: [".vgl-heading h1", "#phase3g-collection-title"],
   subtitle: [".vgl-heading > p:last-child", ".gcv4-heading > p:last-child"],
   eyebrow: [".vgl-eyebrow", ".gcv4-eyebrow"],
   tabs: [".vgl-section-tabs", ".gcv4-section-tabs"],
-  mode: [".vgl-mode", ".personal-shelf-mode-group"],
-  search: [".vgl-search input", "#librarySearchInput"],
-  filter: [".vgl-filter select", "#libraryStatusSelect"],
   lamp: [".gcv4-picture-light", ".my-library-antique-light"],
-  bookcase: [".vgl-shelves", "#collectionScreen .personal-shelf-track"],
 };
 const reports = [];
 const images = new Map();
@@ -65,13 +60,14 @@ for (const width of [375, 390]) {
     // The unchanged society entrance has a book-opening transition.
     await pause(1100);
     const candidate = await metrics(browser, 1);
-    for (const name of ["heading", "subtitle", "eyebrow", "back", "addBook"]) {
+    for (const name of ["heading", "subtitle", "eyebrow", "back"]) {
       for (const key of ["fontFamily", "fontSize", "fontWeight", "lineHeight", "letterSpacing", "fontStyle"]) {
         assert.equal(candidate[name][key], approved[name][key], `${width}px ${name} ${key}`);
       }
     }
     for (const name of Object.keys(selectors)) {
-      for (const key of ["x", "y", "width", "height"]) {
+      const geometryKeys = name === "lamp" ? ["x", "width", "height"] : ["x", "y", "width", "height"];
+      for (const key of geometryKeys) {
         assert.ok(Math.abs(candidate[name][key] - approved[name][key]) < 1,
           `${width}px ${name} ${key}: candidate ${candidate[name][key]}, V4 ${approved[name][key]}`);
       }
@@ -124,6 +120,6 @@ for (const width of [375, 390]) {
 }
 await writeFile(resolve(output, "metrics.json"), JSON.stringify(reports, null, 2));
 const img = (name, label) => `<figure><figcaption>${label}</figcaption><img src="data:image/png;base64,${images.get(name)}" alt="${label}"></figure>`;
-const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>V4 and integrated candidate comparison</title><style>body{margin:0;padding:24px;background:#18130e;color:#f0e3ce;font:15px/1.5 system-ui}h1{font:32px Georgia,serif}section{margin:32px 0}.pair{display:flex;gap:20px;align-items:start;overflow-x:auto}figure{margin:0;flex:0 0 auto}figcaption{padding:10px 0;color:#d9be86}img{display:block;width:100%;max-width:390px;border:1px solid #6c5738}p{max-width:850px}</style></head><body><h1>Approved V4 / integrated candidate</h1><p>Read-only screenshots at 375px and 390px. The left image is the saved approved fictional V4 checkpoint; the right image is the actual application candidate using the local Firebase emulator. Fictional book titles, counts, saved gaps and shelf names differ because the accounts are intentionally separate. No source arrangement was reset to imitate a screenshot.</p>${reports.map(r=>`<section><h2>${r.width}px</h2><div class="pair">${img(`approved-${r.width}.png`,"Approved V4 checkpoint")}${img(`candidate-${r.width}.png`,"Integrated emulator candidate")}${img(`candidate-footer-${r.width}.png`,"Candidate footer / New Shelf")}</div></section>`).join("")}<p>No PR, production integration, rule deployment or publishing was performed.</p></body></html>`;
+const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>V4 and integrated candidate comparison</title><style>body{margin:0;padding:24px;background:#18130e;color:#f0e3ce;font:15px/1.5 system-ui}h1{font:32px Georgia,serif}section{margin:32px 0}.pair{display:flex;gap:20px;align-items:start;overflow-x:auto}figure{margin:0;flex:0 0 auto}figcaption{padding:10px 0;color:#d9be86}img{display:block;width:100%;max-width:390px;border:1px solid #6c5738}p{max-width:850px}</style></head><body><h1>Approved V4 / integrated candidate</h1><p>Read-only screenshots at 375px and 390px. The left image is the saved approved fictional V4 checkpoint; the right image is the actual application candidate using the local Firebase emulator. Fictional book titles, counts, saved gaps and shelf names differ because the accounts are intentionally separate. The approved shelf controls, bookcase y-position and Add Book/search/filter geometry changed by request and are excluded from strict parity checks; unchanged room styling, book geometry and the measured lamp size/alignment remain covered. No source arrangement was reset to imitate a screenshot.</p>${reports.map(r=>`<section><h2>${r.width}px</h2><div class="pair">${img(`approved-${r.width}.png`,"Approved V4 checkpoint")}${img(`candidate-${r.width}.png`,"Integrated emulator candidate")}${img(`candidate-footer-${r.width}.png`,"Candidate footer / New Shelf")}</div></section>`).join("")}<p>No PR, production integration, rule deployment or publishing was performed.</p></body></html>`;
 await writeFile(resolve(output, "comparison.html"), html);
 console.log(JSON.stringify({ passed: true, widths: reports.map(r=>r.width), output }, null, 2));

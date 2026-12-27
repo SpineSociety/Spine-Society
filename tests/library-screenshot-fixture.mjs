@@ -299,7 +299,9 @@ document.getElementById("profileTab")?.addEventListener("click", () => setScreen
 setScreen(screen);
 if (isArrangeScreen) {
   await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-  const arrangeButton = [...document.querySelectorAll("#libraryGrid .personal-shelf-mode")]
+  const menu = document.querySelector("#libraryGrid .personal-shelf-menu");
+  menu?.querySelector("summary")?.click();
+  const arrangeButton = [...document.querySelectorAll("#libraryGrid .personal-shelf-menu-action")]
     .find(button => button.textContent === "Arrange");
   arrangeButton?.click();
   await new Promise(resolve => requestAnimationFrame(resolve));

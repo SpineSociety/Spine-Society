@@ -143,29 +143,25 @@
   grid-row: 1;
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   gap: 9px;
   min-width: 0;
   padding: 0 1px 2px;
 }
 
-#collectionScreen .personal-shelf-mode-group {
-  width: min(100%, 248px);
-  grid-template-columns: repeat(2, minmax(76px, 1fr));
-  border-color: rgba(206, 176, 119, .3);
-  background: rgba(20, 19, 13, .72);
-}
+#collectionScreen .personal-shelf-tools[hidden],
+#collectionScreen .personal-shelf-done[hidden] { display: none !important; }
 
-#collectionScreen .personal-shelf-mode-group .personal-shelf-mode {
-  min-height: 40px;
-  color: #d0c09e;
-  font-size: 9px;
-  letter-spacing: .08em;
-}
-
-#collectionScreen .personal-shelf-mode-group .personal-shelf-mode.is-active {
-  color: #21170c;
-  background: linear-gradient(180deg, #ddc58f, #b89962);
+#collectionScreen .personal-shelf-done {
+  min-width: 76px;
+  min-height: 32px;
+  padding: 5px 12px;
+  border: 1px solid rgba(203, 170, 110, .35);
+  border-radius: 3px;
+  color: #e2d0ad;
+  background: rgba(28, 21, 15, .74);
+  font: 600 9px/1.2 "DM Sans", sans-serif;
+  letter-spacing: .04em;
 }
 
 #collectionScreen .personal-shelf-navigation {
@@ -521,7 +517,6 @@
   #collectionScreen .phase3g-library-heading > p { font-size: 15px; }
   #collectionScreen .phase3g-library-title-row { gap: 6px; }
   #collectionScreen .phase3g-add-book { min-width: 82px; padding-inline: 8px !important; }
-  #collectionScreen .personal-shelf-mode-group { width: min(100%, 218px); }
   #collectionScreen .personal-shelf-navigation { gap: 4px; }
   #collectionScreen .personal-shelf-scroll { width: 38px; }
   #collectionScreen .personal-shelf-action { min-height: 42px; font-size: 7px; }
@@ -564,6 +559,10 @@
     linear-gradient(180deg,#735636 0%,#4d3621 24%,#674a2c 40%,#332315 69%,#1b120b 100%);
   box-shadow: 0 5px 12px rgba(0,0,0,.62), inset 0 1px rgba(255,240,205,.18), inset 0 -1px rgba(0,0,0,.62);
 }
+#collectionScreen .personal-shelf-compartment:first-child .personal-shelf-row-scroll {
+  /* Keep the top moulding above even the tallest full-size V4 spine. */
+  padding-top: 16px;
+}
 #collectionScreen .personal-shelf-row-scroll {
   position: relative; overflow-x: auto; overflow-y: hidden; padding: 5px 0 0; touch-action: pan-x pan-y;
   scrollbar-width: none;
@@ -585,22 +584,51 @@
 
 #collectionScreen .personal-shelf-compartment .personal-shelf-nameplate {
   position: relative; z-index: 5; top: auto; right: auto; display: flex; min-width: 100%; height: 40px; min-height: 0;
-  align-items: center; justify-content: center; padding: 0 52px 0 8px; gap: 0;
+  align-items: center; justify-content: center; padding: 0 4px; gap: 0; overflow: visible;
   border: 0; border-top: 1px solid rgba(230,193,132,.58); border-radius: 0; color: #e5c68a;
   background: linear-gradient(180deg,rgba(13,8,5,.08),rgba(10,6,4,.28)), url("assets/walnut-shelf-ledge.jpg") center/cover no-repeat, #51351f;
   box-shadow: 0 4px 7px rgba(0,0,0,.42), inset 0 1px rgba(255,231,190,.16);
   font: 700 7px/1.5 "DM Sans", sans-serif; letter-spacing: .12em;
 }
 #collectionScreen .personal-shelf-compartment .personal-shelf-nameplate > span {
-  max-width: 100%; padding: 3px 11px; border: 1px solid rgba(225,190,128,.48); border-radius: 2px; color: #ecd29a;
+  display: flex; min-width: 0; max-width: calc(100% - 104px); min-height: 26px;
+  align-items: center; justify-content: center; overflow: hidden; padding: 3px 11px; white-space: nowrap;
+  border: 1px solid rgba(225,190,128,.48); border-radius: 2px; color: #ecd29a;
   background: linear-gradient(145deg,rgba(63,42,25,.94),rgba(23,16,11,.96));
-  box-shadow: inset 0 1px rgba(255,237,198,.12), 0 1px 2px rgba(0,0,0,.35); text-transform: uppercase;
+  box-shadow: inset 0 1px rgba(255,237,198,.12), 0 1px 2px rgba(0,0,0,.35);
+  text-align: center; text-overflow: ellipsis; text-transform: uppercase;
 }
-#collectionScreen .personal-shelf-compartment .personal-shelf-menu { position: absolute; z-index: 6; top: 50%; right: 4px; transform: translateY(-50%); }
-#collectionScreen .personal-shelf-compartment .personal-shelf-menu summary { width: 40px; height: 40px; color: #e0c17f; background: transparent; font-size: 18px; letter-spacing: 2px; }
+#collectionScreen .personal-shelf-compartment .personal-shelf-menu {
+  position: absolute; z-index: 12; top: 50%; right: 4px; width: 40px; height: 40px;
+  transform: translateY(-50%);
+}
+#collectionScreen .personal-shelf-compartment .personal-shelf-menu summary {
+  display: grid; width: 40px; height: 40px; place-items: center; border-radius: 50%;
+  color: #e0c17f; background: transparent; font-size: 18px; letter-spacing: 2px;
+}
 #collectionScreen .personal-shelf-compartment .personal-shelf-menu[open] summary,
 #collectionScreen .personal-shelf-compartment .personal-shelf-menu summary:hover { color: #f0d49a; background: rgba(35,23,14,.24); }
-#collectionScreen .personal-shelf-compartment .personal-shelf-menu > button { top: auto; bottom: calc(100% + 5px); right: 0; border-color: rgba(198,163,101,.3); border-radius: 4px; color: #ead8b4; background: #211710; font-size: 10px; }
+#collectionScreen .personal-shelf-compartment:has(.personal-shelf-menu[open]) { z-index: 20; }
+#collectionScreen .personal-shelf-compartment .personal-shelf-menu-actions {
+  position: absolute; z-index: 30; right: 0; bottom: calc(100% + 5px);
+  display: none; width: max-content; min-width: 150px; max-width: min(210px, calc(100vw - 24px));
+  gap: 3px; overflow-y: auto; padding: 5px; border: 1px solid rgba(198,163,101,.42);
+  border-radius: 4px; background: #211710; box-shadow: 0 8px 20px rgba(0,0,0,.55);
+}
+#collectionScreen .personal-shelf-compartment .personal-shelf-menu[open] .personal-shelf-menu-actions { display: grid; }
+#collectionScreen .personal-shelf-compartment .personal-shelf-menu.opens-down .personal-shelf-menu-actions {
+  top: calc(100% + 5px); bottom: auto;
+}
+#collectionScreen .personal-shelf-compartment .personal-shelf-menu-action {
+  min-width: 0; min-height: 40px; padding: 8px 10px; border: 0; border-radius: 3px;
+  color: #ead8b4; background: transparent; font: 500 10px/1.2 "DM Sans", sans-serif;
+  text-align: left; white-space: nowrap;
+}
+#collectionScreen .personal-shelf-compartment .personal-shelf-menu-action:hover,
+#collectionScreen .personal-shelf-compartment .personal-shelf-menu-action:focus-visible,
+#collectionScreen .personal-shelf-compartment .personal-shelf-menu-action[data-current="true"] {
+  color: #f3dfb7; background: rgba(198,163,101,.16);
+}
 #collectionScreen .personal-shelf-rail { display: none; }
 
 /* V4 spine (overrides the earlier generic tint for .library-book-spine). */
@@ -695,11 +723,11 @@
 #collectionScreen .gcv4-section-tabs button span { color:#d4b778; font-size:9px; }
 
 /* Stage grid: #libraryGrid children (tools, controls, status, viewport, newShelf, forms) join it via display:contents. */
-#collectionScreen .gcv4-stage { display:grid; grid-template-columns:minmax(0,2fr) minmax(0,1fr); column-gap:7px; row-gap:0; margin:0; }
+#collectionScreen .gcv4-stage { display:grid; grid-template-columns:minmax(0,1fr) minmax(94px,112px) minmax(72px,78px); column-gap:7px; row-gap:0; margin:0; }
 #collectionScreen .gcv4-stage #libraryGrid { display:contents; }
 #collectionScreen .gcv4-stage #libraryGrid > * { grid-column:1 / -1; }
 #collectionScreen .gcv4-stage #libraryGrid > .personal-shelf-tools { grid-row:1; grid-column:1; margin:0 0 9px; padding:0; }
-#collectionScreen .gcv4-stage > .gcv4-button { grid-row:1; grid-column:2; align-self:center; margin:0 0 9px; }
+#collectionScreen .gcv4-stage > .gcv4-button { grid-row:2; grid-column:3; align-self:start; margin:0 0 7px; }
 #collectionScreen .gcv4-stage > .gcv4-search { grid-row:2; grid-column:1; }
 #collectionScreen .gcv4-stage > .gcv4-filter { grid-row:2; grid-column:2; }
 #collectionScreen .gcv4-stage > .gcv4-results { grid-row:3; grid-column:1 / -1; }
@@ -714,9 +742,6 @@
 #collectionScreen .gcv4-stage #libraryGrid > .personal-shelf-rename-form { grid-row:10; margin-top:8px; }
 #collectionScreen .gcv4-stage .personal-shelf-tools { width:100%; }
 #collectionScreen .gcv4-stage .personal-shelf-navigation { display:none; }
-#collectionScreen .gcv4-stage .personal-shelf-mode-group { display:flex; width:100%; min-width:0; gap:2px; padding:3px; border:1px solid rgba(213,179,119,.25); border-radius:5px; background:rgba(18,13,9,.82); }
-#collectionScreen .gcv4-stage .personal-shelf-mode-group .personal-shelf-mode { flex:1; min-height:40px; padding:5px 7px; border:0; border-radius:3px; color:#cab68f; background:transparent; font:400 10px/1.5 "DM Sans",sans-serif; letter-spacing:0; text-transform:none; cursor:pointer; }
-#collectionScreen .gcv4-stage .personal-shelf-mode-group .personal-shelf-mode.is-active { color:#21170f; background:linear-gradient(140deg,#e1c58e,#b78f56); font-weight:700; }
 #collectionScreen .gcv4-stage .gcv4-button,
 #collectionScreen .gcv4-stage .personal-shelf-new-shelf { display:inline-flex; width:100% !important; min-width:0; min-height:42px !important; align-items:center; justify-content:center; gap:6px; padding:7px 6px !important; border:1px solid rgba(206,170,111,.54) !important; border-radius:3px 9px 3px 9px; color:#251a10 !important; background:linear-gradient(145deg,#e0c287,#b89156) !important; box-shadow:inset 0 1px rgba(255,255,255,.34),0 5px 13px rgba(0,0,0,.28); font:700 10px/1.5 "DM Sans",sans-serif; letter-spacing:0; white-space:nowrap; cursor:pointer; }
 #collectionScreen .gcv4-stage .gcv4-button svg { width:14px; height:14px; }
@@ -790,13 +815,7 @@
 #mainApp #collectionScreen .personal-shelf-tools {
   border:0; border-radius:0; background:transparent; box-shadow:none;
 }
-#mainApp #collectionScreen .personal-shelf-mode-group { align-items:stretch; }
-#mainApp #collectionScreen .personal-shelf-mode-group .personal-shelf-mode {
-  width:auto; margin:0; color:#cab68f !important; background:transparent !important; box-shadow:none;
-}
-#mainApp #collectionScreen .personal-shelf-mode-group .personal-shelf-mode[aria-pressed="true"] {
-  color:#21170f !important; background:linear-gradient(140deg,#e1c58e,#b78f56) !important; font-weight:700;
-}
+#mainApp #collectionScreen .personal-shelf-done { width:auto; margin:0; }
 #mainApp #collectionScreen .gcv4-heading > p:last-child { margin:8px 0 0; }
 #mainApp #collectionScreen .gcv4-button { margin:0 0 9px; }
 #mainApp #collectionScreen .gcv4-button,
@@ -805,8 +824,16 @@
 #mainApp #collectionScreen .gcv4-search svg { z-index:1; }
 #mainApp #collectionScreen .gcv4-search input { height:42px; margin:0; }
 #mainApp #collectionScreen .gcv4-filter select { height:42px; margin:0; }
+#mainApp #collectionScreen .gcv4-stage > .gcv4-button {
+  width:100% !important; min-width:0; min-height:42px !important; justify-content:center;
+  gap:4px; padding:5px 3px !important; font:600 8px/1.2 "DM Sans",sans-serif !important;
+}
+#mainApp #collectionScreen .gcv4-stage > .gcv4-button svg { width:13px; height:13px; flex:0 0 auto; }
+#mainApp #collectionScreen .gcv4-stage > .gcv4-button span { white-space:nowrap; }
 #mainApp #collectionScreen .gcv4-results { margin-top:0; }
-#mainApp #collectionScreen .my-library-antique-light { margin-bottom:0; }
+/* Match Dog-Eared Pages' 28px lamp-to-bookcase separation without changing the
+   existing My Collection lamp artwork, size, lighting, or centered alignment. */
+#mainApp #collectionScreen .my-library-antique-light { margin-bottom:24px; }
 #mainApp #collectionScreen .personal-shelf-viewport { padding:0; border:0; }
 #collectionScreen .personal-shelf-viewport > .personal-shelf-track { width:auto !important; }
 #collectionScreen .gcv4-stage #libraryGrid > .personal-shelf-base {
@@ -821,8 +848,10 @@
 #collectionScreen .gcv4-stage #libraryGrid > .personal-shelf-rename-form { grid-row:11; }
 @media (max-width:390px) {
   #collectionScreen .gcv4-stage { column-gap:5px; }
-  #collectionScreen .gcv4-stage > .gcv4-search { grid-column:1/-1; width:calc(100% - 118px); }
-  #collectionScreen .gcv4-stage > .gcv4-filter { grid-column:1/-1; width:112px; justify-self:end; }
+  #collectionScreen .gcv4-stage { grid-template-columns:minmax(0,1fr) minmax(92px,106px) minmax(70px,74px); }
+  #collectionScreen .gcv4-stage > .gcv4-search { grid-column:1; width:100%; }
+  #collectionScreen .gcv4-stage > .gcv4-filter { grid-column:2; width:100%; justify-self:stretch; }
+  #collectionScreen .gcv4-stage > .gcv4-button { grid-column:3; }
 }
 /* Miniature content only: one uniform V4 scale, with no extra inner-book
    shrinking or vertical offset. The approved Nook shelf/surround is unchanged. */
