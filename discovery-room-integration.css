@@ -5,13 +5,49 @@
   background:
     radial-gradient(120% 55% at 50% 52%, rgba(255, 228, 184, .14), transparent 62%),
     linear-gradient(180deg, rgba(20, 34, 45, .72) 0, rgba(20, 34, 45, .62) 300px, rgba(20, 34, 45, .14) 420px, rgba(10, 16, 22, .34)),
-    url("assets/dog-eared-room/damask-wallpaper.webp") top center / 340px 340px,
+    url("assets/dog-eared-room/damask-wallpaper.webp") top center / 245px 245px repeat,
     #465c69 !important;
 }
 
-#mainApp:has(#bookmarksScreen.active) > #libraryV4Masthead {
-  background: linear-gradient(90deg, rgba(19, 15, 13, .98), rgba(31, 22, 17, .96)) !important;
+#mainApp:has(#bookmarksScreen.active).phase4d-discovery-only::after {
+  /* Anchor the existing wood artwork itself behind the fixed dock. */
+  position: fixed;
+  z-index: 1;
+  top: auto;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 52.34vw;
+  content: "";
+  background-image:
+    linear-gradient(rgba(52, 37, 24, .36), rgba(52, 37, 24, .36)),
+    linear-gradient(180deg, rgba(18, 9, 4, .04), rgba(18, 9, 4, .16)),
+    url("assets/dog-eared-room/walnut-wainscoting.webp");
+  background-position: center top, center top, center top;
+  background-size: auto, auto, 100% auto;
+  background-repeat: no-repeat, no-repeat, no-repeat;
+  filter: saturate(.72) brightness(.78) contrast(1.04);
+  box-shadow: 0 -5px 10px rgba(3, 6, 9, .28);
+  pointer-events: none;
 }
+
+/* The masthead itself is My Collection's own rule (my-library-integration.css).
+   It is translucent, so give it the same room wall behind it, at the same
+   scale and position, clipped to the masthead. The damask starts below. */
+#mainApp:has(#bookmarksScreen.active).phase4d-discovery-only { position: relative; }
+#mainApp:has(#bookmarksScreen.active).phase4d-discovery-only::before {
+  position: absolute;
+  inset: 0;
+  content: "";
+  background:
+    linear-gradient(180deg, rgba(18, 15, 8, .12), rgba(18, 15, 8, .22)),
+    url("assets/grand-collectors-room-wall-v2.jpg") center 48% / cover no-repeat,
+    #292318;
+  background-size: auto, cover, auto;
+  clip-path: inset(0 0 calc(100% - 48px - max(13px, env(safe-area-inset-top))) 0);
+  pointer-events: none;
+}
+#mainApp:has(#bookmarksScreen.active) > #libraryV4Masthead { position: relative; z-index: 3; }
 
 #mainApp.phase4d-discovery-only > .screen:not(#collectionScreen),
 .phase4d-discovery[hidden],
@@ -21,6 +57,7 @@
 
 #mainApp:has(#bookmarksScreen.active) > #collectionScreen.discovery-room-active {
   position: relative;
+  z-index: 2;
   min-height: 100%;
   padding-bottom: 0 !important;
   color: #f3e9d6;
@@ -28,73 +65,23 @@
   scroll-padding-bottom: 0;
 }
 
-#collectionScreen.discovery-room-active::before {
-  position: absolute;
-  z-index: 3;
-  top: 0;
-  right: 0;
-  left: 0;
-  height: 24px;
-  content: "";
-  background:
-    linear-gradient(180deg, rgba(255, 229, 184, .18), transparent 26%, rgba(14, 8, 4, .34)),
-    url("assets/dog-eared-room/walnut-shelf-front.webp") center / 106% 24px no-repeat,
-    #382416;
-  box-shadow: 0 4px 7px rgba(0, 0, 0, .38);
-  pointer-events: none;
-}
-
-/* Back link and saved-discoveries tag */
-#collectionScreen.discovery-room-active > .phase3g-view-back {
-  min-height: 52px;
-  align-items: center;
-  margin-bottom: 0;
-}
-
-#collectionScreen.discovery-room-active .phase3g-back-link {
-  min-height: 44px;
-  padding: 6px 4px;
-  border: 0;
-  color: #f1e2c4;
-  background: transparent;
-  box-shadow: none;
-}
-
+/* Reuse My Collection's upper-page layout and typography. */
 #collectionScreen.discovery-room-active .phase3g-count-pill {
   display: inline-flex;
-  width: auto;
-  min-width: 0;
-  height: 30px;
   align-items: center;
-  gap: 6px;
-  padding: 0 11px;
-  border: 1px solid rgba(132, 101, 58, .7);
-  border-radius: 3px;
-  color: #3c2c1b;
-  background: linear-gradient(145deg, #f1e5c9, #dcc8a0);
-  box-shadow: 0 2px 6px rgba(0, 0, 0, .28);
-  white-space: nowrap;
-}
-
-#collectionScreen.discovery-room-active .phase3g-count-pill strong {
-  font: 700 17px / 1 "Cormorant Garamond", Georgia, serif;
-}
-
-#collectionScreen.discovery-room-active .phase3g-count-pill small {
-  font: 700 8px / 1 "DM Sans", sans-serif;
-  letter-spacing: .09em;
+  gap: 4px;
+  color: #d3b679;
+  font: 700 8px / 1.5 "DM Sans", sans-serif;
+  letter-spacing: .16em;
   text-transform: uppercase;
 }
 
-/* Title: type and a single brass rule, no plaque */
-#collectionScreen.discovery-room-active .phase3g-library-heading {
-  display: block;
-  margin: 0 0 8px;
-  padding: 0;
-  text-align: center;
+#collectionScreen.discovery-room-active .phase3g-count-pill :is(strong, small) {
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
 }
 
-#collectionScreen.discovery-room-active #phase4d-library-eyebrow,
 #collectionScreen.discovery-room-active #phase3g-collection-title,
 #bookmarksScreen .phase4d-visually-hidden {
   position: absolute;
@@ -103,29 +90,6 @@
   overflow: hidden;
   clip: rect(0, 0, 0, 0);
   white-space: nowrap;
-}
-
-#collectionScreen.discovery-room-active #phase4d-library-page-title:not([hidden]) {
-  display: block;
-  margin: 0;
-  color: #f7ecd4;
-  font: 500 clamp(28px, 8vw, 40px) / 1 "Cormorant Garamond", Georgia, serif;
-  text-shadow: 0 2px 6px rgba(0, 0, 0, .45);
-}
-
-#collectionScreen.discovery-room-active #phase4d-library-subtitle {
-  margin: 4px 0 0;
-  color: #e9dcc1 !important;
-  font: italic 14px / 1.3 "Cormorant Garamond", Georgia, serif;
-}
-
-#collectionScreen.discovery-room-active #phase4d-library-subtitle::after {
-  display: block;
-  width: 96px;
-  height: 1px;
-  margin: 8px auto 0;
-  content: "";
-  background: linear-gradient(90deg, transparent, #c9a565, transparent);
 }
 
 /* Tabs */
@@ -259,7 +223,7 @@
   position: relative;
   z-index: 4;
   width: min(250px, 68vw);
-  margin: 3px auto 1px;
+  margin: 3px auto 28px;
   pointer-events: none;
 }
 
@@ -349,16 +313,15 @@
 #bookmarksScreen .dr-bookcase-interior::before { left: 0; }
 #bookmarksScreen .dr-bookcase-interior::after { right: 0; }
 
-/* One slim base: the case stands on the floor with no stacked mouldings. */
+/* Preserve the approved, finished bookcase base from the published artwork. */
 #bookmarksScreen .dr-bookcase-base {
   position: relative;
   z-index: 3;
-  height: 16px;
-  margin: 0 1.5%;
-  border-bottom: 2px solid #170b05;
-  background:
-    linear-gradient(180deg, rgba(255, 220, 170, .34) 0 1px, transparent 2px, rgba(0, 0, 0, .42)),
-    linear-gradient(90deg, #3a1d0d, #6b3a1c 12%, #552c14 50%, #6b3a1c 88%, #3a1d0d);
+  height: 42px;
+  margin: 0 .5%;
+  border-style: solid;
+  border-width: 0 14px;
+  border-image: url("assets/dog-eared-room/walnut-plinth.webp") 0 44 fill / 0 14px stretch;
 }
 
 #bookmarksScreen .antiquarian-ledges { display: grid; width: 100%; gap: 14px; }
@@ -387,44 +350,19 @@
   pointer-events: none;
 }
 
-/* The floor. Its top edge is where the wall meets it, just behind the case's feet. */
+/* Footer only. Room wall belongs to the viewport background, not the furniture. */
 #bookmarksScreen .dr-room-floor {
   position: relative;
   z-index: 1;
+  box-sizing: border-box;
   display: flex;
-  min-height: 130px;
-  flex: 1 0 auto;
+  min-height: 96px;
+  flex: 0 0 auto;
   align-items: flex-start;
   justify-content: center;
   margin: -5px -13px 0;
-  padding: 18px 16px 92px;
-  background:
-    linear-gradient(180deg, rgba(0, 0, 0, .62), rgba(0, 0, 0, .12) 22px, rgba(0, 0, 0, .5)),
-    repeating-linear-gradient(90deg, transparent 0 63px, rgba(0, 0, 0, .45) 63px 65px),
-    linear-gradient(180deg, #3b2113, #1d0e08);
-}
-
-/* Full-width chair rail and wainscoting on the wall behind the bookcase.
-   It is anchored to the floor line, so it travels down as shelves are added. */
-#bookmarksScreen .dr-room-floor::before {
-  position: absolute;
-  z-index: -1;
-  right: 0;
-  bottom: 100%;
-  left: 0;
-  height: 228px;
-  content: "";
-  background:
-    linear-gradient(180deg, rgba(18, 9, 4, .12), rgba(18, 9, 4, .3)),
-    url("assets/dog-eared-room/walnut-wainscoting.webp") center bottom / auto 228px repeat-x;
-  box-shadow: 0 -5px 9px rgba(3, 6, 9, .34);
-  pointer-events: none;
-}
-
-/* The empty case is short, so the rail sits lower and still crosses behind it. */
-#bookmarksScreen .phase4d-room:has(.phase4d-empty) .dr-room-floor::before {
-  height: 118px;
-  background-size: auto, auto 118px;
+  padding: 18px 16px 24px;
+  background: transparent;
 }
 
 #bookmarksScreen .phase4d-footnote {
@@ -775,9 +713,53 @@
 }
 
 #collectionScreen.discovery-room-active, #bookmarksScreen { font-variant-numeric: lining-nums; }
-#collectionScreen.discovery-room-active .phase3g-count-pill strong { font-variant-numeric: lining-nums; }
 #collectionScreen.discovery-room-active .phase4d-results:not(:empty) {
   padding: 3px 6px;
   border-radius: 4px;
   background: rgba(14, 25, 34, .5);
+}
+
+/* Antique-walnut tone for the bookcase woodwork only, matched to the wall
+   panelling. The monogram, lamp, books and ribbons are separate layers. */
+#bookmarksScreen .dr-bookcase { --dr-walnut-tone: saturate(.68) hue-rotate(4deg) brightness(.8) contrast(1.06); }
+#bookmarksScreen .dr-bookcase-crown > img,
+#bookmarksScreen .dr-bookcase-interior::before,
+#bookmarksScreen .dr-bookcase-interior::after,
+#bookmarksScreen .dr-bookcase-base { filter: var(--dr-walnut-tone); }
+#bookmarksScreen .antiquarian-shelf-art { filter: var(--dr-walnut-tone) drop-shadow(0 6px 5px rgba(0, 0, 0, .55)); }
+
+/* Shelf backing: My Collection's own layers and texture, values copied from
+   my-library-integration.css (.personal-shelf-track, .personal-shelf-row-scroll
+   and its ::after). One per compartment, so loading more shelves repeats it at
+   the same scale instead of stretching it. */
+#bookmarksScreen .dr-bookcase-interior { isolation: isolate; }
+#bookmarksScreen #bookmarksList > * { position: relative; }
+#bookmarksScreen #bookmarksList > *::before,
+#bookmarksScreen #bookmarksList > *::after {
+  position: absolute;
+  inset: -14px 0 0; /* -14px closes the grid gap above each compartment */
+  content: "";
+  pointer-events: none;
+}
+/* The first compartment also fills the interior's top padding, under the crown. */
+#bookmarksScreen #bookmarksList > :first-child::before,
+#bookmarksScreen #bookmarksList > :first-child::after {
+  top: 0;
+  margin-top: calc(-8.4211% - 4.716px);
+}
+#bookmarksScreen #bookmarksList > *::before {
+  z-index: -2;
+  background:
+    radial-gradient(ellipse at 50% 2%, rgba(226,208,171,.085), transparent 51%),
+    linear-gradient(90deg,rgba(11,8,5,.4),rgba(19,13,8,.12) 18%,rgba(17,12,8,.14) 82%,rgba(11,8,5,.42)),
+    linear-gradient(180deg,rgba(39,29,18,.52),rgba(27,19,12,.66)),
+    linear-gradient(90deg,#241a12 0,#39291c 4%,#2b2117 50%,#39291c 96%,#241a12 100%);
+  box-shadow: inset 0 9px 17px rgba(0,0,0,.43), inset 0 -8px 15px rgba(0,0,0,.42), inset 8px 0 14px rgba(0,0,0,.27), inset -8px 0 14px rgba(0,0,0,.29);
+}
+#bookmarksScreen #bookmarksList > *::after {
+  z-index: -1;
+  background: url("assets/alcove-wall-panel-v2.jpg") center 51% / 380% auto no-repeat;
+  filter: grayscale(.62) brightness(.62) contrast(1.05);
+  opacity: .2;
+  mix-blend-mode: screen;
 }

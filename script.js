@@ -735,7 +735,7 @@ function showScreen(screenName) {
     const eyebrow = document.getElementById("phase4d-library-eyebrow");
     if (eyebrow) {
       eyebrow.textContent = libraryView === "bookmarks"
-        ? "THE PAGES WORTH RETURNING TO"
+        ? "A RECORD OF WHAT WE FIND"
         : "A record of what stays";
     }
     const pageTitle = document.getElementById("phase4d-library-page-title");
@@ -7852,7 +7852,7 @@ function filteredDiscoveryBooks() {
 }
 
 function setSavedDiscoveryCount(element, count) {
-  element.innerHTML = `<strong>${Number(count) || 0}</strong><small>Saved ${Number(count) === 1 ? "Discovery" : "Discoveries"}</small>`;
+  element.innerHTML = `<strong>${Number(count) || 0}</strong> <small>Saved ${Number(count) === 1 ? "Discovery" : "Discoveries"}</small>`;
 }
 
 const DISCOVERY_COVERS = ["#284536", "#66242b", "#223a52", "#6b4a26", "#4b2942", "#1f4447", "#55552d", "#70392a"];

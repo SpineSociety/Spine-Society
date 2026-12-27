@@ -16,6 +16,7 @@ magick $o/chatgpt-walnut-set-upload.png $t/clean-alpha.png -alpha off -compose C
 cut() { magick $t/sheet.png -crop "$2" +repage -strip -quality 92 -define webp:alpha-quality=100 "$d/$1.webp"; }
 cut walnut-crown          1340x278+186+15
 cut walnut-shelf-front    936x61+171+348
+cut walnut-plinth         938x129+171+442
 # Three whole panel bays, cut at stile centres so the strip repeats sideways.
 cut walnut-wainscoting    684x358+436+634
 cut walnut-column-capital 160x125+25+19
