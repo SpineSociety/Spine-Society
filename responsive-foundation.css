@@ -22,10 +22,6 @@ body {
   height: var(--ss-viewport-height) !important;
 }
 
-#mainApp:has(#bookmarksScreen.active).phase4d-discovery-only {
-  min-height: var(--ss-viewport-height) !important;
-}
-
 #mainApp #randomizerScreen.sf-screen,
 #mainApp:has(#circleOfFateScreen.active) > #circleOfFateScreen {
   min-height: var(--ss-viewport-height) !important;
@@ -53,13 +49,4 @@ body.golden-reader-active #profileScreen {
 /* Keep the cover image in its parent's 3D space. */
 .society-cover-picture {
   display: contents;
-}
-
-html:has(#mainApp.phase4d-discovery-only),
-body:has(#mainApp.phase4d-discovery-only) {
-  background:
-    radial-gradient(120% 55% at 50% 52%, rgba(255, 228, 184, .14), transparent 62%),
-    linear-gradient(180deg, rgba(20, 34, 45, .72) 0, rgba(20, 34, 45, .62) 300px, rgba(20, 34, 45, .14) 420px, rgba(10, 16, 22, .34)),
-    url("assets/dog-eared-room/damask-wallpaper.webp") top center / 245px 245px repeat,
-    #465c69 !important;
 }

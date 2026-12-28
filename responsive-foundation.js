@@ -1,5 +1,5 @@
 (() => {
-  const APP_ASSET_REVISION = "spine-20261227-standalone-01";
+  const APP_ASSET_REVISION = "spine-20261227-dogeared-02";
   const MODULE_ASSET_PATHS = [
     "approved-v4/approvedShelfLayout.mjs",
     "approved-v4/arrangement.mjs",

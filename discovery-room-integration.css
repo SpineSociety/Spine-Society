@@ -10,7 +10,7 @@
 }
 
 #mainApp:has(#bookmarksScreen.active).phase4d-discovery-only::after {
-  /* Anchor the existing wood artwork itself behind the fixed dock. */
+  /* Wider layouts scroll the page, so the wood stays on the viewport there. */
   position: fixed;
   z-index: 1;
   top: auto;
@@ -29,6 +29,17 @@
   filter: saturate(.72) brightness(.78) contrast(1.04);
   box-shadow: 0 -5px 10px rgba(3, 6, 9, .28);
   pointer-events: none;
+}
+
+/* Phones: like My Collection, the whole room belongs to the shell that never
+   scrolls. The panelling is anchored to the same box as the damask, not to the
+   viewport, which iOS Home Screen mode can size differently from the shell. */
+@media (max-width: 760px) {
+  #mainApp:has(#bookmarksScreen.active).phase4d-discovery-only::after {
+    position: absolute;
+    height: auto;
+    aspect-ratio: 684 / 358;
+  }
 }
 
 /* The masthead itself is My Collection's own rule (my-library-integration.css).

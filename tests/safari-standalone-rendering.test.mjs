@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { startBrowser, startLocalApp, pause } from "./helpers/local-browser.mjs";
 
-const revision = "spine-20261227-standalone-01";
+const revision = "spine-20261227-dogeared-02";
 const safeAreaInsets = { top: 59, right: 0, bottom: 34, left: 0 };
 const viewports = [
   [320, 700],
@@ -48,7 +48,6 @@ async function readLayout(browser, screenId) {
       height: visualViewport?.height || innerHeight,
       documentWidth: document.documentElement.scrollWidth,
       app: appRect,
-      appMinHeight: getComputedStyle(app).minHeight,
       screen: screenRect,
       background: getComputedStyle(app).backgroundImage,
       rootBackground: getComputedStyle(document.body).backgroundImage,
@@ -84,12 +83,8 @@ function assertViewportLayout(layout, mode) {
       `${layout.id} dock ignored the emulated bottom safe area`);
   }
   if (layout.id === "bookmarksScreen") {
-    assert.ok(Number.parseFloat(layout.appMinHeight) >= layout.height - 1,
-      "Dog-Eared Pages must keep a viewport-height background in both modes.");
     assert.match(layout.background, /damask-wallpaper\.webp/);
-    assert.match(layout.rootBackground, /damask-wallpaper\.webp/,
-      "The page underneath Dog-Eared must reveal the same wallpaper, not a black gap.");
-    assert.equal(layout.wall.position, "fixed");
+    assert.equal(layout.wall.position, "absolute");
     assert.equal(layout.wall.bottom, "0px");
     assert.ok(Math.abs(Number.parseFloat(layout.wall.height) - layout.width * 0.5234) < 1,
       "The approved walnut artwork must keep its viewport width proportion.");
@@ -122,7 +117,7 @@ test("the main app keeps approved screens consistent across mobile display modes
         const browser = await startBrowser(width, height, { displayMode: mode, safeAreaInsets });
         try {
           await browser.send("Page.navigate", {
-            url: `http://127.0.0.1:${server.address().port}/?books=3&bookmarks=5`,
+            url: `http://127.0.0.1:${server.address().port}/?books=3&bookmarks=25`,
           });
           await enterApp(browser);
 
@@ -163,6 +158,14 @@ test("the main app keeps approved screens consistent across mobile display modes
           for (const route of routes) {
             await browser.evaluate(route.open);
             await pause(80);
+            if (route.screen === "bookmarksScreen") {
+              await browser.evaluate(`(() => {
+                while (document.querySelector(".dr-load-more")) {
+                  document.querySelector(".dr-load-more").click();
+                }
+              })()`);
+              await pause(80);
+            }
             const layout = await readLayout(browser, route.screen);
             assertViewportLayout(layout, mode);
             const key = `${width}:${route.screen}`;
@@ -202,8 +205,8 @@ test("the main app keeps approved screens consistent across mobile display modes
                   viewport: visualViewport?.height || innerHeight
                 };
               })()`);
-              assert.ok(wallAfterScroll.scrollTop >= 0);
-              assert.equal(wallAfterScroll.wallPosition, "fixed");
+              assert.ok(wallAfterScroll.scrollTop > 0, "Dog-Eared must actually scroll for this check to mean anything.");
+              assert.equal(wallAfterScroll.wallPosition, "absolute");
               assert.equal(wallAfterScroll.wallBottom, "0px");
               assert.equal(wallAfterScroll.wallHeight, layout.wall.height);
               assert.ok(Math.abs(wallAfterScroll.navBottom - wallAfterScroll.viewport) < 1);
