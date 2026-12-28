@@ -33,7 +33,8 @@ test("shared dock changes leave Nook and Reader behavior unchanged outside the m
     if (path === "living-nook.css") {
       actual = actual
         .replaceAll(", #clubScreen.active, #marginaliaScreen.active", "")
-        .replaceAll(", #societyLoungeScreen.active", "");
+        .replaceAll(", #societyLoungeScreen.active", "")
+        .replaceAll("#societyLoungeCircleForm", "#nookCircleForm");
     }
     let expected = baseline(path);
     if (path === "styles.css") {
@@ -61,16 +62,23 @@ async function currentFromGit(path) {
 
 test("the approved Nook and main navigation remain unchanged beyond its Society Lounge entrance", async () => {
   const html = await current("index.html"), oldHtml = baseline("index.html");
-  const currentNook = segment(html, '<section id="nookScreen"', '<section id="societyLoungeScreen"')
-    .replace(/<article class="society-lounge-portal"[\s\S]*?<\/article>\s*/, "")
-    .replace(
-      /<div id="nookCircleInvitationTarget">\s*(<div id="circleInvitationInbox"[\s\S]*?<\/div>)\s*<\/div>/,
-      "$1",
-    );
-  assert.equal(currentNook,
-    segment(oldHtml, '<section id="nookScreen"', '<section id="collectionScreen"'));
-  assert.match(segment(html, '<section id="nookScreen"', '<section id="societyLoungeScreen"'),
-    /class="society-lounge-portal"/);
+  const currentNook = segment(html, '<section id="nookScreen"', '<section id="societyLoungeScreen"');
+  const baselineNook = segment(oldHtml, '<section id="nookScreen"', '<section id="collectionScreen"');
+  const currentBeforeCircles = currentNook.slice(0, currentNook.indexOf('<section class="nook-circles-section'));
+  const baselineBeforeCircles = baselineNook.slice(0, baselineNook.indexOf('<section class="nook-circles-section'));
+  assert.equal(currentBeforeCircles, baselineBeforeCircles,
+    "Preserve the existing welcome, reading, artwork, and bookshelf content above Your Circles.");
+  assert.match(currentNook, /<p class="living-nook-kicker">Read together<\/p>/);
+  assert.match(currentNook, /<h2 id="nook-circles-title">Your Circles<\/h2>/);
+  assert.match(currentNook, /<p class="nook-section-subtitle">Small company for good stories\.<\/p>/);
+  assert.match(currentNook, /id="societyLoungeCircleCount"/);
+  assert.match(currentNook, /id="societyLoungeInvitationCount"/);
+  assert.match(currentNook, /id="societyLoungeEnterButton"[^>]*>Enter the Lounge/);
+  assert.doesNotMatch(currentNook, /nook-create-join-btn|societyLoungeCircleForm|circleInvitationInbox/);
+  const lounge = segment(html, '<section id="societyLoungeScreen"', '<header id="libraryV4Masthead"');
+  assert.match(lounge, /id="societyLoungeCircleToggle"[^>]*>[\s\S]*?Create or join/);
+  assert.match(lounge, /id="societyLoungeCircleForm"/);
+  assert.match(lounge, /id="circleInvitationInbox"/);
   assert.equal(segment(html, '<nav id="mainNav"', '</nav>'), segment(oldHtml, '<nav id="mainNav"', '</nav>'));
   // Auth entry artwork, SDK configuration, photo controls and bindings remain.
   assert.equal(segment(html, '<div id="authScreen"', '<section id="nookScreen"'),

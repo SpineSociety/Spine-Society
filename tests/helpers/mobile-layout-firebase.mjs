@@ -108,6 +108,40 @@ const records = {
     },
   },
 };
+const existingCircleId = "v2_fictional_lounge_circle";
+if (params.get("circles") === "1") {
+  records.users[uid].clubs = { [existingCircleId]: true };
+  records.readerCirclesV2 = {
+    [existingCircleId]: {
+      name: "The Fictional Reading Circle",
+      access: {
+        ownerUid: uid,
+        members: {
+          [uid]: { role: "owner", joinedAt: 1 },
+          "fictional-second-reader": { role: "member", joinedAt: 2 },
+        },
+      },
+    },
+  };
+  records.circleInvitations = {
+    [uid]: {
+      [existingCircleId]: {
+        "fictional-invite-001": {
+          clubId: existingCircleId,
+          issuedBy: "fictional-second-reader",
+          issuedAt: 3,
+          status: "offered",
+        },
+        "fictional-invite-002": {
+          clubId: existingCircleId,
+          issuedBy: "fictional-second-reader",
+          issuedAt: 4,
+          status: "declined",
+        },
+      },
+    },
+  };
+}
 if (shelfFateTest) {
   try {
     const persistedProfile = JSON.parse(sessionStorage.getItem(shelfFateProfileKey) || "null");
@@ -131,6 +165,16 @@ window.__mobileLayoutTest = {
   bookmarkCount,
   writes: [],
   authReady: false,
+  async signInAgain() {
+    auth.currentUser = {
+      uid,
+      email: "fictional@example.invalid",
+      emailVerified: true,
+      async reload() {},
+      async getIdToken() { return "fictional-mobile-layout-token"; },
+    };
+    await authCallback?.(auth.currentUser);
+  },
   setVerified: value => { auth.currentUser.emailVerified = value === true; },
 };
 const subscriptions = new Set();
