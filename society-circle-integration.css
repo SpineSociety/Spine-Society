@@ -1841,6 +1841,13 @@
   box-shadow: 0 0 70px rgba(0, 0, 0, .38);
 }
 
+#societyLoungeScreen > .society-section-masthead {
+  background:
+    linear-gradient(180deg, rgba(28, 19, 14, .48) 0%, rgba(28, 19, 14, .56) 55%, rgba(28, 19, 14, .64) 100%) !important;
+  -webkit-backdrop-filter: blur(2px);
+  backdrop-filter: blur(2px);
+}
+
 .society-lounge-hero {
   position: relative;
   display: flex;
@@ -2515,16 +2522,40 @@
 /* On phones, keep the Lounge wall on the fixed room shell and scroll only its
    foreground. This mirrors the established My Collection room structure. */
 @media (max-width: 760px) {
+  html:has(#societyLoungeScreen.active) {
+    width: 100%;
+    height: var(--ss-viewport-height, 100dvh) !important;
+    overflow: hidden !important;
+    overscroll-behavior: none !important;
+  }
+
+  body:has(#societyLoungeScreen.active) {
+    position: fixed !important;
+    inset: 0 !important;
+    width: 100%;
+    height: var(--ss-viewport-height, 100dvh) !important;
+    min-height: 0 !important;
+    overflow: hidden !important;
+    overscroll-behavior: none !important;
+  }
+
   .phone-frame:has(#mainApp[style*="block"] #societyLoungeScreen.active) {
+    position: fixed;
+    inset: 0;
     display: flex;
-    height: 100dvh;
+    width: 100%;
+    height: var(--ss-viewport-height, 100dvh) !important;
     min-height: 0;
-    max-height: 100dvh;
+    max-height: var(--ss-viewport-height, 100dvh) !important;
     flex-direction: column;
     overflow: hidden;
+    background-color: #130e0c !important;
     background:
       radial-gradient(ellipse at 50% 15%, rgba(104, 72, 42, .24), transparent 43%),
       linear-gradient(180deg, #211713, #130e0c 78%) !important;
+    background-color: #130e0c !important;
+    background-size: 100% 100%, 100% 100% !important;
+    background-repeat: no-repeat, no-repeat !important;
   }
 
   .app-content:has(#mainApp[style*="block"] #societyLoungeScreen.active) {
@@ -2557,12 +2588,14 @@
     height: auto !important;
     overflow-x: hidden;
     overflow-y: auto;
-    overscroll-behavior-y: contain;
+    overscroll-behavior-y: none;
+    -webkit-overflow-scrolling: touch;
     scroll-padding-bottom: calc(116px + env(safe-area-inset-bottom, 0px));
     padding-bottom: calc(116px + env(safe-area-inset-bottom, 0px)) !important;
   }
 
   .society-lounge-page {
     background: transparent;
+    box-shadow: none;
   }
 }

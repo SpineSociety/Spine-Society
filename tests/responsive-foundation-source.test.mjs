@@ -84,7 +84,7 @@ test("the cache version covers the local module graph and both public entry page
   );
   assert.ok(loungeStylesheet, "index.html must load the Society Lounge stylesheet.");
   assert.equal(new URL(loungeStylesheet, "https://spinesociety.github.io/Spine-Society/").searchParams.get("lounge-bg"),
-    "20261227-01", "The Lounge-only background correction must have its own cache key.");
+    "20261227-02", "The Lounge-only background correction must have its own cache key.");
   assert.match(index, /src="spine-society-cover-safari\.jpg\?v=/);
   assert.match(index, /<source media="\(max-aspect-ratio: 51\/100\)" srcset="Spine-Society-Cover\.png\?v=/);
   assert.doesNotMatch(mainScript, /navigator\.standalone|display-mode: standalone/,
