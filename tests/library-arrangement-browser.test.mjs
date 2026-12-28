@@ -100,7 +100,7 @@ async function runMobileBrowser(url, width) {
   }
 }
 
-test("integrated shelf controls and pointer interactions remain usable at 375px and 390px", async t => {
+test("integrated shelf controls and pointer interactions remain usable across phone widths", async t => {
   try {
     await readFile(chromium);
   } catch {
@@ -127,7 +127,7 @@ test("integrated shelf controls and pointer interactions remain usable at 375px 
   const { port } = server.address();
   t.after(() => new Promise(resolveServer => server.close(resolveServer)));
 
-  for (const width of [375, 390]) {
+  for (const width of [360, 375, 390, 412]) {
     const browser = await runMobileBrowser(
       `http://127.0.0.1:${port}/tests/library-arrangement-browser-fixture.html`, width
     );
