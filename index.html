@@ -21,11 +21,11 @@
 
 
 <meta name="theme-color" content="#160e0a" />
-<link rel="manifest" href="manifest.webmanifest?v=spine-20261227-cross-platform-01" />
-<link rel="icon" type="image/png" sizes="192x192" href="assets/spine-society-monogram-192.png?v=spine-20261227-cross-platform-01" />
-<link rel="icon" type="image/png" sizes="512x512" href="assets/spine-society-monogram-complete.png?v=spine-20261227-cross-platform-01" />
-<link rel="apple-touch-icon" sizes="180x180" href="assets/spine-society-monogram-180.png?v=spine-20261227-cross-platform-01" />
-<script src="responsive-foundation.js?v=spine-20261227-cross-platform-01"></script>
+<link rel="manifest" href="manifest.webmanifest?v=spine-20261227-living-nook-01" />
+<link rel="icon" type="image/png" sizes="192x192" href="assets/spine-society-monogram-192.png?v=spine-20261227-living-nook-01" />
+<link rel="icon" type="image/png" sizes="512x512" href="assets/spine-society-monogram-complete.png?v=spine-20261227-living-nook-01" />
+<link rel="apple-touch-icon" sizes="180x180" href="assets/spine-society-monogram-180.png?v=spine-20261227-living-nook-01" />
+<script src="responsive-foundation.js?v=spine-20261227-living-nook-01"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=DM+Sans:wght@400;500;600;700&family=Courier+Prime:wght@400;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -34,17 +34,17 @@
 
 <link rel="stylesheet" href="https://unpkg.com/cropperjs@1.6.2/dist/cropper.min.css">
 <script src="https://unpkg.com/cropperjs@1.6.2/dist/cropper.min.js"></script>
-<link rel="stylesheet" href="styles.css?v=spine-20261227-cross-platform-01">
-<link rel="stylesheet" href="shelf-controls.css?v=spine-20261227-cross-platform-01">
-<link rel="stylesheet" href="reader-host.css?v=spine-20261227-cross-platform-01">
-<link rel="stylesheet" href="library-restoration.css?v=spine-20261227-cross-platform-01">
-<link rel="stylesheet" href="living-nook.css?v=spine-20261227-cross-platform-01">
-<link rel="stylesheet" href="my-library-integration.css?v=spine-20261227-cross-platform-01">
-<link rel="stylesheet" href="discovery-room-integration.css?v=spine-20261227-cross-platform-01">
-<link rel="stylesheet" href="shelf-of-fate.css?v=spine-20261227-cross-platform-01">
-<link rel="stylesheet" href="society-circle-integration.css?v=spine-20261227-cross-platform-01">
-<link rel="stylesheet" href="circle-of-fate-host.css?v=spine-20261227-cross-platform-01">
-<link rel="stylesheet" href="responsive-foundation.css?v=spine-20261227-cross-platform-01">
+<link rel="stylesheet" href="styles.css?v=spine-20261227-living-nook-01">
+<link rel="stylesheet" href="shelf-controls.css?v=spine-20261227-living-nook-01">
+<link rel="stylesheet" href="reader-host.css?v=spine-20261227-living-nook-01">
+<link rel="stylesheet" href="library-restoration.css?v=spine-20261227-living-nook-01">
+<link rel="stylesheet" href="living-nook.css?v=spine-20261227-living-nook-01">
+<link rel="stylesheet" href="my-library-integration.css?v=spine-20261227-living-nook-01">
+<link rel="stylesheet" href="discovery-room-integration.css?v=spine-20261227-living-nook-01">
+<link rel="stylesheet" href="shelf-of-fate.css?v=spine-20261227-living-nook-01">
+<link rel="stylesheet" href="society-circle-integration.css?v=spine-20261227-living-nook-01">
+<link rel="stylesheet" href="circle-of-fate-host.css?v=spine-20261227-living-nook-01">
+<link rel="stylesheet" href="responsive-foundation.css?v=spine-20261227-living-nook-01">
 
 </head>
 
@@ -82,9 +82,9 @@
 
   <!-- The same cover drawn for two screen shapes. Chosen by shape, never by display mode. -->
   <picture class="society-cover-picture">
-    <source media="(max-aspect-ratio: 51/100)" srcset="Spine-Society-Cover.png?v=spine-20261227-cross-platform-01" />
+    <source media="(max-aspect-ratio: 51/100)" srcset="Spine-Society-Cover.png?v=spine-20261227-living-nook-01" />
     <img
-      src="spine-society-cover-safari.jpg?v=spine-20261227-cross-platform-01"
+      src="spine-society-cover-safari.jpg?v=spine-20261227-living-nook-01"
       alt="Spine Society"
       class="society-cover-image"
     />
@@ -1170,13 +1170,6 @@
                 <h2 id="nook-circles-title">Your Circles</h2>
                 <p class="nook-section-subtitle">Small company for good stories.</p>
               </div>
-              <button
-                type="button"
-                class="nook-create-join-btn"
-                onclick="toggleNookCircleForm()"
-                aria-expanded="false"
-                id="nookCircleToggle"
-              ><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg><span>Create or join</span></button>
             </div>
             <article class="society-lounge-portal" aria-labelledby="societyLoungePortalTitle">
               <div class="society-lounge-portal-art" aria-hidden="true"></div>
@@ -1189,29 +1182,10 @@
                   <i aria-hidden="true"></i>
                   <span><strong id="societyLoungeInvitationCount">0</strong> invitations</span>
                 </div>
-                <button class="society-lounge-enter" type="button" onclick="showScreen('societyLounge')">Enter the Lounge →</button>
+                <button id="societyLoungeEnterButton" class="society-lounge-enter" type="button" onclick="showScreen('societyLounge')">Enter the Lounge →</button>
               </div>
             </article>
-            <div id="nookCircleForm" class="nook-circle-form">
-              <div class="nook-circle-form-section">
-                <label for="newClubName">Create a Circle</label>
-                <input id="newClubName" placeholder="New circle name" />
-                <button onclick="createClub()">Create Circle</button>
-              </div>
-              <div class="nook-circle-form-divider"><span>or</span></div>
-              <div class="nook-circle-form-section">
-                <label for="joinClubId">Find a Circle</label>
-                <input id="joinClubId" placeholder="Paste invite code or link" />
-                <button class="secondary" onclick="joinClubFromInput()">Check Circle</button>
-                <div id="circleAccessStatus" class="circle-access-status" role="status" aria-live="polite" hidden></div>
-              </div>
-            </div>
-            <div id="nookCircleInvitationTarget">
-              <div id="circleInvitationInbox" class="circle-invitation-inbox" aria-live="polite"></div>
-            </div>
             <div id="circleLeaveStatus" class="circle-access-status" aria-live="polite" hidden></div>
-            <div class="nook-circle-count"><span id="clubCount" class="small"></span></div>
-            <div id="clubList"><p class="status">Loading circles...</p></div>
           </section>
         </section>
 
@@ -1236,17 +1210,33 @@
       <section aria-labelledby="societyLoungeCirclesHeading">
         <div class="society-lounge-section-head">
           <div><p>My Reading Circles</p><h2 id="societyLoungeCirclesHeading">Your Circles</h2><span class="society-lounge-section-caption">Small company for good stories.</span></div>
-          <button type="button" class="society-lounge-action-button" onclick="showScreen('nook'); setTimeout(() => toggleNookCircleForm(), 0)"><span aria-hidden="true">+</span> Create or join</button>
+          <button id="societyLoungeCircleToggle" type="button" class="society-lounge-action-button" onclick="toggleSocietyLoungeCircleForm()" aria-expanded="false"><span aria-hidden="true">+</span> Create or join</button>
         </div>
         <div id="societyLoungeCircleList" class="society-lounge-circles">
           <p class="society-lounge-empty">Your reading circles will appear here.</p>
+        </div>
+        <div id="societyLoungeCircleForm" class="nook-circle-form">
+          <div class="nook-circle-form-section">
+            <label for="newClubName">Create a Circle</label>
+            <input id="newClubName" placeholder="New circle name" />
+            <button type="button" onclick="createClub()">Create Circle</button>
+          </div>
+          <div class="nook-circle-form-divider"><span>or</span></div>
+          <div class="nook-circle-form-section">
+            <label for="joinClubId">Find a Circle</label>
+            <input id="joinClubId" placeholder="Paste invite code or link" />
+            <button class="secondary" type="button" onclick="joinClubFromInput()">Check Circle</button>
+            <div id="circleAccessStatus" class="circle-access-status" role="status" aria-live="polite" hidden></div>
+          </div>
         </div>
         <section id="societyLoungeInvitationSection" class="society-lounge-invitations" aria-label="Circle invitations" hidden>
           <div class="society-lounge-section-head">
             <div><p>A note for you</p><h2>Invitations</h2></div>
             <span id="societyLoungeInvitationCountLabel" class="cr-caption">0 waiting</span>
           </div>
-          <div id="societyLoungeInvitationTarget" aria-live="polite"></div>
+          <div id="societyLoungeInvitationTarget" aria-live="polite">
+            <div id="circleInvitationInbox" class="circle-invitation-inbox" aria-live="polite"></div>
+          </div>
         </section>
       </section>
     </div>
@@ -2878,6 +2868,6 @@ overflow-y: auto;
     });
   })();
 </script>
-<script type="module" src="script.js?v=spine-20261227-cross-platform-01"></script>
+<script type="module" src="script.js?v=spine-20261227-living-nook-01"></script>
 </body>
 </html>

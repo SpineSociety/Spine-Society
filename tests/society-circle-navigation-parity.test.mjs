@@ -31,7 +31,7 @@ test("Society Lounge restores the approved hero, cards, invitations, and sticky 
           ]);
           const section = document.getElementById("societyLoungeInvitationSection");
           section.hidden = false;
-          const source = document.getElementById("nookCircleInvitationTarget");
+          const source = document.getElementById("societyLoungeInvitationTarget");
           source.innerHTML = '<div id="circleInvitationInbox" class="circle-invitation-inbox"><h3>Circle invitations</h3><section class="circle-access-card"><strong>Fictional invitation</strong></section></div>';
           document.documentElement.style.scrollBehavior = "auto";
           window.scrollTo(0, 700);
@@ -41,12 +41,21 @@ test("Society Lounge restores the approved hero, cards, invitations, and sticky 
           const hero = document.querySelector(".society-lounge-hero");
           const heroBackground = getComputedStyle(hero, "::before").backgroundImage;
           const cardButton = document.querySelector("#societyLoungeCircleList [data-circle-id]");
-          const loungeAction = document.querySelector(".society-lounge-action-button");
+          const loungeAction = document.querySelector("#societyLoungeCircleToggle");
+          loungeAction.click();
+          const managementDialogOpen = document.querySelector("#nookCircleDialog")?.open === true;
+          const managementStayedInLounge =
+            document.querySelector("#societyLoungeScreen").classList.contains("active");
+          document.querySelector("#nookCircleDialog .nook-circle-dialog-close").click();
           window.showScreen("nook");
-          const duplicateNookListHidden = getComputedStyle(document.querySelector("#nookScreen #clubList")).display === "none";
+          const nookHasNoCircleManagement = !document.querySelector(
+            "#nookScreen #societyLoungeCircleToggle, #nookScreen #societyLoungeCircleForm, #nookScreen #circleInvitationInbox"
+          );
           window.showScreen("societyLounge");
           const invitationCard = document.querySelector("#societyLoungeInvitationTarget .circle-access-card");
-          const invitationMoved = Boolean(document.querySelector("#societyLoungeInvitationTarget #circleInvitationInbox"));
+          const invitationStaysInLounge = Boolean(
+            document.querySelector("#societyLoungeInvitationTarget #circleInvitationInbox")
+          );
           const duplicateInvitationHeading = document.querySelector("#societyLoungeInvitationTarget .circle-invitation-inbox > h3");
           const scrollTopAfterOpen = window.scrollY;
           window.scrollTo({ top: 320, behavior: "instant" });
@@ -65,10 +74,12 @@ test("Society Lounge restores the approved hero, cards, invitations, and sticky 
             loungeActionContained: loungeAction.getBoundingClientRect().right <= innerWidth + 1,
             singularMember: document.querySelector("#societyLoungeCircleList").textContent.includes("1 reader"),
             invitationVisible: getComputedStyle(section).display !== "none" && Boolean(invitationCard),
-            invitationMoved,
             duplicateInvitationHeadingHidden:
               !duplicateInvitationHeading || getComputedStyle(duplicateInvitationHeading).display === "none",
-            duplicateNookListHidden,
+            nookHasNoCircleManagement,
+            managementDialogOpen,
+            managementStayedInLounge,
+            invitationStaysInLounge,
             inactiveCollectionHidden: getComputedStyle(document.getElementById("collectionScreen")).display === "none",
             navigationFixed: getComputedStyle(document.getElementById("mainNav")).position === "fixed",
             navigationBottomGap: Math.round(innerHeight - document.getElementById("mainNav").getBoundingClientRect().bottom),
@@ -88,9 +99,11 @@ test("Society Lounge restores the approved hero, cards, invitations, and sticky 
         assert.equal(result.loungeActionContained, true);
         assert.equal(result.singularMember, true);
         assert.equal(result.invitationVisible, true);
-        assert.equal(result.invitationMoved, true);
+        assert.equal(result.invitationStaysInLounge, true);
         assert.equal(result.duplicateInvitationHeadingHidden, true);
-        assert.equal(result.duplicateNookListHidden, true);
+        assert.equal(result.nookHasNoCircleManagement, true);
+        assert.equal(result.managementDialogOpen, true);
+        assert.equal(result.managementStayedInLounge, true);
         assert.equal(result.inactiveCollectionHidden, true);
         assert.equal(result.navigationFixed, true);
         assert.equal(result.navigationBottomGap, 0, "The Lounge dock should touch the visible viewport bottom.");

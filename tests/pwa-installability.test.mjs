@@ -58,7 +58,7 @@ test("the main entry exposes a correctly scoped install manifest and approved ic
   assert.deepEqual(chromeManifest.errors, []);
   assert.equal(new URL(chromeManifest.url).pathname, "/manifest.webmanifest");
   assert.deepEqual(installability.installabilityErrors, []);
-  assert.equal(result.appRevision, "spine-20261227-cross-platform-01");
+  assert.equal(result.appRevision, "spine-20261227-living-nook-01");
   assert.equal(result.manifestRevision, result.appRevision);
   assert.equal(result.manifest.id, "./");
   assert.equal(result.manifest.start_url, "./");
@@ -91,7 +91,7 @@ test("the main entry exposes a correctly scoped install manifest and approved ic
   assert.equal(new URL(directManifest.url).pathname, "/manifest.webmanifest");
   assert.deepEqual(directInstallability.installabilityErrors, []);
   assert.equal(await browser.evaluate(
-    "document.querySelector('link[rel=\"apple-touch-icon\"]')?.href.endsWith('assets/spine-society-monogram-180.png?v=spine-20261227-cross-platform-01')"
+    "document.querySelector('link[rel=\"apple-touch-icon\"]')?.href.endsWith('assets/spine-society-monogram-180.png?v=spine-20261227-living-nook-01')"
   ), true);
   assert.equal(browser.exceptions.length, 0, JSON.stringify(browser.exceptions));
 });

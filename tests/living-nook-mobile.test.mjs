@@ -238,7 +238,23 @@ test("Living Nook full-app mobile flows, fictional local records only", async t 
           const nav = await browser.evaluate(rect("#mainNav"));
           assert.ok(circles.bottom <= nav.y + 1, "Dock covers circles");
           assert.equal(await browser.evaluate(`document.elementFromPoint(innerWidth/2,300)?.closest('#profileScreen') === null`), true);
-          await tap(browser, "#nookCircleToggle");
+          const nookSocialEntry = await browser.evaluate(`(() => ({
+            eyebrow: document.querySelector('#nook-circles-title')?.previousElementSibling?.textContent.trim(),
+            heading: document.querySelector('#nook-circles-title')?.textContent.trim(),
+            subtitle: document.querySelector('#nook-circles-title')?.nextElementSibling?.textContent.trim(),
+            entrance: document.querySelector('#societyLoungeEnterButton')?.textContent.trim(),
+            hasNookManagement: Boolean(document.querySelector('#nookScreen #societyLoungeCircleToggle, #nookScreen #societyLoungeCircleForm, #nookScreen #circleInvitationInbox'))
+          }))()`);
+          assert.deepEqual(nookSocialEntry, {
+            eyebrow: "Read together",
+            heading: "Your Circles",
+            subtitle: "Small company for good stories.",
+            entrance: "Enter the Lounge →",
+            hasNookManagement: false,
+          });
+          await tap(browser, "#societyLoungeEnterButton");
+          assert.equal(await browser.evaluate("document.querySelector('#societyLoungeScreen').classList.contains('active')"), true);
+          await tap(browser, "#societyLoungeCircleToggle");
           assert.equal(await browser.evaluate("document.querySelector('#nookCircleDialog').open"), true);
           await tap(browser, ".nook-circle-dialog-choice");
           assert.equal(await browser.evaluate("document.activeElement.id"), "newClubName");
@@ -250,6 +266,7 @@ test("Living Nook full-app mobile flows, fictional local records only", async t 
           await capture(browser, `${prefix}-circle-join`);
           await tap(browser, ".nook-circle-dialog-close");
           assert.equal(await browser.evaluate("document.querySelector('#nookCircleDialog').open"), false);
+          await browser.evaluate("window.showScreen('nook')");
           await browser.evaluate("document.querySelector('.living-nook-text-link').scrollIntoView({block:'center'})");
           await pause(100);
           await tap(browser, ".living-nook-text-link");

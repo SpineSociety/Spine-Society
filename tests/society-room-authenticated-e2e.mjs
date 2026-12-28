@@ -1823,10 +1823,11 @@ try {
     "the Circle count after invitation acceptance",
   );
   await click(outsiderBrowser, "#nookTab");
-  await click(outsiderBrowser, "#nookCircleToggle");
+  await click(outsiderBrowser, "#societyLoungeEnterButton");
+  await click(outsiderBrowser, "#societyLoungeCircleToggle");
   await clickText(outsiderBrowser, "#nookCircleDialog .nook-circle-dialog-choice", "Create a Circle");
   await setField(outsiderBrowser, "#newClubName", "A Newly Created Fictional Circle");
-  await click(outsiderBrowser, "#nookCircleDialog #nookCircleForm .nook-circle-form-section button");
+  await click(outsiderBrowser, "#nookCircleDialog #societyLoungeCircleForm .nook-circle-form-section button");
   await waitForBrowser(
     outsiderBrowser,
     `document.querySelector(".cr-room-heading h1")?.textContent === "A Newly Created Fictional Circle"`,
@@ -1849,10 +1850,11 @@ try {
   assert.equal(newCircleArchive[finishedBookId], undefined);
 
   await click(memberBrowser, "#nookTab");
-  await click(memberBrowser, "#nookCircleToggle");
+  await click(memberBrowser, "#societyLoungeEnterButton");
+  await click(memberBrowser, "#societyLoungeCircleToggle");
   await clickText(memberBrowser, "#nookCircleDialog .nook-circle-dialog-choice", "Join a Circle");
   await setField(memberBrowser, "#joinClubId", newCircleId);
-  await click(memberBrowser, "#nookCircleDialog #nookCircleForm .nook-circle-form-section:last-of-type button");
+  await click(memberBrowser, "#nookCircleDialog #societyLoungeCircleForm .nook-circle-form-section:last-of-type button");
   await waitForBrowser(
     memberBrowser,
     `document.querySelector("#circleAccessStatus button")?.textContent === "Request Access"`,

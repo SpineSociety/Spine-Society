@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { startBrowser, startLocalApp, pause } from "./helpers/local-browser.mjs";
 
-const revision = "spine-20261227-cross-platform-01";
+const revision = "spine-20261227-living-nook-01";
 const safeAreaInsets = { top: 59, right: 0, bottom: 34, left: 0 };
 const viewports = [
   [320, 700],

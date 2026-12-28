@@ -125,6 +125,7 @@ let currentClubId = null;
 let circleFateHost = null;
 let currentMemberAvatarsHTML = "";
 let pendingCircleAccessClubId = null;
+let pendingCircleInviteNavigation = null;
 let circleRequestRows = new Map();
 let circleRequestListenerKeys = new Set();
 let circleRequestRenderGeneration = 0;
@@ -190,10 +191,6 @@ function clearCircleLeaveStatus() {
 
 function clearCircleList() {
   clearCircleLeaveStatus();
-  const count = document.getElementById("clubCount");
-  const list = document.getElementById("clubList");
-  if (count) count.textContent = "";
-  if (list) list.replaceChildren();
   const loungeCount = document.getElementById("societyLoungeCircleCount");
   const loungeCountLabel = document.getElementById("societyLoungeCircleCountLabel");
   const loungeList = document.getElementById("societyLoungeCircleList");
@@ -220,11 +217,9 @@ function clearCircleList() {
 
 function markCircleListUnavailable(key) {
   if (key === "account-clubs") {
-    const count = document.getElementById("clubCount");
     const loungeCount = document.getElementById("societyLoungeCircleCount");
     const loungeCountLabel = document.getElementById("societyLoungeCircleCountLabel");
     const loungeList = document.getElementById("societyLoungeCircleList");
-    if (count) count.textContent = "Circle count unavailable";
     if (loungeCount) loungeCount.textContent = "—";
     if (loungeCountLabel) loungeCountLabel.textContent = "access could not be verified";
     if (loungeList) {
@@ -658,14 +653,7 @@ const friendshipSession = createFriendshipSession({
 window.showScreen = showScreen;
 function showScreen(screenName) {
   if (screenName !== "circleOfFate" && circleFateHost?.isOpen) circleFateHost.close();
-  if (screenName !== "nook") nookCircleDialogController?.close();
-  const targetInbox = screenName === "societyLounge"
-    ? document.getElementById("societyLoungeInvitationTarget")
-    : document.getElementById("nookCircleInvitationTarget");
-  const invitationInbox = document.getElementById("circleInvitationInbox");
-  if (targetInbox && invitationInbox && invitationInbox.parentElement !== targetInbox) {
-    targetInbox.append(invitationInbox);
-  }
+  if (screenName !== "societyLounge") nookCircleDialogController?.close();
   const libraryView = screenName === "bookmarks" ? "bookmarks"
     : screenName === "collection" ? "collection"
       : null;
@@ -776,8 +764,8 @@ window.showLibraryView = function (viewName) {
 let nookCircleDialogController = null;
 function getNookCircleDialogController() {
   if (nookCircleDialogController) return nookCircleDialogController;
-  const form = document.getElementById("nookCircleForm");
-  const button = document.getElementById("nookCircleToggle");
+  const form = document.getElementById("societyLoungeCircleForm");
+  const button = document.getElementById("societyLoungeCircleToggle");
   const sections = form?.querySelectorAll(".nook-circle-form-section");
   if (!form || !button || !sections || sections.length !== 2) return null;
 
@@ -857,6 +845,7 @@ function getNookCircleDialogController() {
   function finishClose() {
     form.classList.remove("show");
     button.setAttribute("aria-expanded", "false");
+    clearDismissedCircleInviteNavigation();
   }
 
   createChoice.addEventListener("click", () => choose("create"));
@@ -884,7 +873,25 @@ function getNookCircleDialogController() {
   };
   return nookCircleDialogController;
 }
-window.toggleNookCircleForm = function () {
+function clearDismissedCircleInviteNavigation() {
+  pendingCircleAccessClubId = null;
+  showCircleAccessStatus("");
+  const pending = pendingCircleInviteNavigation;
+  if (!pending) return;
+  const input = document.getElementById("joinClubId");
+  if (input?.value === pending.rawValue) input.value = "";
+  const url = new URL(window.location.href);
+  if (url.searchParams.get("club") === pending.rawValue) {
+    url.searchParams.delete("club");
+    window.history.replaceState(
+      window.history.state,
+      "",
+      `${url.pathname}${url.search}${url.hash}`
+    );
+  }
+  pendingCircleInviteNavigation = null;
+}
+window.toggleSocietyLoungeCircleForm = function () {
   const controller = getNookCircleDialogController();
   if (!controller) return;
   if (controller.isOpen()) {
@@ -1410,24 +1417,19 @@ function listenToUserClubs() {
     const pendingSetupCount = Object.values(index).filter(value =>
       value && typeof value === "object" && value.status === "creating"
     ).length;
-    const count = document.getElementById("clubCount");
-    const list = document.getElementById("clubList");
     const loungeCount = document.getElementById("societyLoungeCircleCount");
     const loungeCountLabel = document.getElementById("societyLoungeCircleCountLabel");
     const loungeList = document.getElementById("societyLoungeCircleList");
-    if (!count || !list || !isCurrent()) return;
+    if (!isCurrent()) return;
 
     if (clubIds.length === 0) {
       societyCircleAvailable = [];
-      count.textContent = "0 circles";
-      list.innerHTML = `<p class="status">Your shelves are waiting for their first reading circle.</p>`;
       if (loungeCount) loungeCount.textContent = "0";
       if (loungeCountLabel) loungeCountLabel.textContent = "0 circles";
       if (loungeList) loungeList.innerHTML = renderSocietyLoungeCircleCards([]);
       return;
     }
 
-    const cards = [];
     const loungeCards = [];
     let membershipAccessIncomplete = false;
     for (const clubId of clubIds) {
@@ -1465,23 +1467,6 @@ function listenToUserClubs() {
         if (!isCurrent() || circle?.kind === "stale") return;
         if (circle?.kind !== "verified") continue;
         loungeCards.push({ id: clubId, name: circle.name, memberCount:circle.memberCount });
-        cards.push(`
-          <section
-            class="nook-circle-card"
-            onclick="openClubRoom(${escapeInlineJson(clubId)})"
-            onkeydown="if(event.key === 'Enter' || event.key === ' '){ event.preventDefault(); openClubRoom(${escapeInlineJson(clubId)}); }"
-            role="button"
-            tabindex="0"
-          >
-            <div class="nook-circle-card-copy">
-              <h3>${escapeHTML(circle.name)}</h3>
-              <div class="nook-circle-card-meta">
-                👥 ${circle.memberCount} reader${circle.memberCount === 1 ? "" : "s"}
-              </div>
-            </div>
-            <span class="nook-circle-card-arrow" aria-hidden="true">→</span>
-          </section>
-        `);
       } catch (error) {
         membershipAccessIncomplete = true;
         if (!isFriendshipPermissionDenied(error)) {
@@ -1494,10 +1479,6 @@ function listenToUserClubs() {
     if (!isCurrent()) return;
     if (membershipAccessIncomplete) {
       societyCircleAvailable = loungeCards;
-      if (count) count.textContent = "Circle count unavailable";
-      if (list) {
-        list.innerHTML = `${cards.join("")}<p class="society-lounge-data-status">Some circle memberships could not be verified. The displayed count is incomplete.</p>`;
-      }
       if (loungeCount) loungeCount.textContent = "—";
       if (loungeCountLabel) loungeCountLabel.textContent = "access could not be verified";
       if (loungeList) {
@@ -1507,21 +1488,16 @@ function listenToUserClubs() {
       }
       return;
     }
-    if (pendingSetupCount > 0 && cards.length === 0) {
+    if (pendingSetupCount > 0 && loungeCards.length === 0) {
       societyCircleAvailable = [];
-      if (count) count.textContent = "0 circles";
-      if (list) list.innerHTML = `<p class="status">Your new circle is being prepared. It will appear when its membership is confirmed.</p>`;
       if (loungeCount) loungeCount.textContent = "0";
       if (loungeCountLabel) loungeCountLabel.textContent = "circle setup in progress";
       if (loungeList) loungeList.innerHTML = `<p class="society-lounge-data-status">Your new circle is being prepared. It will appear when its membership is confirmed.</p>`;
       return;
     }
-    count.textContent = `${cards.length} circle${cards.length === 1 ? "" : "s"}`;
-    list.innerHTML = cards.length
-      ? cards.join("")
-      : `<p class="status">Your shelves are waiting for their first reading circle.</p>`;
-    if (loungeCount) loungeCount.textContent = String(cards.length);
-    if (loungeCountLabel) loungeCountLabel.textContent = `${cards.length} circle${cards.length === 1 ? "" : "s"}`;
+    if (loungeCount) loungeCount.textContent = String(loungeCards.length);
+    if (loungeCountLabel) loungeCountLabel.textContent =
+      `${loungeCards.length} circle${loungeCards.length === 1 ? "" : "s"}`;
     societyCircleAvailable = loungeCards;
     if (loungeList) loungeList.innerHTML = renderSocietyLoungeCircleCards(loungeCards);
   });
@@ -6874,14 +6850,20 @@ window.copyCurrentClubInvite = async function (clubId, clubName) {
 
 function handleInviteLink() {
   const params = new URLSearchParams(window.location.search);
-  const clubId = params.get("club");
+  const rawValue = params.get("club");
 
-  if (clubId) {
-    document.getElementById("joinClubId").value = clubId;
-    showScreen("nook");
-    const form = document.getElementById("nookCircleForm");
-    if (form && !form.classList.contains("show")) window.toggleNookCircleForm();
-    pendingCircleAccessClubId = extractClubId(clubId);
+  if (rawValue) {
+    const clubId = extractClubId(rawValue);
+    const input = document.getElementById("joinClubId");
+    if (!input) return;
+    pendingCircleInviteNavigation = { rawValue, clubId };
+    input.value = rawValue;
+    showScreen("societyLounge");
+    getNookCircleDialogController()?.open("join");
+    pendingCircleAccessClubId =
+      typeof clubId === "string" && /^[A-Za-z0-9_-]{1,128}$/.test(clubId)
+        ? clubId
+        : null;
     showCircleAccessStatus(
       "Circle link detected. Check access to open the circle or request access; nothing is submitted automatically."
     );
@@ -7117,8 +7099,8 @@ if (FRIENDS_ACTIONS_ENABLED) {
   listenForFriends(friendship);
 }
 listenForBookmarks(session);
-handleInviteLink();
 showScreen("nook");
+handleInviteLink();
 
   } catch (error) {
     if (!personalLibrarySession.isCurrent(session)) return;
