@@ -384,3 +384,72 @@ test("the signed-out account remains usable when a mobile keyboard shrinks the v
     });
   }
 });
+
+test("phone rotation refreshes viewport geometry and keeps the active room in bounds", async t => {
+  const server = await startLocalApp();
+  t.after(() => new Promise(resolve => server.close(resolve)));
+  const browser = await startBrowser(412, 915, {
+    mobile: true,
+    displayMode: "standalone-modern",
+    safeAreaInsets: { top: 24, right: 0, bottom: 20, left: 0 },
+  });
+
+  try {
+    await enterApp(browser, server.address().port);
+    await browser.evaluate("document.getElementById('nookTab').click()");
+    await pause(100);
+    const portrait = await measureScreen(browser, "nookScreen");
+    assert.equal(portrait.width, 412);
+    assert.equal(portrait.height, 915);
+    assert.equal(portrait.active, true);
+
+    await browser.send("Emulation.setDeviceMetricsOverride", {
+      width: 915,
+      height: 412,
+      deviceScaleFactor: 1,
+      mobile: true,
+      screenOrientation: { angle: 90, type: "landscapePrimary" },
+    });
+    await browser.send("Emulation.setSafeAreaInsetsOverride", {
+      insets: { top: 0, right: 20, bottom: 20, left: 20 },
+    });
+    await browser.evaluate("window.dispatchEvent(new Event('orientationchange'))");
+    await until(browser,
+      "Math.abs(Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--ss-viewport-height')) - (visualViewport?.height || innerHeight)) < 1",
+      "The responsive viewport height did not update after rotation");
+    const landscape = await measureScreen(browser, "nookScreen");
+    assert.equal(landscape.width, 915);
+    assert.equal(landscape.height, 412);
+    assert.equal(landscape.active, true);
+    assert.equal(landscape.shown, true);
+    assert.equal(landscape.mode, "standalone");
+    assert.ok(landscape.documentWidth <= landscape.width + 1);
+    assert.ok(landscape.app.left >= -1 && landscape.app.right <= landscape.width + 1);
+    assert.ok(landscape.screen.left >= -1 && landscape.screen.right <= landscape.width + 1);
+    assert.ok(Math.abs(landscape.nav.bottom - landscape.height) < 1);
+
+    await browser.send("Emulation.setDeviceMetricsOverride", {
+      width: 412,
+      height: 915,
+      deviceScaleFactor: 1,
+      mobile: true,
+      screenOrientation: { angle: 0, type: "portraitPrimary" },
+    });
+    await browser.send("Emulation.setSafeAreaInsetsOverride", {
+      insets: { top: 24, right: 0, bottom: 20, left: 0 },
+    });
+    await browser.evaluate("window.dispatchEvent(new Event('orientationchange'))");
+    await until(browser,
+      "Math.abs(Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--ss-viewport-height')) - (visualViewport?.height || innerHeight)) < 1",
+      "The responsive viewport height did not restore after rotating back");
+    const restoredPortrait = await measureScreen(browser, "nookScreen");
+    assert.equal(restoredPortrait.width, 412);
+    assert.equal(restoredPortrait.height, 915);
+    assert.equal(restoredPortrait.active, true);
+    assert.equal(restoredPortrait.mode, "standalone");
+    assert.ok(restoredPortrait.documentWidth <= restoredPortrait.width + 1);
+    assert.equal(browser.exceptions.length, 0, JSON.stringify(browser.exceptions));
+  } finally {
+    await browser.close();
+  }
+});
