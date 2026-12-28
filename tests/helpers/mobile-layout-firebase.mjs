@@ -3,6 +3,9 @@ const uid = "fictional-mobile-layout-reader";
 const params = new URL(location.href).searchParams;
 const signedOut = params.get("signedOut") === "1";
 const count = Number(params.get("books") || 3);
+const loungeCircleCount = params.has("loungeCircles")
+  ? Math.max(0, Math.min(20, Math.floor(Number(params.get("loungeCircles")) || 0)))
+  : params.get("circles") === "1" ? 1 : 0;
 const spacedShelves = params.get("spacedShelves") === "1";
 const addBookTest = params.get("addBook") === "1";
 const shelfFateTest = params.get("shelfFate") === "1";
@@ -109,11 +112,14 @@ const records = {
   },
 };
 const existingCircleId = "v2_fictional_lounge_circle";
-if (params.get("circles") === "1") {
-  records.users[uid].clubs = { [existingCircleId]: true };
-  records.readerCirclesV2 = {
-    [existingCircleId]: {
-      name: "The Fictional Reading Circle",
+if (loungeCircleCount > 0) {
+  records.users[uid].clubs = {};
+  records.readerCirclesV2 = {};
+  records.clubs = {};
+  for (let index = 0; index < loungeCircleCount; index += 1) {
+    const circleId = index === 0 ? existingCircleId : `v2_fictional_lounge_circle_${index + 1}`;
+    const circle = {
+      name: index === 0 ? "The Fictional Reading Circle" : `Fictional Reading Circle ${index + 1}`,
       access: {
         ownerUid: uid,
         members: {
@@ -121,8 +127,11 @@ if (params.get("circles") === "1") {
           "fictional-second-reader": { role: "member", joinedAt: 2 },
         },
       },
-    },
-  };
+    };
+    records.users[uid].clubs[circleId] = true;
+    records.readerCirclesV2[circleId] = circle;
+    records.clubs[circleId] = circle;
+  }
   records.circleInvitations = {
     [uid]: {
       [existingCircleId]: {
@@ -163,6 +172,7 @@ window.__mobileLayoutTest = {
   uid,
   count,
   bookmarkCount,
+  loungeCircleCount,
   writes: [],
   authReady: false,
   async signInAgain() {

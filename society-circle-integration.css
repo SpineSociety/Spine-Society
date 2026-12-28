@@ -2511,3 +2511,58 @@
 /* The approved room's small labels keep the inherited 1.5 line height. */
 .society-circle-integration :is(.cr-back, .cr-kicker, .cr-lock, .cr-room-stats, .cr-member-row, .cr-member-chapter, .cr-chapter-pill, .cr-voting, .cr-meeting-top, .cr-button) { line-height: 1.5; }
 .society-circle-integration .cr-note-form .cr-button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; justify-self: start; }
+
+/* On phones, keep the Lounge wall on the fixed room shell and scroll only its
+   foreground. This mirrors the established My Collection room structure. */
+@media (max-width: 760px) {
+  .phone-frame:has(#mainApp[style*="block"] #societyLoungeScreen.active) {
+    display: flex;
+    height: 100dvh;
+    min-height: 0;
+    max-height: 100dvh;
+    flex-direction: column;
+    overflow: hidden;
+    background:
+      radial-gradient(ellipse at 50% 15%, rgba(104, 72, 42, .24), transparent 43%),
+      linear-gradient(180deg, #211713, #130e0c 78%) !important;
+  }
+
+  .app-content:has(#mainApp[style*="block"] #societyLoungeScreen.active) {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    width: 100%;
+    height: auto;
+    min-height: 0;
+    max-height: none;
+    padding: 0 !important;
+    overflow: hidden;
+    background: transparent !important;
+  }
+
+  #mainApp[style*="block"]:has(#societyLoungeScreen.active) {
+    display: flex !important;
+    width: 100%;
+    height: auto;
+    min-height: 0 !important;
+    flex: 1 1 auto;
+    flex-direction: column;
+    overflow: hidden !important;
+    background: transparent !important;
+  }
+
+  #mainApp[style*="block"]:has(#societyLoungeScreen.active) > #societyLoungeScreen.active {
+    flex: 1 1 auto;
+    min-height: 0 !important;
+    height: auto !important;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+    scroll-padding-bottom: calc(116px + env(safe-area-inset-bottom, 0px));
+    padding-bottom: calc(116px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+
+  .society-lounge-page {
+    background: transparent;
+  }
+}
