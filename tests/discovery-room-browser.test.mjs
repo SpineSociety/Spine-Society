@@ -112,7 +112,7 @@ test("walnut artwork reaches the viewport bottom behind the dock", async () => {
     assert.equal(initial.lampLoaded, true);
     assert.ok(Math.abs(initial.lampCenter - initial.markCenter) <= 1);
     assert.ok(initial.lampGap >= 24 && initial.lampGap <= 32);
-    assert.equal(initial.wallPosition, 'fixed');
+    assert.equal(initial.wallPosition, 'absolute');
     assert.equal(initial.wallZIndex, '1');
     assert.equal(initial.collectionZIndex, '2');
     assert.equal(initial.wallBottom, 844);
