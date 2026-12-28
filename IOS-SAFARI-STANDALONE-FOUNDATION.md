@@ -1,6 +1,6 @@
 # iPhone Safari and Home Screen standalone foundation
 
-This is a permanent requirement for Spine Society development. Regular iPhone Safari and the iOS Home Screen standalone version must use the same responsive foundation and preserve the same approved rooms, artwork, typography, spacing, navigation, scrolling, transitions, and interactions. Display-mode detection may support native safe-area behavior, but it must not create a second visual design.
+This is the iOS-specific companion to `RESPONSIVE-FOUNDATION.md`. Regular iPhone Safari and the iOS Home Screen standalone version must use the same responsive foundation and preserve the same approved rooms, artwork, typography, spacing, navigation, scrolling, transitions, and interactions. Display-mode detection may support native safe-area behavior, but it must not create a second visual design.
 
 ## Layout requirements
 
@@ -44,5 +44,7 @@ Check each item in Safari and again from the Home Screen icon:
 4. Opening and closing the keyboard on the account, search, and Reader screens leaves no shifted or zoomed layout.
 5. Rotating the phone and returning from another app restores the layout.
 6. After a release, reopening the Home Screen app shows the new version within about ten minutes.
+
+The user has confirmed the shell-anchored Dog-Eared Pages correction passed physical iPhone Home Screen testing and is approved. That confirmation does not establish physical-device coverage for the other rooms or platforms.
 
 Publish only through the official GitHub Pages site after checks pass. Do not publish Spine Society through Replit.

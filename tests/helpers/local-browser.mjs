@@ -11,6 +11,7 @@ export const root = resolve(new URL("../..", import.meta.url).pathname);
 // deterministic adapter. No production credentials, database, or remote SDK.
 export async function startLocalApp(port = 0, host = "127.0.0.1") {
   const mime = { ".html": "text/html", ".css": "text/css", ".js": "text/javascript",
+    ".webmanifest": "application/manifest+json",
     ".mjs": "text/javascript", ".png": "image/png", ".jpg": "image/jpeg",
     ".svg": "image/svg+xml", ".webp": "image/webp" };
   const server = createServer(async (request, response) => {
@@ -36,6 +37,8 @@ export async function startBrowser(width = 390, height = 844, {
   externalNetwork = false,
   displayMode = "browser",
   safeAreaInsets = null,
+  mobile = true,
+  deviceScaleFactor = 1,
 } = {}) {
   if (!["browser", "standalone", "standalone-legacy", "standalone-modern"].includes(displayMode)) {
     throw new Error(`Unsupported display mode: ${displayMode}`);
@@ -80,8 +83,11 @@ export async function startBrowser(width = 390, height = 844, {
   const send = (method, params) => command(method, params, sessionId);
   await send("Page.enable");
   await send("Runtime.enable");
-  await send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: true });
-  await send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 1 });
+  await send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor, mobile });
+  await send("Emulation.setTouchEmulationEnabled", {
+    enabled: mobile,
+    ...(mobile ? { maxTouchPoints: 1 } : {}),
+  });
   if (displayMode !== "browser") {
     const nativeStandalone = displayMode !== "standalone-modern";
     const mediaStandalone = displayMode !== "standalone-legacy";
