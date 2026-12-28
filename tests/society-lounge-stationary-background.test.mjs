@@ -1,0 +1,216 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { startBrowser, startLocalApp, pause } from "./helpers/local-browser.mjs";
+
+const viewport = { width: 390, height: 844 };
+const modes = ["browser", "standalone-modern"];
+const circleLists = [
+  { label: "empty", count: 0 },
+  { label: "short", count: 1 },
+  { label: "long", count: 12 },
+];
+const safeAreaInsets = { top: 59, right: 0, bottom: 34, left: 0 };
+
+async function until(browser, expression, message) {
+  for (let attempt = 0; attempt < 150; attempt += 1) {
+    if (await browser.evaluate(expression)) return;
+    await pause(50);
+  }
+  assert.fail(`${message}: ${JSON.stringify(browser.exceptions)}`);
+}
+
+async function swipe(browser, x, fromY, toY) {
+  await browser.send("Input.dispatchTouchEvent", {
+    type: "touchStart",
+    touchPoints: [{ x, y: fromY }],
+  });
+  const step = fromY < toY ? 24 : -24;
+  for (let y = fromY + step; step > 0 ? y < toY : y > toY; y += step) {
+    await browser.send("Input.dispatchTouchEvent", {
+      type: "touchMove",
+      touchPoints: [{ x, y }],
+    });
+    await pause(16);
+  }
+  await browser.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x, y: toY }] });
+  await browser.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await pause(120);
+}
+
+async function shellPixel(browser, x, y) {
+  const { data } = await browser.send("Page.captureScreenshot", { format: "png" });
+  return browser.evaluate(`(async () => {
+    const image = new Image();
+    image.src = "data:image/png;base64,${data}";
+    await image.decode();
+    const canvas = document.createElement("canvas");
+    canvas.width = image.width;
+    canvas.height = image.height;
+    const context = canvas.getContext("2d");
+    context.drawImage(image, 0, 0);
+    const pixel = context.getImageData(${x}, ${y}, 1, 1).data;
+    return [pixel[0], pixel[1], pixel[2], pixel[3]];
+  })()`);
+}
+
+async function backgroundAtDock(browser) {
+  const point = await browser.evaluate(`(() => {
+    const dock = document.querySelector("#mainNav").getBoundingClientRect();
+    return { x: 2, y: Math.min(innerHeight - 2, Math.floor(dock.top + 2)) };
+  })()`);
+  await browser.evaluate(`(() => {
+    const style = document.createElement("style");
+    style.id = "societyLoungeBackgroundOnly";
+    style.textContent = "#mainApp > *, #mainNav, #toast { visibility: hidden !important; } #mainApp > * * { visibility: hidden !important; }";
+    document.head.append(style);
+  })()`);
+  try {
+    return await shellPixel(browser, point.x, point.y);
+  } finally {
+    await browser.evaluate("document.querySelector('#societyLoungeBackgroundOnly')?.remove()");
+  }
+}
+
+async function metrics(browser) {
+  return browser.evaluate(`(() => {
+    const rect = node => {
+      const box = node.getBoundingClientRect();
+      return { top: box.top, bottom: box.bottom, height: box.height };
+    };
+    const frame = document.querySelector(".phone-frame");
+    const content = document.querySelector(".app-content");
+    const app = document.querySelector("#mainApp");
+    const screen = document.querySelector("#societyLoungeScreen");
+    const page = document.querySelector(".society-lounge-page");
+    const dock = document.querySelector("#mainNav");
+    const style = node => getComputedStyle(node);
+    return {
+      mode: document.documentElement.dataset.ssDisplayMode,
+      viewport: { width: innerWidth, height: innerHeight },
+      document: {
+        bodyHeight: document.body.clientHeight,
+        bodyScrollHeight: document.body.scrollHeight,
+        bodyScrollTop: document.body.scrollTop,
+        rootScrollTop: document.documentElement.scrollTop
+      },
+      frame: { ...rect(frame), clientHeight: frame.clientHeight, scrollHeight: frame.scrollHeight,
+        overflowY: style(frame).overflowY, display: style(frame).display,
+        background: style(frame).backgroundImage },
+      content: { ...rect(content), clientHeight: content.clientHeight,
+        overflowY: style(content).overflowY, background: style(content).backgroundColor },
+      app: { ...rect(app), clientHeight: app.clientHeight, scrollHeight: app.scrollHeight,
+        overflowY: style(app).overflowY, background: style(app).backgroundImage },
+      screen: { ...rect(screen), clientHeight: screen.clientHeight, scrollHeight: screen.scrollHeight,
+        scrollTop: screen.scrollTop, overflowY: style(screen).overflowY,
+        overscroll: style(screen).overscrollBehaviorY, background: style(screen).backgroundImage },
+      pageBackground: style(page).backgroundImage,
+      dock: { ...rect(dock), position: style(dock).position },
+      circleCount: document.querySelector("#societyLoungeCircleCount").textContent.trim(),
+      circleCards: document.querySelectorAll("#societyLoungeCircleList .society-lounge-circle-open").length
+    };
+  })()`);
+}
+
+test("Society Lounge background stays stationary through scroll and edge bounce gestures", async t => {
+  const server = await startLocalApp();
+  t.after(() => new Promise(resolve => server.close(resolve)));
+
+  for (const mode of modes) {
+    for (const circleList of circleLists) {
+      await t.test(`${circleList.label} Circle list in ${mode} mode`, async () => {
+        const browser = await startBrowser(viewport.width, viewport.height, {
+          mobile: true,
+          displayMode: mode,
+          safeAreaInsets,
+        });
+        try {
+          await browser.send("Page.navigate", {
+            url: `http://127.0.0.1:${server.address().port}/?books=0&loungeCircles=${circleList.count}`,
+          });
+          await until(browser, "Boolean(window.__mobileLayoutTest?.authReady)",
+            "The fictional local account did not finish signing in");
+          await browser.evaluate("document.querySelector('#societyEntranceButton').click()");
+          await pause(1250);
+          await browser.evaluate("window.showScreen('societyLounge')");
+          await until(browser, `document.querySelector("#societyLoungeCircleCount")?.textContent.trim() === "${circleList.count}" &&
+            document.querySelectorAll("#societyLoungeCircleList .society-lounge-circle-open").length === ${circleList.count}`,
+          "The requested fictional Circle list did not load");
+          await pause(80);
+
+          const initial = await metrics(browser);
+          const expectedMode = mode === "browser" ? "browser" : "standalone";
+          assert.equal(initial.mode, expectedMode);
+          assert.equal(initial.frame.display, "flex");
+          assert.equal(initial.frame.overflowY, "hidden");
+          assert.equal(initial.frame.height, viewport.height);
+          assert.equal(initial.app.height, viewport.height);
+          assert.equal(initial.app.scrollHeight, initial.app.clientHeight,
+            "The stationary room shell must not grow with the Circle list.");
+          assert.equal(initial.content.background, "rgba(0, 0, 0, 0)",
+            "The app-content filler must not paint a second background.");
+          assert.equal(initial.screen.overflowY, "auto",
+            "The Lounge screen must be the foreground scroll container.");
+          assert.equal(initial.screen.overscroll, "contain");
+          assert.ok(initial.screen.scrollHeight > initial.screen.clientHeight,
+            "The Lounge foreground must have a real scroll range.");
+          assert.equal(initial.pageBackground, "none",
+            "The Lounge page must not carry a scrolling background.");
+          assert.match(initial.frame.background, /linear-gradient/,
+            "The original Lounge gradient must remain on the stationary shell.");
+          assert.equal(initial.app.background, "none",
+            "The foreground app must not carry a second moving wall.");
+          assert.equal(initial.dock.position, "fixed",
+            "The dock must retain its existing fixed navigation behavior.");
+          assert.equal(initial.dock.bottom, viewport.height);
+          assert.equal(initial.document.bodyScrollHeight, initial.document.bodyHeight,
+            "The page must not scroll behind the stationary room shell.");
+
+          const backgroundAtRest = await backgroundAtDock(browser);
+          assert.ok(backgroundAtRest[0] > 12 && backgroundAtRest[1] > 8,
+            `The Lounge gradient should continue into the dock area, got ${backgroundAtRest}`);
+
+          const screenBox = await browser.evaluate(`(() => {
+            const box = document.querySelector("#societyLoungeScreen").getBoundingClientRect();
+            return { top: box.top, bottom: box.bottom };
+          })()`);
+          await swipe(browser, Math.floor(viewport.width / 2), Math.min(620, screenBox.bottom - 40), 260);
+          await until(browser, "document.querySelector('#societyLoungeScreen').scrollTop > 20",
+            "A real touch swipe did not scroll the Lounge foreground");
+          const afterScroll = await metrics(browser);
+          assert.equal(afterScroll.document.bodyScrollTop, 0);
+          assert.equal(afterScroll.document.rootScrollTop, 0);
+          assert.deepEqual(afterScroll.app, initial.app,
+            "The stationary background shell moved during foreground scrolling.");
+          assert.deepEqual(await backgroundAtDock(browser), backgroundAtRest,
+            "The background behind the dock changed during normal scrolling.");
+
+          await browser.evaluate("document.querySelector('#societyLoungeScreen').scrollTop = 0");
+          await swipe(browser, Math.floor(viewport.width / 2), 260, 520);
+          const afterTopBounce = await metrics(browser);
+          assert.equal(afterTopBounce.document.bodyScrollTop, 0,
+            "A top-edge pull must not move the document behind the room.");
+          assert.equal(afterTopBounce.document.rootScrollTop, 0);
+          assert.deepEqual(afterTopBounce.app, initial.app);
+          assert.deepEqual(await backgroundAtDock(browser), backgroundAtRest,
+            "The background behind the dock changed during a top-edge pull.");
+
+          await browser.evaluate(`(() => {
+            const screen = document.querySelector("#societyLoungeScreen");
+            screen.scrollTop = screen.scrollHeight;
+          })()`);
+          await swipe(browser, Math.floor(viewport.width / 2), 560, 230);
+          const afterBottomBounce = await metrics(browser);
+          assert.equal(afterBottomBounce.document.bodyScrollTop, 0,
+            "A bottom-edge pull must not move the document behind the room.");
+          assert.equal(afterBottomBounce.document.rootScrollTop, 0);
+          assert.deepEqual(afterBottomBounce.app, initial.app);
+          assert.deepEqual(await backgroundAtDock(browser), backgroundAtRest,
+            "The background behind the dock changed during a bottom-edge pull.");
+          assert.equal(browser.exceptions.length, 0, JSON.stringify(browser.exceptions));
+        } finally {
+          await browser.close();
+        }
+      });
+    }
+  }
+});
