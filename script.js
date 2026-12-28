@@ -70,6 +70,10 @@ import {
   routeCircleDatabasePath
 } from "./circle-paths.mjs";
 import { readCircleWithVerifiedTokenRefresh } from "./circle-auth-read.mjs";
+import {
+  finishCircleInviteNavigation,
+  resolveCircleInviteNavigation
+} from "./circle-invite-navigation.mjs";
 const productionFirebaseConfig = {
   apiKey: "AIzaSyBd88e6kcNUTytSkLy14uQq5-fQti4dawE",
   authDomain: "spine-society-b2a3c.firebaseapp.com",
@@ -835,11 +839,10 @@ function getNookCircleDialogController() {
   }
 
   function closeDialog() {
+    if (!dialog.open && !dialog.hasAttribute("open")) return;
     if (typeof dialog.close === "function" && dialog.open) dialog.close();
-    else {
-      dialog.removeAttribute("open");
-      finishClose();
-    }
+    else dialog.removeAttribute("open");
+    finishClose();
   }
 
   function finishClose() {
@@ -852,7 +855,13 @@ function getNookCircleDialogController() {
   joinChoice.addEventListener("click", () => choose("join"));
   back.addEventListener("click", () => choose(null));
   close.addEventListener("click", closeDialog);
-  dialog.addEventListener("close", finishClose);
+  dialog.addEventListener("cancel", event => {
+    event.preventDefault();
+    closeDialog();
+  });
+  dialog.addEventListener("close", () => {
+    if (!dialog.open && !dialog.hasAttribute("open")) finishClose();
+  });
   dialog.addEventListener("click", event => {
     if (event.target === dialog) closeDialog();
   });
@@ -862,8 +871,8 @@ function getNookCircleDialogController() {
       choose(state);
       form.classList.add("show");
       button.setAttribute("aria-expanded", "true");
-      if (typeof dialog.showModal === "function") dialog.showModal();
-      else {
+      if (typeof dialog.showModal === "function" && !dialog.open) dialog.showModal();
+      else if (!dialog.open && !dialog.hasAttribute("open")) {
         dialog.setAttribute("open", "");
         dialog.setAttribute("role", "dialog");
         dialog.setAttribute("aria-modal", "true");
@@ -874,19 +883,29 @@ function getNookCircleDialogController() {
   return nookCircleDialogController;
 }
 function clearDismissedCircleInviteNavigation() {
+  finishCircleInviteNavigationState("dismissed");
+}
+function clearConsumedCircleInviteNavigation() {
+  finishCircleInviteNavigationState("consumed");
+}
+function finishCircleInviteNavigationState(status) {
+  const pending = pendingCircleInviteNavigation;
   pendingCircleAccessClubId = null;
   showCircleAccessStatus("");
-  const pending = pendingCircleInviteNavigation;
   if (!pending) return;
   const input = document.getElementById("joinClubId");
   if (input?.value === pending.rawValue) input.value = "";
-  const url = new URL(window.location.href);
-  if (url.searchParams.get("club") === pending.rawValue) {
-    url.searchParams.delete("club");
+  const finished = finishCircleInviteNavigation({
+    href: window.location.href,
+    historyState: window.history.state,
+    rawValue: pending.rawValue,
+    status,
+  });
+  if (finished.changed) {
     window.history.replaceState(
-      window.history.state,
+      finished.historyState,
       "",
-      `${url.pathname}${url.search}${url.hash}`
+      `${new URL(finished.href).pathname}${new URL(finished.href).search}${new URL(finished.href).hash}`
     );
   }
   pendingCircleInviteNavigation = null;
@@ -2185,6 +2204,9 @@ window.acceptCircleInvitation = async function (clubId, invitationId) {
           return;
         }
       }
+      if (pendingCircleInviteNavigation?.clubId === clubId) {
+        clearConsumedCircleInviteNavigation();
+      }
       showCircleAccessStatus("You joined the circle. Open it from your circle list or invitation inbox.");
     } catch (error) {
       if (error === CIRCLE_SESSION_ENDED || !operation.valid()) return;
@@ -2209,6 +2231,9 @@ window.declineCircleInvitation = async function (clubId, invitationId) {
     }
     await writeCircleStepOrConfirm(operation, `${path}/status`, "declined",
       value => value === "declined");
+    if (pendingCircleInviteNavigation?.clubId === clubId) {
+      clearDismissedCircleInviteNavigation();
+    }
     showCircleAccessStatus("Invitation declined.");
   }, true);
 };
@@ -6848,26 +6873,51 @@ window.copyCurrentClubInvite = async function (clubId, clubName) {
   }, true);
 };
 
-function handleInviteLink() {
-  const params = new URLSearchParams(window.location.search);
-  const rawValue = params.get("club");
+function restoreCircleInviteNavigation(event) {
+  if (event?.type === "pageshow" && event.persisted !== true) return;
+  if (!auth.currentUser || auth.currentUser.emailVerified !== true ||
+      currentUser?.uid !== auth.currentUser.uid) return;
+  handleInviteLink();
+}
+window.addEventListener("popstate", restoreCircleInviteNavigation);
+window.addEventListener("pageshow", restoreCircleInviteNavigation);
 
-  if (rawValue) {
-    const clubId = extractClubId(rawValue);
-    const input = document.getElementById("joinClubId");
-    if (!input) return;
-    pendingCircleInviteNavigation = { rawValue, clubId };
-    input.value = rawValue;
-    showScreen("societyLounge");
-    getNookCircleDialogController()?.open("join");
-    pendingCircleAccessClubId =
-      typeof clubId === "string" && /^[A-Za-z0-9_-]{1,128}$/.test(clubId)
-        ? clubId
-        : null;
-    showCircleAccessStatus(
-      "Circle link detected. Check access to open the circle or request access; nothing is submitted automatically."
+function handleInviteLink() {
+  const input = document.getElementById("joinClubId");
+  if (!input) return;
+  const navigation = resolveCircleInviteNavigation({
+    href: window.location.href,
+    historyState: window.history.state,
+  });
+  if (navigation.replace) {
+    window.history.replaceState(
+      navigation.historyState,
+      "",
+      `${new URL(navigation.href).pathname}${new URL(navigation.href).search}${new URL(navigation.href).hash}`
     );
   }
+  if (navigation.kind !== "invite") {
+    if (pendingCircleInviteNavigation &&
+        !getNookCircleDialogController()?.isOpen()) {
+      pendingCircleInviteNavigation = null;
+      pendingCircleAccessClubId = null;
+    }
+    return;
+  }
+
+  const rawValue = navigation.rawValue;
+  const clubId = extractClubId(rawValue);
+  pendingCircleInviteNavigation = { rawValue, clubId };
+  input.value = rawValue;
+  showScreen("societyLounge");
+  getNookCircleDialogController()?.open("join");
+  pendingCircleAccessClubId =
+    typeof clubId === "string" && /^[A-Za-z0-9_-]{1,128}$/.test(clubId)
+      ? clubId
+      : null;
+  showCircleAccessStatus(
+    "Circle link detected. Check access to open the circle or request access; nothing is submitted automatically."
+  );
 }
 function getAuthErrorMessage(error) {
   switch (error.code) {

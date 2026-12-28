@@ -96,8 +96,20 @@ test("a Circle link survives sign-in, never auto-joins, and is cleared when dism
     assert.equal(invitationState.requestWrites, 0);
     assert.equal(invitationState.member, null);
     assert.equal(invitationState.request, null);
-    assert.equal(invitationState.inviteQuery, circleId);
+    assert.equal(invitationState.inviteQuery, null);
+    assert.equal(new URL(await browser.evaluate("location.href")).searchParams.get("club"), null,
+      "The invitation is captured into this history entry before the dialog opens.");
+    assert.equal(await browser.evaluate("history.state?.__spineSocietyCircleInviteV1?.status"), "pending");
 
+    await browser.send("Page.reload");
+    await waitFor(browser, "window.__mobileLayoutTest?.authReady === true", "the reloaded local auth callback");
+    await browser.evaluate("window.__mobileLayoutTest.signInAgain()");
+    await waitFor(
+      browser,
+      `document.querySelector("#societyLoungeScreen").classList.contains("active") &&
+        document.querySelector("#nookCircleDialog")?.open === true`,
+      "the pending invitation after refresh",
+    );
     await browser.evaluate("document.querySelector('#nookCircleDialog .nook-circle-dialog-close').click()");
     await waitFor(
       browser,
@@ -111,6 +123,29 @@ test("a Circle link survives sign-in, never auto-joins, and is cleared when dism
     assert.equal(dismissed.searchParams.get("keep"), "yes");
     assert.equal(dismissed.hash, "#invite");
     assert.equal(await browser.evaluate("document.querySelector('#joinClubId').value"), "");
+    assert.equal(await browser.evaluate("history.state?.__spineSocietyCircleInviteV1?.status"), "dismissed");
+
+    await browser.evaluate(`history.pushState(
+      { unrelatedHistoryValue: "kept" }, "",
+      "?books=0&signedOut=1&keep=yes#after-dismissal"
+    )`);
+    await browser.evaluate("history.back()");
+    await waitFor(browser, `location.hash !== "#after-dismissal"`, "restored dismissed history entry");
+    await browser.evaluate("window.logoutUser()");
+    await waitFor(
+      browser,
+      `getComputedStyle(document.querySelector("#authScreen")).display !== "none"`,
+      "the signed-out screen after history restoration",
+    );
+    await browser.send("Page.reload");
+    await waitFor(browser, "window.__mobileLayoutTest?.authReady === true", "the post-dismissal relaunch auth callback");
+    await browser.evaluate("window.__mobileLayoutTest.signInAgain()");
+    await waitFor(
+      browser,
+      `document.querySelector("#nookScreen").classList.contains("active") &&
+        !document.querySelector("#nookCircleDialog")?.open`,
+      "a fresh Nook launch after dismissal",
+    );
 
     await browser.evaluate("window.logoutUser()");
     await waitFor(
@@ -131,6 +166,50 @@ test("a Circle link survives sign-in, never auto-joins, and is cleared when dism
     await browser.close();
     await new Promise(resolve => server.close(resolve));
   }
+});
+
+test("a newly opened legitimate link still works in iOS standalone display modes", async () => {
+  const server = await startLocalApp();
+  const circleId = "v2_fictional_invitation_target";
+  for (const displayMode of ["standalone-legacy", "standalone-modern"]) {
+    const browser = await startBrowser(390, 844, { displayMode });
+    try {
+      await openApp(
+        browser,
+        server.address().port,
+        `?books=0&signedOut=1&club=${circleId}&keep=${displayMode}#invite`,
+      );
+      await browser.evaluate("window.__mobileLayoutTest.signInAgain()");
+      await waitFor(
+        browser,
+        `document.querySelector("#societyLoungeScreen").classList.contains("active") &&
+          document.querySelector("#nookCircleDialog")?.open === true`,
+        `the invitation in ${displayMode}`,
+      );
+      assert.equal(
+        await browser.evaluate("document.querySelector('#joinClubId').value"),
+        circleId,
+      );
+      assert.equal(
+        await browser.evaluate("window.__mobileLayoutTest.writes.filter(write => /circleInvitations|access\\/requests/.test(write.path || '')).length"),
+        0,
+      );
+      await browser.evaluate("document.querySelector('#nookCircleDialog .nook-circle-dialog-close').click()");
+      await waitFor(
+        browser,
+        "document.querySelector('#nookCircleDialog')?.open === false",
+        `the dismissed invitation in ${displayMode}`,
+      );
+      assert.equal(
+        await browser.evaluate("new URL(location.href).searchParams.get('keep')"),
+        displayMode,
+      );
+      assert.deepEqual(browser.exceptions, []);
+    } finally {
+      await browser.close();
+    }
+  }
+  await new Promise(resolve => server.close(resolve));
 });
 
 test("the Nook counts verified memberships and pending invitations while the Lounge owns their controls", async () => {
