@@ -16,6 +16,38 @@ async function openApp(browser, port, query = "") {
   await waitFor(browser, "window.__mobileLayoutTest?.authReady === true", "the local auth callback");
 }
 
+async function clickTrusted(browser, selector) {
+  const rect = await browser.evaluate(`(() => {
+    const element = document.querySelector(${JSON.stringify(selector)});
+    if (!element) return null;
+    const rect = element.getBoundingClientRect();
+    const hit = document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2);
+    return {
+      x: rect.x, y: rect.y, width: rect.width, height: rect.height,
+      receivesClick: Boolean(hit && (hit === element || element.contains(hit))),
+    };
+  })()`);
+  assert.ok(rect && rect.width > 0 && rect.height > 0, `${selector} is visible for an explicit click`);
+  assert.equal(rect.receivesClick, true, `${selector} receives the explicit click`);
+  const x = rect.x + rect.width / 2;
+  const y = rect.y + rect.height / 2;
+  await browser.send("Input.dispatchMouseEvent", {
+    type: "mousePressed", x, y, button: "left", clickCount: 1,
+  });
+  await browser.send("Input.dispatchMouseEvent", {
+    type: "mouseReleased", x, y, button: "left", clickCount: 1,
+  });
+}
+
+async function enterThroughCover(browser) {
+  await clickTrusted(browser, "#societyEntranceButton");
+  await waitFor(
+    browser,
+    `getComputedStyle(document.querySelector("#societyEntrance")).display === "none"`,
+    "the entrance cover to finish opening",
+  );
+}
+
 test("normal login and later login open the Nook without a Circle dialog", async () => {
   const server = await startLocalApp();
   const browser = await startBrowser(390, 844);
@@ -33,6 +65,10 @@ test("normal login and later login open the Nook without a Circle dialog", async
       dialog: false,
       inviteQuery: false,
     });
+    assert.equal(typeof await browser.evaluate("window.toggleSocietyLoungeCircleForm"), "undefined");
+    await browser.evaluate("document.querySelector('#societyLoungeCircleToggle').click()");
+    assert.equal(await browser.evaluate("document.querySelector('#nookCircleDialog')?.open ?? false"), false,
+      "an untrusted programmatic click cannot open the Circle dialog");
 
     await browser.evaluate("window.logoutUser()");
     await waitFor(
@@ -56,7 +92,7 @@ test("normal login and later login open the Nook without a Circle dialog", async
   }
 });
 
-test("a Circle link survives sign-in, never auto-joins, and is cleared when dismissed", async () => {
+test("a Circle link reaches the Lounge for review, opens only on action, and clears when dismissed", async () => {
   const server = await startLocalApp();
   const browser = await startBrowser(390, 844);
   const port = server.address().port;
@@ -74,14 +110,20 @@ test("a Circle link survives sign-in, never auto-joins, and is cleared when dism
     await waitFor(
       browser,
       `document.querySelector("#societyLoungeScreen").classList.contains("active") &&
-        document.querySelector("#nookCircleDialog")?.open === true`,
-      "the intentional invitation route after sign-in",
+        document.querySelector("#nookCircleDialog")?.open === false &&
+        document.querySelector("#societyLoungeCircleToggle")?.textContent.includes("Review invitation")`,
+      "the invitation review opportunity after sign-in without opening a dialog",
     );
+    assert.equal(await browser.evaluate("document.querySelector('#societyEntrance')?.style.display"), "",
+      "the invitation does not bypass or remove the entrance cover");
     const invitationState = await browser.evaluate(`(() => ({
       activeScreen: document.querySelector(".screen.active")?.id,
       title: document.querySelector("#nookCircleDialogTitle")?.textContent,
       code: document.querySelector("#joinClubId")?.value,
-      status: document.querySelector("#circleAccessStatus")?.textContent,
+      dialogOpen: document.querySelector("#nookCircleDialog")?.open ?? false,
+      entranceCoverStillReceivesTap:
+        document.elementFromPoint(innerWidth / 2, innerHeight / 2)?.closest("#societyEntranceButton") ===
+        document.querySelector("#societyEntranceButton"),
       requestWrites: window.__mobileLayoutTest.writes.filter(write =>
         /readerCirclesV2|circleInvitations|access\\/requests/.test(write.path || "")
       ).length,
@@ -90,16 +132,34 @@ test("a Circle link survives sign-in, never auto-joins, and is cleared when dism
       inviteQuery: new URL(location.href).searchParams.get("club")
     }))()`);
     assert.equal(invitationState.activeScreen, "societyLoungeScreen");
-    assert.equal(invitationState.title, "Join a Circle");
+    assert.equal(invitationState.title, "Your Circles");
     assert.equal(invitationState.code, circleId);
-    assert.match(invitationState.status, /nothing is submitted automatically/);
+    assert.equal(invitationState.dialogOpen, false);
+    assert.equal(invitationState.entranceCoverStillReceivesTap, true,
+      "the invitation dialog does not cover or intercept the entrance");
     assert.equal(invitationState.requestWrites, 0);
     assert.equal(invitationState.member, null);
     assert.equal(invitationState.request, null);
     assert.equal(invitationState.inviteQuery, null);
     assert.equal(new URL(await browser.evaluate("location.href")).searchParams.get("club"), null,
-      "The invitation is captured into this history entry before the dialog opens.");
+      "The invitation is captured in this history entry for the Lounge review action.");
     assert.equal(await browser.evaluate("history.state?.__spineSocietyCircleInviteV1?.status"), "pending");
+
+    await browser.evaluate(`history.pushState({unrelatedHistoryValue:"kept"}, "",
+      "?books=0&signedOut=1&keep=restored#later")`);
+    await browser.evaluate("history.back()");
+    await waitFor(
+      browser,
+      `document.querySelector("#societyLoungeScreen").classList.contains("active") &&
+        document.querySelector("#nookCircleDialog")?.open === false`,
+      "pending invitation history restoration without automatic dialog opening",
+    );
+    await enterThroughCover(browser);
+    await clickTrusted(browser, "#societyLoungeCircleToggle");
+    await waitFor(browser, "document.querySelector('#nookCircleDialog')?.open === true",
+      "the dialog after an explicit action inside the Lounge");
+    assert.equal(await browser.evaluate("document.querySelector('#nookCircleDialogTitle')?.textContent"),
+      "Join a Circle");
 
     await browser.send("Page.reload");
     await waitFor(browser, "window.__mobileLayoutTest?.authReady === true", "the reloaded local auth callback");
@@ -107,9 +167,14 @@ test("a Circle link survives sign-in, never auto-joins, and is cleared when dism
     await waitFor(
       browser,
       `document.querySelector("#societyLoungeScreen").classList.contains("active") &&
-        document.querySelector("#nookCircleDialog")?.open === true`,
-      "the pending invitation after refresh",
+        document.querySelector("#nookCircleDialog")?.open === false &&
+        document.querySelector("#societyLoungeCircleToggle")?.textContent.includes("Review invitation")`,
+      "the pending invitation review opportunity after refresh",
     );
+    await enterThroughCover(browser);
+    await clickTrusted(browser, "#societyLoungeCircleToggle");
+    await waitFor(browser, "document.querySelector('#nookCircleDialog')?.open === true",
+      "explicit invitation review after refresh");
     await browser.evaluate("document.querySelector('#nookCircleDialog .nook-circle-dialog-close').click()");
     await waitFor(
       browser,
@@ -168,7 +233,7 @@ test("a Circle link survives sign-in, never auto-joins, and is cleared when dism
   }
 });
 
-test("a newly opened legitimate link still works in iOS standalone display modes", async () => {
+test("a legitimate link waits for explicit review in iOS standalone display modes", async () => {
   const server = await startLocalApp();
   const circleId = "v2_fictional_invitation_target";
   for (const displayMode of ["standalone-legacy", "standalone-modern"]) {
@@ -183,13 +248,18 @@ test("a newly opened legitimate link still works in iOS standalone display modes
       await waitFor(
         browser,
         `document.querySelector("#societyLoungeScreen").classList.contains("active") &&
-          document.querySelector("#nookCircleDialog")?.open === true`,
-        `the invitation in ${displayMode}`,
+          document.querySelector("#nookCircleDialog")?.open === false &&
+          document.querySelector("#societyLoungeCircleToggle")?.textContent.includes("Review invitation")`,
+        `the invitation review opportunity in ${displayMode}`,
       );
+      await enterThroughCover(browser);
       assert.equal(
         await browser.evaluate("document.querySelector('#joinClubId').value"),
         circleId,
       );
+      await clickTrusted(browser, "#societyLoungeCircleToggle");
+      await waitFor(browser, "document.querySelector('#nookCircleDialog')?.open === true",
+        `explicit review in ${displayMode}`);
       assert.equal(
         await browser.evaluate("window.__mobileLayoutTest.writes.filter(write => /circleInvitations|access\\/requests/.test(write.path || '')).length"),
         0,
@@ -237,6 +307,7 @@ test("the Nook counts verified memberships and pending invitations while the Lou
       hasInvitationControls: false,
     });
 
+    await enterThroughCover(browser);
     await browser.evaluate("document.querySelector('#societyLoungeEnterButton').click()");
     assert.equal(await browser.evaluate("document.querySelector('#societyLoungeScreen').classList.contains('active')"), true);
     assert.equal(await browser.evaluate("document.querySelector('#societyLoungeCircleList .society-lounge-circle-open')?.getAttribute('aria-label')"), "Open The Fictional Reading Circle");
@@ -245,6 +316,9 @@ test("the Nook counts verified memberships and pending invitations while the Lou
     assert.equal(await browser.evaluate("document.querySelectorAll('#societyLoungeCircleList .society-lounge-circle-open').length"), 1);
     assert.equal(await browser.evaluate("document.querySelector('#societyLoungeCircleToggle').getAttribute('aria-expanded')"), "false");
     await browser.evaluate("document.querySelector('#societyLoungeCircleToggle').click()");
+    assert.equal(await browser.evaluate("document.querySelector('#nookCircleDialog')?.open"), false,
+      "programmatic clicks cannot open the dialog");
+    await clickTrusted(browser, "#societyLoungeCircleToggle");
     assert.equal(await browser.evaluate("document.querySelector('#nookCircleDialog')?.open"), true);
     assert.equal(await browser.evaluate("document.querySelector('#societyLoungeScreen').classList.contains('active')"), true);
     await browser.evaluate("document.querySelector('#nookCircleDialog .nook-circle-dialog-close').click()");
