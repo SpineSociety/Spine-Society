@@ -21,7 +21,7 @@ test("Society Lounge restores the approved hero, cards, invitations, and sticky 
       try {
         await browser.send("Page.navigate", { url: `http://127.0.0.1:${port}/` });
         await waitForApp(browser);
-        const result = await browser.evaluate(`(async () => {
+        const clickPoint = await browser.evaluate(`(async () => {
           document.getElementById("authScreen")?.style.setProperty("display", "none");
           document.getElementById("mainApp")?.style.setProperty("display", "block");
           const { renderSocietyLoungeCircleCards } = await import("/society-circle-experience.mjs");
@@ -37,12 +37,23 @@ test("Society Lounge restores the approved hero, cards, invitations, and sticky 
           window.scrollTo(0, 700);
           window.showScreen("societyLounge");
           await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+          document.getElementById("societyEntrance").style.display = "none";
+          const rect = document.getElementById("societyLoungeCircleToggle").getBoundingClientRect();
+          return {x: rect.x + rect.width / 2, y: rect.y + rect.height / 2};
+        })()`);
+        await browser.send("Input.dispatchMouseEvent", {
+          type: "mousePressed", x: clickPoint.x, y: clickPoint.y, button: "left", clickCount: 1,
+        });
+        await browser.send("Input.dispatchMouseEvent", {
+          type: "mouseReleased", x: clickPoint.x, y: clickPoint.y, button: "left", clickCount: 1,
+        });
+        const result = await browser.evaluate(`(async () => {
           const masthead = document.querySelector("#societyLoungeScreen .society-section-masthead");
           const hero = document.querySelector(".society-lounge-hero");
           const heroBackground = getComputedStyle(hero, "::before").backgroundImage;
           const cardButton = document.querySelector("#societyLoungeCircleList [data-circle-id]");
+          const section = document.getElementById("societyLoungeInvitationSection");
           const loungeAction = document.querySelector("#societyLoungeCircleToggle");
-          loungeAction.click();
           const managementDialogOpen = document.querySelector("#nookCircleDialog")?.open === true;
           const managementStayedInLounge =
             document.querySelector("#societyLoungeScreen").classList.contains("active");

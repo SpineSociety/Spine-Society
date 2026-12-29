@@ -867,7 +867,9 @@ function getNookCircleDialogController() {
   });
   nookCircleDialogController = {
     isOpen: () => dialog.open || dialog.hasAttribute("open"),
-    open(state) {
+    open(state, event) {
+      if (!event?.isTrusted || event.type !== "click" ||
+          !isSocietyLoungeInteractive()) return false;
       choose(state);
       form.classList.add("show");
       button.setAttribute("aria-expanded", "true");
@@ -877,9 +879,19 @@ function getNookCircleDialogController() {
         dialog.setAttribute("role", "dialog");
         dialog.setAttribute("aria-modal", "true");
       }
+      return true;
     },
     close: closeDialog,
   };
+  button.addEventListener("click", event => {
+    if (!event.isTrusted || !isSocietyLoungeInteractive()) return;
+    if (nookCircleDialogController.isOpen()) {
+      nookCircleDialogController.close();
+      return;
+    }
+    const inviteCode = document.getElementById("joinClubId")?.value.trim();
+    nookCircleDialogController.open(inviteCode ? "join" : null, event);
+  });
   return nookCircleDialogController;
 }
 function clearDismissedCircleInviteNavigation() {
@@ -909,17 +921,25 @@ function finishCircleInviteNavigationState(status) {
     );
   }
   pendingCircleInviteNavigation = null;
+  setCircleInviteReviewAction(false);
 }
-window.toggleSocietyLoungeCircleForm = function () {
-  const controller = getNookCircleDialogController();
-  if (!controller) return;
-  if (controller.isOpen()) {
-    controller.close();
-    return;
-  }
-  const inviteCode = document.getElementById("joinClubId")?.value.trim();
-  controller.open(inviteCode ? "join" : null);
-};
+function isSocietyLoungeInteractive() {
+  const lounge = document.getElementById("societyLoungeScreen");
+  const app = document.getElementById("mainApp");
+  const authScreen = document.getElementById("authScreen");
+  return Boolean(lounge?.classList.contains("active") && app && authScreen &&
+    getComputedStyle(app).display !== "none" &&
+    getComputedStyle(authScreen).display === "none");
+}
+function setCircleInviteReviewAction(isPending) {
+  const button = document.getElementById("societyLoungeCircleToggle");
+  const label = button?.querySelector("[data-circle-toggle-label]");
+  if (!button || !label) return;
+  label.textContent = isPending ? "Review invitation" : "Create or join";
+  if (isPending) button.setAttribute("aria-label", "Review Circle invitation");
+  else button.removeAttribute("aria-label");
+}
+getNookCircleDialogController();
 window.showClubRoomTab = function (tabName) {
   document.getElementById("clubScreen")?.classList.remove("society-experience-active");
   const experience = document.getElementById("societyCircleExperience");
@@ -6901,6 +6921,7 @@ function handleInviteLink() {
         !getNookCircleDialogController()?.isOpen()) {
       pendingCircleInviteNavigation = null;
       pendingCircleAccessClubId = null;
+      setCircleInviteReviewAction(false);
     }
     return;
   }
@@ -6910,7 +6931,7 @@ function handleInviteLink() {
   pendingCircleInviteNavigation = { rawValue, clubId };
   input.value = rawValue;
   showScreen("societyLounge");
-  getNookCircleDialogController()?.open("join");
+  setCircleInviteReviewAction(true);
   pendingCircleAccessClubId =
     typeof clubId === "string" && /^[A-Za-z0-9_-]{1,128}$/.test(clubId)
       ? clubId
