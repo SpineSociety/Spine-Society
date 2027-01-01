@@ -336,3 +336,125 @@ test("the Nook counts verified memberships and pending invitations while the Lou
     await new Promise(resolve => server.close(resolve));
   }
 });
+
+test("an unmapped saved Circle reference makes the total unavailable instead of showing zero", async () => {
+  const server = await startLocalApp();
+  const browser = await startBrowser(390, 844);
+  try {
+    await openApp(browser, server.address().port, "?books=0&staleCircle=1");
+    await waitFor(
+      browser,
+      `document.querySelector("#societyLoungeCircleCount")?.textContent === "—" &&
+        document.querySelector("#societyLoungeCircleList .society-lounge-data-status")`,
+      "the saved Circle verification warning",
+    );
+    const result = await browser.evaluate(`(() => ({
+      count: document.querySelector("#societyLoungeCircleCount")?.textContent,
+      label: document.querySelector("#societyLoungeCircleCountLabel")?.textContent,
+      message: document.querySelector("#societyLoungeCircleList .society-lounge-data-status")?.textContent
+    }))()`);
+    assert.equal(result.count, "—");
+    assert.equal(result.label, "verification unavailable");
+    assert.match(result.message, /verification is incomplete/i);
+    assert.deepEqual(browser.exceptions, []);
+  } finally {
+    await browser.close();
+    await new Promise(resolve => server.close(resolve));
+  }
+});
+
+test("the client joins through a preserved legacy invitation alias and writes a minimal index", async () => {
+  const server = await startLocalApp();
+  const browser = await startBrowser(390, 844);
+  try {
+    await openApp(browser, server.address().port, "?books=0&circleJoin=1");
+    await enterThroughCover(browser);
+    await browser.evaluate("document.querySelector('#societyLoungeEnterButton')?.click()");
+    await waitFor(
+      browser,
+      `document.querySelector("#circleInvitationInbox button")?.textContent.includes("Accept & join")`,
+      "the fictional Circle invitation",
+    );
+    await browser.evaluate(`(() => {
+      const action = [...document.querySelectorAll("#circleInvitationInbox button")]
+        .find(button => button.textContent.includes("Accept & join"));
+      action?.click();
+    })()`);
+    await waitFor(
+      browser,
+      `window.__mobileLayoutTest.read("circleMembershipsV2/fictional-mobile-layout-reader/v2_fictional_invited_circle")?.status === "active" &&
+        window.__mobileLayoutTest.read("circleInvitations/fictional-mobile-layout-reader/v2_fictional_invited_circle/fictional_invitation_001/status") === "consumed"`,
+      "the canonical Circle membership and consumed invitation",
+    );
+    const result = await browser.evaluate(`(() => {
+      const membership = window.__mobileLayoutTest.read(
+        "circleMembershipsV2/fictional-mobile-layout-reader/v2_fictional_invited_circle"
+      );
+      const roster = window.__mobileLayoutTest.read(
+        "readerCirclesV2/v2_fictional_invited_circle/access/roster/fictional-mobile-layout-reader"
+      );
+      return {
+        membership,
+        roster,
+        circleCount: document.querySelector("#societyLoungeCircleCount")?.textContent,
+        invitationCount: document.querySelector("#societyLoungeInvitationCount")?.textContent,
+        memberWrites: window.__mobileLayoutTest.writes
+          .filter(write => write.path?.includes("/access/members/")),
+        countWrites: window.__mobileLayoutTest.writes
+          .filter(write => write.path?.includes("/access/memberCount") ||
+            Object.keys(write.patch || {}).some(path => path.includes("/access/memberCount")))
+      };
+    })()`);
+    assert.deepEqual(result.membership, {
+      role: "member",
+      status: "active",
+      joinedAt: result.membership.joinedAt,
+      invitationId: "fictional_invitation_001",
+    });
+    assert.deepEqual(result.roster, { role: "member", joinedAt: result.membership.joinedAt });
+    assert.equal(Number.isFinite(result.membership.joinedAt), true);
+    assert.equal(result.circleCount, "1");
+    assert.equal(result.invitationCount, "0");
+    assert.equal(result.memberWrites.length, 1);
+    assert.equal(result.countWrites.length, 0);
+    assert.deepEqual(browser.exceptions, []);
+  } finally {
+    await browser.close();
+    await new Promise(resolve => server.close(resolve));
+  }
+});
+
+test("a saved Circle alias lets a Reader safely restore their own missing membership index", async () => {
+  const server = await startLocalApp();
+  const browser = await startBrowser(390, 844);
+  try {
+    await openApp(browser, server.address().port, "?books=0&circles=1&selfIndex=1");
+    await waitFor(
+      browser,
+      `window.__mobileLayoutTest.read("circleMembershipsV2/fictional-mobile-layout-reader/v2_fictional_lounge_circle")?.status === "active" &&
+        document.querySelector("#societyLoungeCircleCount")?.textContent === "1"`,
+      "the rules-backed self-index repair",
+    );
+    const result = await browser.evaluate(`(() => ({
+      membership: window.__mobileLayoutTest.read(
+        "circleMembershipsV2/fictional-mobile-layout-reader/v2_fictional_lounge_circle"
+      ),
+      countLabel: document.querySelector("#societyLoungeCircleCountLabel")?.textContent,
+      warning: document.querySelector("#societyLoungeCircleList .society-lounge-data-status")?.textContent,
+      indexWrites: window.__mobileLayoutTest.writes.filter(write =>
+        write.path === "circleMembershipsV2/fictional-mobile-layout-reader/v2_fictional_lounge_circle")
+    }))()`);
+    assert.deepEqual(result.membership, {
+      role: "owner",
+      status: "active",
+      joinedAt: 1,
+    });
+    assert.equal(result.countLabel, "reading circle");
+    assert.equal(result.warning, undefined);
+    assert.equal(result.indexWrites.length, 1);
+    assert.deepEqual(browser.exceptions, []);
+  } finally {
+    await browser.close();
+    await new Promise(resolve => server.close(resolve));
+  }
+});

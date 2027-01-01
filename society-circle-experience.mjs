@@ -312,7 +312,7 @@ export function renderSocietyCircleExperience(state) {
 export function renderSocietyLoungeCircleCards(circles) {
   if (!circles?.length) return `<p class="society-lounge-empty">Your reading circles will appear here once you join a table.</p>`;
   return circles.map((circle) => {
-    const memberCount = Number(circle.memberCount) || 0;
+    const memberCount = "Reader count unavailable";
     return `<article class="society-lounge-circle">
       <button type="button" class="society-lounge-circle-open" data-circle-id="${escapeAttr(circle.id)}"
         aria-label="Open ${escapeAttr(circle.name)}">
@@ -325,7 +325,7 @@ export function renderSocietyLoungeCircleCards(circles) {
         </span>
       </button>
       <span class="society-lounge-circle-meta">
-        <span>${memberCount} reader${memberCount === 1 ? "" : "s"}</span>
+        <span>${escapeHtml(memberCount)}</span>
         <i aria-hidden="true">·</i>
         <span>Open your circle</span>
       </span>

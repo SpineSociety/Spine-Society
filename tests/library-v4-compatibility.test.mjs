@@ -35,6 +35,7 @@ test("V4 geometry differs only by the Pages-safe import and the helper is byte-i
   const sourceCandidates = [
     new URL("../../../artifacts/mockup-sandbox/src/components/mockups/my-library-grand-collectors-v4/", import.meta.url),
     new URL("../../../../artifacts/mockup-sandbox/src/components/mockups/my-library-grand-collectors-v4/", import.meta.url),
+    new URL("../../../../../artifacts/mockup-sandbox/src/components/mockups/my-library-grand-collectors-v4/", import.meta.url),
   ];
   const source = sourceCandidates.find(candidate => existsSync(new URL("_arrangement.mjs", candidate)));
   assert.ok(source, "The approved V4 source must be present at the repository root or its workspace sibling.");

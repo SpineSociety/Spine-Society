@@ -1,4 +1,5 @@
 import { spawn } from "node:child_process";
+import { execFileSync } from "node:child_process";
 import { mkdtemp, rm, readFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { extname, resolve, sep } from "node:path";
@@ -28,6 +29,40 @@ export async function startLocalApp(port = 0, host = "127.0.0.1") {
         "cache-control": "no-store", "content-security-policy": "connect-src 'self'; font-src 'self' data:;" });
       response.end(body);
     } catch { response.writeHead(404).end(); }
+  });
+  await new Promise(done => server.listen(port, host, done));
+  return server;
+}
+
+// Serves an immutable historical application snapshot from this repository's
+// Git object database while reusing only the local Firebase test adapter.
+export async function startHistoricalApp(commit, port = 0, host = "127.0.0.1") {
+  const mime = { ".html": "text/html", ".css": "text/css", ".js": "text/javascript",
+    ".webmanifest": "application/manifest+json", ".mjs": "text/javascript",
+    ".png": "image/png", ".jpg": "image/jpeg", ".svg": "image/svg+xml", ".webp": "image/webp" };
+  const adapterPath = "tests/helpers/mobile-layout-firebase.mjs";
+  const server = createServer(async (request, response) => {
+    try {
+      const path = new URL(request.url, "http://127.0.0.1").pathname || "/";
+      const relativePath = decodeURIComponent(path === "/" ? "index.html" : path.slice(1));
+      if (relativePath.split("/").includes("..")) { response.writeHead(403).end(); return; }
+      const body = relativePath === adapterPath
+        ? await readFile(resolve(root, adapterPath))
+        : execFileSync("git", ["show", `${commit}:${relativePath}`], {
+          cwd: root,
+          maxBuffer: 8 * 1024 * 1024,
+        });
+      const content = relativePath.endsWith(".js") || relativePath.endsWith(".mjs")
+        ? body.toString().replace(
+          /https:\/\/www\.gstatic\.com\/firebasejs\/10\.12\.2\/firebase-(app|auth|database)\.js/g,
+          "./tests/helpers/mobile-layout-firebase.mjs")
+        : body;
+      response.writeHead(200, { "content-type": mime[extname(relativePath)] || "application/octet-stream",
+        "cache-control": "no-store", "content-security-policy": "connect-src 'self'; font-src 'self' data:;" });
+      response.end(content);
+    } catch {
+      response.writeHead(404).end();
+    }
   });
   await new Promise(done => server.listen(port, host, done));
   return server;

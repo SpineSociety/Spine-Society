@@ -122,11 +122,22 @@ test("circle experience renders independent shelf rows, records, and only self-e
   assert.doesNotMatch(html, /arrange|drag and drop/i);
 });
 
-test("Society Lounge circle cards escape names and preserve circle identifiers", () => {
+test("Society Lounge escapes names and ignores unverified Circle member counts", () => {
   const html = renderSocietyLoungeCircleCards([{ id: "v2_fictional", name: "<Novel Club>", memberCount: 3 }]);
   assert.match(html, /data-circle-id="v2_fictional"/);
   assert.match(html, /&lt;Novel Club&gt;/);
-  assert.match(html, /3 readers/);
+  assert.match(html, /Reader count unavailable/);
+  assert.doesNotMatch(html, /3 readers/);
+});
+
+test("Society Lounge does not turn an unavailable member count into zero", () => {
+  const html = renderSocietyLoungeCircleCards([{
+    id: "v2_fictional",
+    name: "Fictional Circle",
+    memberCount: null,
+  }]);
+  assert.match(html, /Reader count unavailable/);
+  assert.doesNotMatch(html, />0 readers</);
 });
 
 test("an unavailable annual goal is distinct from an empty goal and can be retried", () => {

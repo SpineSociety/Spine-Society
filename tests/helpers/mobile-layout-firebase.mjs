@@ -9,6 +9,13 @@ const loungeCircleCount = params.has("loungeCircles")
 const spacedShelves = params.get("spacedShelves") === "1";
 const addBookTest = params.get("addBook") === "1";
 const shelfFateTest = params.get("shelfFate") === "1";
+const circleJoinTest = params.get("circleJoin") === "1";
+const selfIndexTest = params.get("selfIndex") === "1";
+const denyCircleMemberList = params.get("denyCircleMemberList") === "1";
+const missingRosterTest = params.get("missingRoster") === "1";
+const conflictingRosterTest = params.get("conflictingRoster") === "1";
+const denyRosterCreate = params.get("denyRosterCreate") === "1";
+const allowRosterCreate = params.get("allowRosterCreate") === "1";
 const bookmarkCount = Math.max(0, Number(params.get("bookmarks") ?? 2));
 const titles = [
   "The Lantern at Fenwick", "A Map of Quiet Rooms", "The Orchard Clock",
@@ -107,30 +114,71 @@ const records = {
       readerProfile: { biography: "", currentlyReadingBookId: count ? "fictional-book-0" : "" },
       library: structuredClone(library),
       bookmarks,
-      clubs: {},
     },
   },
 };
 const existingCircleId = "v2_fictional_lounge_circle";
+const legacyCircleId = "legacy_fictional_lounge_circle";
 if (loungeCircleCount > 0) {
-  records.users[uid].clubs = {};
+  records.circleMembershipsV2 = { [uid]: {} };
   records.readerCirclesV2 = {};
-  records.clubs = {};
+  records.circleAliases = { [legacyCircleId]: existingCircleId };
+  records.users[uid].clubs = { [legacyCircleId]: true };
   for (let index = 0; index < loungeCircleCount; index += 1) {
     const circleId = index === 0 ? existingCircleId : `v2_fictional_lounge_circle_${index + 1}`;
+    records.users[uid].clubs[circleId] = true;
     const circle = {
+      schemaVersion: 2,
       name: index === 0 ? "The Fictional Reading Circle" : `Fictional Reading Circle ${index + 1}`,
-      access: {
+      createdAt: 1,
+      creationRequestId: `fictional-create-${index + 1}`,
+      authority: {
         ownerUid: uid,
+        creationRequestId: `fictional-create-${index + 1}`,
+      },
+      access: {
+        ownerUid: params.get("oldClientRoom") === "1" ? "fictional-circle-owner" : uid,
         members: {
-          [uid]: { role: "owner", joinedAt: 1 },
-          "fictional-second-reader": { role: "member", joinedAt: 2 },
+          ...(params.get("oldClientRoom") === "1"
+            ? {
+              "fictional-circle-owner": { role: "owner", joinedAt: 1 },
+              [uid]: { role: "member", joinedAt: 2 },
+            }
+            : {
+              [uid]: { role: "owner", joinedAt: 1 },
+              "fictional-second-reader": { role: "member", joinedAt: 2 },
+            }),
+        },
+        roster: {
+          ...(params.get("oldClientRoom") === "1"
+            ? {
+              "fictional-circle-owner": { role: "owner", joinedAt: 1 },
+              [uid]: { role: "member", joinedAt: 2 },
+            }
+            : {
+              [uid]: { role: "owner", joinedAt: 1 },
+              "fictional-second-reader": { role: "member", joinedAt: 2 },
+            }),
         },
       },
     };
-    records.users[uid].clubs[circleId] = true;
+    if (missingRosterTest) delete circle.access.roster[uid];
+    if (conflictingRosterTest) {
+      circle.access.roster[uid] = { role: "member", joinedAt: 1 };
+    }
+    if (params.get("oldClientRoom") === "1") {
+      circle.authority.ownerUid = "fictional-circle-owner";
+      records.users["fictional-circle-owner"] = {
+        username: "FictionalOwner",
+        avatar: "📚",
+      };
+    }
+    records.circleMembershipsV2[uid][circleId] = {
+      role: params.get("oldClientRoom") === "1" ? "member" : "owner",
+      status: "active",
+      joinedAt: params.get("oldClientRoom") === "1" ? 2 : 1,
+    };
     records.readerCirclesV2[circleId] = circle;
-    records.clubs[circleId] = circle;
   }
   records.circleInvitations = {
     [uid]: {
@@ -146,6 +194,71 @@ if (loungeCircleCount > 0) {
           issuedBy: "fictional-second-reader",
           issuedAt: 4,
           status: "declined",
+        },
+      },
+      [legacyCircleId]: {
+        "fictional-invite-001": {
+          clubId: legacyCircleId,
+          issuedBy: "fictional-second-reader",
+          issuedAt: 3,
+          status: "offered",
+        },
+      },
+    },
+  };
+  if (selfIndexTest) {
+    delete records.circleMembershipsV2[uid][existingCircleId];
+  }
+}
+if (params.get("staleCircle") === "1") {
+  records.users[uid].clubs = {
+    ...(records.users[uid].clubs || {}),
+    legacy_unmapped_fictional_circle: true,
+  };
+}
+if (circleJoinTest) {
+  const invitedCircleId = "v2_fictional_invited_circle";
+  const invitedLegacyId = "legacy_fictional_invited_circle";
+  const inviteId = "fictional_invitation_001";
+  records.users[uid].clubs = {};
+  records.circleMembershipsV2 = { [uid]: {} };
+  records.circleAliases = { [invitedLegacyId]: invitedCircleId };
+  records.readerCirclesV2 = {
+    [invitedCircleId]: {
+      schemaVersion: 2,
+      name: "The Fictional Invite Circle",
+      createdAt: 1,
+      authority: { ownerUid: "fictional-circle-owner" },
+      access: {
+        ownerUid: "fictional-circle-owner",
+        members: {
+          "fictional-circle-owner": { role: "owner", joinedAt: 1 },
+        },
+        roster: {
+          "fictional-circle-owner": { role: "owner", joinedAt: 1 },
+        },
+        requests: {
+          [uid]: { status: "approved", invitationId: inviteId },
+        },
+      },
+    },
+  };
+  records.circleInvitations = {
+    [uid]: {
+      [invitedCircleId]: {
+        [inviteId]: {
+          clubId: invitedCircleId,
+          issuedBy: "fictional-circle-owner",
+          issuedAt: 2,
+          status: "offered",
+        },
+      },
+      [invitedLegacyId]: {
+        [inviteId]: {
+          clubId: invitedLegacyId,
+          issuedBy: "fictional-circle-owner",
+          issuedAt: 2,
+          status: "offered",
         },
       },
     },
@@ -174,6 +287,7 @@ window.__mobileLayoutTest = {
   bookmarkCount,
   loungeCircleCount,
   writes: [],
+  deniedReads: [],
   authReady: false,
   async signInAgain() {
     auth.currentUser = {
@@ -220,8 +334,23 @@ export const connectAuthEmulator = () => {};
 export class GoogleAuthProvider {}
 export const getDatabase = () => ({ localTestOnly: true });
 export const connectDatabaseEmulator = () => {};
-export const ref = (_database, path) => ({ path });
-export const get = async reference => snapshot(valueAt(reference.path));
+export const ref = (_database, path) => ({
+  path: path.replace(/^clubs\/(v2_[A-Za-z0-9_-]+)(?=\/|$)/, "readerCirclesV2/$1"),
+});
+function deniedMemberCollection(path) {
+  return denyCircleMemberList &&
+    /^readerCirclesV2\/v2_[A-Za-z0-9_-]+\/access\/members$/.test(path);
+}
+function permissionDenied(path) {
+  window.__mobileLayoutTest.deniedReads.push(path);
+  const error = new Error("Permission denied by the fictional compatibility rules fixture.");
+  error.code = "PERMISSION_DENIED";
+  return error;
+}
+export const get = async reference => {
+  if (deniedMemberCollection(reference.path)) throw permissionDenied(reference.path);
+  return snapshot(valueAt(reference.path));
+};
 let addedBookSequence = 0;
 export const push = reference => {
   if (!addBookTest || reference.path !== `users/${uid}/library`) return forbidden();
@@ -229,6 +358,86 @@ export const push = reference => {
   return { path: `${reference.path}/fictional-added-${addedBookSequence}` };
 };
 export async function set(reference, value) {
+  const rosterMatch = reference.path.match(
+    /^readerCirclesV2\/(v2_[A-Za-z0-9_-]+)\/access\/roster\/([A-Za-z0-9_-]+)$/
+  );
+  if (rosterMatch && rosterMatch[2] === uid && allowRosterCreate) {
+    const [, circleId] = rosterMatch;
+    const circle = records.readerCirclesV2?.[circleId];
+    const canonical = circle?.access?.members?.[uid];
+    const index = records.circleMembershipsV2?.[uid]?.[circleId];
+    const expected = canonical && {
+      role: canonical.role,
+      ...(Number.isFinite(canonical.joinedAt) ? { joinedAt: canonical.joinedAt } : {}),
+    };
+    if (denyRosterCreate || valueAt(reference.path) !== null ||
+        index?.status !== "active" || value?.role !== expected?.role ||
+        value?.joinedAt !== expected?.joinedAt ||
+        Object.keys(value || {}).some(key => !["role", "joinedAt"].includes(key))) {
+      return forbidden();
+    }
+    writeAt(reference.path, value);
+    window.__mobileLayoutTest.writes.push({ path: reference.path, value: structuredClone(value) });
+    notify(reference.path);
+    return;
+  }
+  if (reference.path === `users/${uid}/clubs/${legacyCircleId}` && value === null &&
+      records.users[uid]?.clubs?.[legacyCircleId] === true) {
+    const canonicalId = records.circleAliases?.[legacyCircleId];
+    const membership = records.circleMembershipsV2?.[uid]?.[canonicalId];
+    const canonicalRole =
+      records.readerCirclesV2?.[canonicalId]?.access?.members?.[uid]?.role;
+    if (membership?.status === "active" &&
+        membership.role === canonicalRole &&
+        ["owner", "member"].includes(canonicalRole)) {
+      writeAt(reference.path, null, true);
+      window.__mobileLayoutTest.writes.push({ path: reference.path, value: null });
+      notify(reference.path);
+      return;
+    }
+  }
+  if (selfIndexTest &&
+      reference.path === `circleMembershipsV2/${uid}/v2_fictional_lounge_circle` &&
+      value?.role === "owner" &&
+      value?.status === "active" &&
+      value?.joinedAt === 1 &&
+      Object.keys(value).every(key => ["role", "status", "joinedAt"].includes(key))) {
+    writeAt(reference.path, value);
+    window.__mobileLayoutTest.writes.push({
+      path: reference.path,
+      value: structuredClone(value),
+    });
+    notify(reference.path);
+    return;
+  }
+  if (circleJoinTest) {
+    const allowedCircleJoinPath =
+      reference.path === `circleInvitations/${uid}/v2_fictional_invited_circle/fictional_invitation_001/status` &&
+        ["accepted", "consumed"].includes(value) ||
+      reference.path === `readerCirclesV2/v2_fictional_invited_circle/access/members/${uid}` &&
+        value?.role === "member" &&
+        value?.invitationId === "fictional_invitation_001" &&
+        Number.isFinite(value?.joinedAt) ||
+      reference.path === `circleMembershipsV2/${uid}/v2_fictional_invited_circle` &&
+        value?.role === "member" &&
+        value?.status === "active" &&
+        value?.invitationId === "fictional_invitation_001" &&
+        Number.isFinite(value?.joinedAt) &&
+        Object.keys(value).every(key => ["role", "status", "joinedAt", "invitationId"].includes(key)) ||
+      reference.path === `readerCirclesV2/v2_fictional_invited_circle/access/roster/${uid}` &&
+        value?.role === "member" &&
+        Object.keys(value).every(key => ["role", "joinedAt"].includes(key)) ||
+      reference.path === `users/${uid}/clubs/v2_fictional_invited_circle` && value === true;
+    if (allowedCircleJoinPath) {
+      writeAt(reference.path, value, value === null);
+      window.__mobileLayoutTest.writes.push({
+        path: reference.path,
+        value: structuredClone(value),
+      });
+      notify(reference.path);
+      return;
+    }
+  }
   if (!addBookTest ||
       !new RegExp(`^users/${uid}/library/fictional-added-[0-9]+$`).test(reference.path) ||
       typeof value?.title !== "string" || !value.title.trim()) return forbidden();
@@ -245,11 +454,15 @@ function notify(path) {
     }
   }
 }
-export function onValue(reference, callback) {
+export function onValue(reference, callback, onError) {
   let active = true;
-  const subscription = { path: reference.path, callback };
+  const subscription = { path: reference.path, callback, onError };
   subscriptions.add(subscription);
-  queueMicrotask(() => { if (active) callback(snapshot(valueAt(reference.path))); });
+  queueMicrotask(() => {
+    if (!active) return;
+    if (deniedMemberCollection(reference.path)) onError?.(permissionDenied(reference.path));
+    else callback(snapshot(valueAt(reference.path)));
+  });
   return () => { active = false; subscriptions.delete(subscription); };
 }
 export function onAuthStateChanged(_auth, callback) {

@@ -4,6 +4,7 @@ import test from "node:test";
 import {
   classifyCircleMembershipRead,
   isVersionedCircleId,
+  resolveCircleIdAlias,
   routeCircleDatabasePath,
 } from "../circle-paths.mjs";
 
@@ -34,4 +35,20 @@ test("failed Firebase reads are distinct from confirmed nonmembership", () => {
   assert.equal(classifyCircleMembershipRead({
     error: new Error("fictional permission denial"),
   }), "read-failed");
+});
+
+test("existing legacy Circle links resolve only through an explicit V2 alias", async () => {
+  let reads = 0;
+  assert.equal(await resolveCircleIdAlias("v2_current_circle", async () => {
+    reads++;
+    return "v2_other_circle";
+  }), "v2_current_circle");
+  assert.equal(reads, 0);
+  assert.equal(await resolveCircleIdAlias("legacy_fictional_circle", async id => {
+    reads++;
+    assert.equal(id, "legacy_fictional_circle");
+    return "v2_legacy_7c42";
+  }), "v2_legacy_7c42");
+  assert.equal(await resolveCircleIdAlias("legacy_without_mapping", async () => null), null);
+  assert.equal(await resolveCircleIdAlias("https://invalid", async () => "v2_bad"), null);
 });

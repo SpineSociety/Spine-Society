@@ -8,6 +8,15 @@ export function isVersionedCircleId(circleId) {
   return typeof circleId === "string" && CIRCLE_ID_PATTERN.test(circleId);
 }
 
+export async function resolveCircleIdAlias(circleId, readAlias) {
+  if (isVersionedCircleId(circleId)) return circleId;
+  if (typeof circleId !== "string" ||
+      !/^[A-Za-z0-9_-]{1,128}$/.test(circleId) ||
+      typeof readAlias !== "function") return null;
+  const alias = await readAlias(circleId);
+  return isVersionedCircleId(alias) ? alias : null;
+}
+
 export function classifyCircleMembershipRead({exists = false, role = null, error = null}) {
   if (error) return "read-failed";
   if (!exists) return "not-member";
