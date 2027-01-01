@@ -67,8 +67,15 @@ import { markOptionalCircleListenerUnavailable } from "./circle-listener-policy.
 import {
   classifyCircleMembershipRead,
   isVerifiedV2CircleOwner,
+  isVersionedCircleId,
+  resolveCircleIdAlias as resolveCircleAliasValue,
   routeCircleDatabasePath
 } from "./circle-paths.mjs";
+import {
+  countVerifiedMembershipEntries,
+  planStaleCircleCleanupPaths,
+  readVerifiedCircleSummary
+} from "./circle-membership-discovery.mjs";
 import { readCircleWithVerifiedTokenRefresh } from "./circle-auth-read.mjs";
 import {
   finishCircleInviteNavigation,
@@ -126,6 +133,7 @@ let currentCollectionBooks = [];
 let currentClubBooks = [];
 let currentClubOwner = null;
 let currentClubId = null;
+let currentCircleMembership = null;
 let circleFateHost = null;
 let currentMemberAvatarsHTML = "";
 let pendingCircleAccessClubId = null;
@@ -202,7 +210,7 @@ function clearCircleList() {
   const invitationCountLabel = document.getElementById("societyLoungeInvitationCountLabel");
   const invitationSection = document.getElementById("societyLoungeInvitationSection");
   if (loungeCount) loungeCount.textContent = "0";
-  if (loungeCountLabel) loungeCountLabel.textContent = "0 circles";
+  if (loungeCountLabel) loungeCountLabel.textContent = "reading circles";
   if (invitationCount) invitationCount.textContent = "0";
   if (invitationCountLabel) invitationCountLabel.textContent = "0 waiting";
   if (invitationSection) invitationSection.hidden = true;
@@ -225,7 +233,7 @@ function markCircleListUnavailable(key) {
     const loungeCountLabel = document.getElementById("societyLoungeCircleCountLabel");
     const loungeList = document.getElementById("societyLoungeCircleList");
     if (loungeCount) loungeCount.textContent = "—";
-    if (loungeCountLabel) loungeCountLabel.textContent = "access could not be verified";
+    if (loungeCountLabel) loungeCountLabel.textContent = "verification unavailable";
     if (loungeList) {
       loungeList.innerHTML = `<p class="society-lounge-data-status">Your circle access could not be verified. Please refresh or check your account’s Circle access.</p>`;
     }
@@ -250,6 +258,7 @@ function clearCircleDisplays() {
   currentClubBooks = [];
   currentCollectionBooks = [];
   currentClubOwner = null;
+  currentCircleMembership = null;
   circleFateHost?.close();
   currentCircleRitualOwner = false;
   societyCircleExperienceState = null;
@@ -518,33 +527,111 @@ function invitationRecordMatches(actual, expected) {
     Object.keys(actual).length === 4;
 }
 
-async function writeCircleStepOrConfirm(operation, path, value, isAcknowledged) {
+async function readOwnCanonicalMemberFields(clubId, uid, operation = null) {
+  const base = `clubs/${clubId}/access/members/${uid}`;
+  const read = path => {
+    const action = () => get(ref(database, path));
+    return operation ? circleStep(operation, action) : action();
+  };
+  const [roleSnapshot, joinedAtSnapshot, invitationIdSnapshot] = await Promise.all([
+    read(`${base}/role`),
+    read(`${base}/joinedAt`),
+    read(`${base}/invitationId`),
+  ]);
+  return {
+    role: roleSnapshot.val() ?? null,
+    joinedAt: joinedAtSnapshot.val() ?? null,
+    invitationId: invitationIdSnapshot.val() ?? null,
+    exists: roleSnapshot.exists() || joinedAtSnapshot.exists() || invitationIdSnapshot.exists(),
+  };
+}
+
+async function removeOwnCircleNavigationPointer(uid, pointerId, isCurrent) {
+  if (!/^[A-Za-z0-9_-]{1,128}$/.test(pointerId || "") || !isCurrent()) return false;
+  await set(ref(database, `users/${uid}/clubs/${pointerId}`), null);
+  return isCurrent();
+}
+
+async function removeStaleCircleMembershipIndex(uid, circleId, pointerIds, isCurrent) {
+  if (!isCurrent() || !isVersionedCircleId(circleId)) return false;
+  const [canonicalRole, indexSnapshot] = await Promise.all([
+    get(ref(database, `clubs/${circleId}/access/members/${uid}/role`)),
+    get(ref(database, `circleMembershipsV2/${uid}/${circleId}`)),
+  ]);
+  if (!isCurrent()) return false;
+  if (canonicalRole.exists()) {
+    throw new Error("Canonical Circle membership changed before stale cleanup.");
+  }
+
+  const paths = planStaleCircleCleanupPaths({
+    uid,
+    circleId,
+    membershipIndex: indexSnapshot.val(),
+    pointerIds,
+  });
+  if (paths.length) {
+    const patch = Object.fromEntries(paths.map(path => [path, null]));
+    await update(ref(database), patch);
+  }
+  return isCurrent();
+}
+
+async function circleNavigationPathsForLeave(uid, circleId, step) {
+  const pointerSnapshot = await step(() =>
+    get(ref(database, `users/${uid}/clubs`)));
+  const pointers = pointerSnapshot.val() || {};
+  const paths = new Set([`users/${uid}/clubs/${circleId}`]);
+  for (const [pointerId, value] of Object.entries(pointers)) {
+    if (value !== true || pointerId === circleId) continue;
+    const canonicalId = await step(() => resolveCircleIdAlias(pointerId));
+    if (canonicalId === circleId) {
+      paths.add(`users/${uid}/clubs/${pointerId}`);
+    }
+  }
+  return [...paths];
+}
+
+async function writeCircleStepOrConfirm(operation, path, value, isAcknowledged, readBack = null) {
   try {
     await circleStep(operation, () => set(ref(database, path), value));
     return true;
   } catch (error) {
     if (error === CIRCLE_SESSION_ENDED || !operation.valid()) throw error;
-    const snapshot = await circleStep(operation, () => get(ref(database, path)));
-    if (isAcknowledged(snapshot.val())) return true;
+    const result = await circleStep(operation, () =>
+      readBack ? readBack() : get(ref(database, path)));
+    if (isAcknowledged(readBack ? result : result.val())) return true;
     throw error;
   }
 }
 async function writeNewCircleOrConfirm(operation, circleId, value) {
   const rootPath = `readerCirclesV2/${circleId}`;
+  let rootWriteError = null;
   try {
     await circleStep(operation, () => set(ref(database, rootPath), value));
-    return true;
   } catch (error) {
     if (error === CIRCLE_SESSION_ENDED || !operation.valid()) throw error;
-    const [requestSnapshot, ownerSnapshot] = await Promise.all([
-      circleStep(operation, () => get(ref(database, `${rootPath}/creationRequestId`))),
-      circleStep(operation, () => get(ref(database, `${rootPath}/access/ownerUid`)))
-    ]);
-    if (requestSnapshot.val() === value.creationRequestId &&
-        ownerSnapshot.val() === operation.uid) return true;
-    throw error;
+    rootWriteError = error;
   }
+  const membership = {
+    role: "owner",
+    status: "active",
+    joinedAt: value.createdAt,
+  };
+  try {
+    await writeCircleStepOrConfirm(
+      operation,
+      `circleMembershipsV2/${operation.uid}/${circleId}`,
+      membership,
+      actual => actual?.role === "owner" &&
+        actual?.status === "active" &&
+        actual?.joinedAt === value.createdAt,
+    );
+  } catch (indexError) {
+    throw rootWriteError || indexError;
+  }
+  return true;
 }
+
 function escapeHTML(value) {
   return escapeHtml(value);
 }
@@ -1448,64 +1535,176 @@ function listenToUserClubs() {
   const account = circleSession.current;
   if (!circleSession.isCurrent(account)) return;
   circleSession.listen("account-clubs", account,
-    (next, fail) => onValue(ref(database, `users/${uid}/clubs`), next, fail),
+    (next, fail) => onValue(ref(database, `circleMembershipsV2/${uid}`), next, fail),
     async (snapshot, valid) => {
     const isCurrent = () => valid() && currentUser?.uid === uid;
     const index = snapshot.val() || {};
-    const clubIds = Object.keys(index);
-    const pendingSetupCount = Object.values(index).filter(value =>
-      value && typeof value === "object" && value.status === "creating"
-    ).length;
+    let indexedCount = countVerifiedMembershipEntries(index);
+    const clubIds = Object.keys(index).filter(isVersionedCircleId);
+    let navigationPointers = {};
+    let navigationReadFailed = false;
+    try {
+      const pointerSnapshot = await get(ref(database, `users/${uid}/clubs`));
+      if (!isCurrent()) return;
+      navigationPointers = pointerSnapshot.val() || {};
+    } catch {
+      navigationReadFailed = true;
+    }
     const loungeCount = document.getElementById("societyLoungeCircleCount");
     const loungeCountLabel = document.getElementById("societyLoungeCircleCountLabel");
     const loungeList = document.getElementById("societyLoungeCircleList");
     if (!isCurrent()) return;
 
-    if (clubIds.length === 0) {
-      societyCircleAvailable = [];
-      if (loungeCount) loungeCount.textContent = "0";
-      if (loungeCountLabel) loungeCountLabel.textContent = "0 circles";
-      if (loungeList) loungeList.innerHTML = renderSocietyLoungeCircleCards([]);
-      return;
-    }
-
     const loungeCards = [];
-    let membershipAccessIncomplete = false;
+    let membershipAccessIncomplete = navigationReadFailed;
+    const seenPointerCircles = new Set();
+    const legacyPointersByCircle = new Map();
+    for (const [pointerId, value] of Object.entries(navigationPointers)) {
+      if (value && typeof value === "object" && value.status === "creating") continue;
+      if (value !== true) continue;
+      try {
+        const canonicalId = await resolveCircleIdAlias(pointerId);
+        if (!isCurrent()) return;
+        if (!canonicalId) {
+          membershipAccessIncomplete = true;
+          continue;
+        }
+        if (pointerId !== canonicalId) {
+          const legacyPointers = legacyPointersByCircle.get(canonicalId) || [];
+          legacyPointers.push(pointerId);
+          legacyPointersByCircle.set(canonicalId, legacyPointers);
+        }
+        if (seenPointerCircles.has(canonicalId)) continue;
+        seenPointerCircles.add(canonicalId);
+        let membership = index[canonicalId];
+        if (membership === undefined) {
+          const canonicalFields = await readOwnCanonicalMemberFields(canonicalId, uid);
+          if (!isCurrent()) return;
+          if (!canonicalFields.exists && !canonicalFields.role) {
+            await removeOwnCircleNavigationPointer(uid, pointerId, isCurrent);
+            if (!isCurrent()) return;
+            continue;
+          }
+          if (["owner", "member"].includes(canonicalFields.role)) {
+            const fieldsValid =
+              (canonicalFields.joinedAt === null ||
+                (Number.isFinite(canonicalFields.joinedAt) && canonicalFields.joinedAt >= 0)) &&
+              (canonicalFields.role === "owner" ||
+                canonicalFields.invitationId === null ||
+                (typeof canonicalFields.invitationId === "string" &&
+                  /^[A-Za-z0-9_-]{8,64}$/.test(canonicalFields.invitationId)));
+            if (!fieldsValid) {
+              membershipAccessIncomplete = true;
+              continue;
+            }
+            const proposed = {
+              role: canonicalFields.role,
+              status: "active",
+              ...(canonicalFields.joinedAt !== null
+                ? { joinedAt: canonicalFields.joinedAt }
+                : {}),
+              ...(canonicalFields.role === "member" &&
+                  canonicalFields.invitationId !== null
+                ? { invitationId: canonicalFields.invitationId }
+                : {}),
+            };
+            try {
+              await set(
+                ref(database, `circleMembershipsV2/${uid}/${canonicalId}`),
+                proposed,
+              );
+              if (!isCurrent()) return;
+              const confirmation = await get(ref(
+                database,
+                `circleMembershipsV2/${uid}/${canonicalId}`,
+              ));
+              if (!isCurrent()) return;
+              membership = confirmation.val();
+              if (membership?.status !== "active" ||
+                  membership?.role !== canonicalFields.role ||
+                  (membership?.joinedAt ?? null) !== canonicalFields.joinedAt ||
+                  (membership?.invitationId ?? null) !==
+                    (canonicalFields.role === "member"
+                      ? canonicalFields.invitationId
+                      : null)) {
+                membershipAccessIncomplete = true;
+                continue;
+              }
+              index[canonicalId] = membership;
+              if (!clubIds.includes(canonicalId)) clubIds.push(canonicalId);
+              indexedCount = countVerifiedMembershipEntries(index);
+            } catch {
+              membershipAccessIncomplete = true;
+              continue;
+            }
+          }
+        }
+        if (membership?.status !== "active" ||
+            !["owner", "member"].includes(membership?.role)) {
+          membershipAccessIncomplete = true;
+        }
+      } catch {
+        membershipAccessIncomplete = true;
+      }
+    }
     for (const clubId of clubIds) {
-      // This per-user index is for discovery only. Confirm canonical membership
-      // before reading any circle metadata; a forged index grants no authority.
-      if (!/^[A-Za-z0-9_-]{1,128}$/.test(clubId)) continue;
       try {
         const circle = await readCircleWithVerifiedTokenRefresh({
           user,
           isCurrentUser: activeUid => activeUid === uid && isCurrent() &&
             auth.currentUser?.uid === uid && circleSession.isCurrent(account),
           refreshAuth: refreshVerifiedCircleUser,
-          read: async () => {
-            const membership = await get(
-              ref(database, `clubs/${clubId}/access/members/${uid}`)
-            );
-            if (!isCurrent()) return { kind:"stale" };
-            const role = membership.val()?.role;
-            if (!membership.exists() || !["owner", "member"].includes(role)) {
-              return { kind:"not-member" };
-            }
-            const [nameSnapshot, membersSnapshot] = await Promise.all([
-              get(ref(database, `clubs/${clubId}/name`)),
-              get(ref(database, `clubs/${clubId}/access/members`))
-            ]);
-            if (!isCurrent()) return { kind:"stale" };
-            if (!nameSnapshot.exists()) return { kind:"missing-name" };
-            return {
-              kind:"verified",
-              name:nameSnapshot.val(),
-              memberCount:Object.keys(membersSnapshot.val() || {}).length
-            };
-          }
+          read: () => readVerifiedCircleSummary({
+            circleId: clubId,
+            uid,
+            isCurrent,
+            readMembership: () => get(
+              ref(database, `circleMembershipsV2/${uid}/${clubId}`)
+            ),
+            readCanonicalRole: () => get(
+              ref(database, `clubs/${clubId}/access/members/${uid}/role`)
+            ),
+            readOwner: () => get(
+              ref(database, `clubs/${clubId}/access/ownerUid`)
+            ),
+            readName: () => get(ref(database, `clubs/${clubId}/name`)),
+          }),
         });
         if (!isCurrent() || circle?.kind === "stale") return;
-        if (circle?.kind !== "verified") continue;
-        loungeCards.push({ id: clubId, name: circle.name, memberCount:circle.memberCount });
+        if (circle?.kind === "canonical-membership-missing") {
+          if (index[clubId]?.role !== "member") {
+            membershipAccessIncomplete = true;
+            continue;
+          }
+          try {
+            const legacyPointers = legacyPointersByCircle.get(clubId) || [];
+            if (!await removeStaleCircleMembershipIndex(
+              uid,
+              clubId,
+              legacyPointers,
+              isCurrent,
+            )) return;
+            delete index[clubId];
+            indexedCount = countVerifiedMembershipEntries(index);
+          } catch {
+            membershipAccessIncomplete = true;
+          }
+          if (!isCurrent()) return;
+          continue;
+        }
+        if (circle?.kind !== "verified") {
+          membershipAccessIncomplete = true;
+          continue;
+        }
+        for (const pointerId of legacyPointersByCircle.get(clubId) || []) {
+          try {
+            await removeOwnCircleNavigationPointer(uid, pointerId, isCurrent);
+          } catch {
+            membershipAccessIncomplete = true;
+          }
+          if (!isCurrent()) return;
+        }
+        loungeCards.push({ id: clubId, name: circle.name, memberCount: null });
       } catch (error) {
         membershipAccessIncomplete = true;
         if (!isFriendshipPermissionDenied(error)) {
@@ -1516,27 +1715,34 @@ function listenToUserClubs() {
     }
 
     if (!isCurrent()) return;
-    if (membershipAccessIncomplete) {
-      societyCircleAvailable = loungeCards;
+    const pendingSetupCount = Object.values(navigationPointers).filter(value =>
+      value && typeof value === "object" && value.status === "creating"
+    ).length;
+    if (indexedCount.complete && indexedCount.count === 0 &&
+        pendingSetupCount > 0 && !membershipAccessIncomplete) {
+      societyCircleAvailable = [];
       if (loungeCount) loungeCount.textContent = "—";
-      if (loungeCountLabel) loungeCountLabel.textContent = "access could not be verified";
+      if (loungeCountLabel) loungeCountLabel.textContent = "Circle setup in progress";
       if (loungeList) {
-        loungeList.innerHTML = `${loungeCards.length
-          ? renderSocietyLoungeCircleCards(loungeCards)
-          : ""}<p class="society-lounge-data-status">Some circle memberships could not be verified. The displayed count is incomplete.</p>`;
+        loungeList.innerHTML = `<p class="society-lounge-data-status">Your new Circle is being prepared. It will appear when its membership is confirmed.</p>`;
       }
       return;
     }
-    if (pendingSetupCount > 0 && loungeCards.length === 0) {
-      societyCircleAvailable = [];
-      if (loungeCount) loungeCount.textContent = "0";
-      if (loungeCountLabel) loungeCountLabel.textContent = "circle setup in progress";
-      if (loungeList) loungeList.innerHTML = `<p class="society-lounge-data-status">Your new circle is being prepared. It will appear when its membership is confirmed.</p>`;
+    if (!indexedCount.complete || membershipAccessIncomplete ||
+        loungeCards.length !== indexedCount.count) {
+      societyCircleAvailable = loungeCards;
+      if (loungeCount) loungeCount.textContent = "—";
+      if (loungeCountLabel) loungeCountLabel.textContent = "verification unavailable";
+      if (loungeList) {
+        loungeList.innerHTML = `${loungeCards.length
+          ? renderSocietyLoungeCircleCards(loungeCards)
+          : ""}<p class="society-lounge-data-status">Circle membership verification is incomplete. The count is unavailable until every indexed membership is verified.</p>`;
+      }
       return;
     }
-    if (loungeCount) loungeCount.textContent = String(loungeCards.length);
+    if (loungeCount) loungeCount.textContent = String(indexedCount.count);
     if (loungeCountLabel) loungeCountLabel.textContent =
-      `${loungeCards.length} circle${loungeCards.length === 1 ? "" : "s"}`;
+      indexedCount.count === 1 ? "reading circle" : "reading circles";
     societyCircleAvailable = loungeCards;
     if (loungeList) loungeList.innerHTML = renderSocietyLoungeCircleCards(loungeCards);
   });
@@ -1631,6 +1837,16 @@ function extractClubId(input) {
   return input.replace("?club=", "").trim();
 }
 
+async function resolveCircleIdAlias(circleId, operation = null) {
+  return resolveCircleAliasValue(circleId, async legacyId => {
+    const readAlias = () => get(ref(database, `circleAliases/${legacyId}`));
+    const snapshot = operation
+      ? await circleStep(operation, readAlias)
+      : await readAlias();
+    return snapshot.val();
+  });
+}
+
 window.joinClubFromInput = async function () {
   const user = auth.currentUser;
   if (!user || user.emailVerified !== true || currentUser?.uid !== user.uid) {
@@ -1640,18 +1856,25 @@ window.joinClubFromInput = async function () {
   const input = document.getElementById("joinClubId").value.trim();
   if (!input) return alert("Paste a circle code or invite link.");
 
-  const clubId = extractClubId(input);
-  if (typeof clubId !== "string" || !/^[A-Za-z0-9_-]{1,128}$/.test(clubId)) {
+  const requestedCircleId = extractClubId(input);
+  if (typeof requestedCircleId !== "string" ||
+      !/^[A-Za-z0-9_-]{1,128}$/.test(requestedCircleId)) {
     return showCircleAccessStatus("That circle code or link is not valid.");
   }
-  pendingCircleAccessClubId = clubId;
   const result = await runCircleOperation(async operation => {
     if (operation.uid !== user.uid) return;
-    const memberPath = `clubs/${clubId}/access/members/${operation.uid}`;
-    const memberSnapshot = await circleStep(operation, () => get(ref(database, memberPath)));
-    if (memberSnapshot.exists() &&
-        ["owner", "member"].includes(memberSnapshot.val()?.role)) {
-      return { open: true };
+    const clubId = await resolveCircleIdAlias(requestedCircleId, operation);
+    if (!clubId) {
+      showCircleAccessStatus("This Circle link does not resolve to a verified V2 Circle.");
+      return;
+    }
+    pendingCircleAccessClubId = clubId;
+    const membershipSnapshot = await circleStep(operation, () =>
+      get(ref(database, `circleMembershipsV2/${operation.uid}/${clubId}`)));
+    const membership = membershipSnapshot.val();
+    if (membershipSnapshot.exists() && membership?.status === "active" &&
+        ["owner", "member"].includes(membership.role)) {
+      return { open: true, clubId };
     }
 
     const requestPath = `clubs/${clubId}/access/requests/${operation.uid}`;
@@ -1703,7 +1926,7 @@ window.joinClubFromInput = async function () {
   if (result?.open && auth.currentUser?.uid === user.uid && currentUser?.uid === user.uid) {
     document.getElementById("joinClubId").value = "";
     showCircleAccessStatus("");
-    await openClub(clubId);
+    await openClub(result.clubId);
   }
 };
 
@@ -1717,10 +1940,29 @@ window.requestCircleAccess = async function () {
     return showCircleAccessStatus("Check a circle code or link before requesting access.");
   }
   await runCircleOperation(async operation => {
-    const memberPath = `clubs/${clubId}/access/members/${operation.uid}`;
-    const memberSnapshot = await circleStep(operation, () => get(ref(database, memberPath)));
-    if (memberSnapshot.exists()) {
-      showCircleAccessStatus("You already have a circle membership. Use Check Circle to open it.");
+    clubId = await resolveCircleIdAlias(clubId, operation);
+    if (!clubId) {
+      showCircleAccessStatus("This Circle link does not resolve to a verified V2 Circle.");
+      return;
+    }
+    const membershipPath = `circleMembershipsV2/${operation.uid}/${clubId}`;
+    const membershipSnapshot = await circleStep(operation, () =>
+      get(ref(database, membershipPath)));
+    const membership = membershipSnapshot.val();
+    const canonicalRoleSnapshot = await circleStep(operation, () =>
+      get(ref(database, `clubs/${clubId}/access/members/${operation.uid}/role`)));
+    if (membershipSnapshot.exists()) {
+      if (membership?.status === "active" &&
+          ["owner", "member"].includes(membership?.role) &&
+          canonicalRoleSnapshot.val() === membership.role) {
+        showCircleAccessStatus("You already have a circle membership. Use Check Circle to open it.");
+      } else {
+        showCircleAccessStatus("Your Circle membership is present but could not be verified. No request was submitted.");
+      }
+      return;
+    }
+    if (canonicalRoleSnapshot.exists()) {
+      showCircleAccessStatus("A Circle membership record exists without a verified membership index. No request was submitted.");
       return;
     }
 
@@ -1829,8 +2071,7 @@ function renderCircleRequestPanel() {
       } else if (status === "accepted") {
         details.textContent = "Invitation accepted; membership is being completed.";
       } else if (status === "consumed") {
-        details.textContent = row.member?.invitationId === row.request.invitationId &&
-          row.member?.role === "member"
+        details.textContent = row.member?.role === "member"
           ? "Joined"
           : "This invitation was used. The reader may request access again.";
       } else if (status === "declined") {
@@ -1903,7 +2144,7 @@ function listenToCircleRequests(clubId) {
                 if (currentRow.invitation?.status === "consumed") {
                   try {
                     const memberSnapshot = await get(ref(database,
-                      `clubs/${clubId}/access/members/${requesterUid}`));
+                      `clubs/${clubId}/access/roster/${requesterUid}`));
                   if (!invitationValid() || generation !== circleRequestRenderGeneration) return;
                     const latestRow = circleRequestRows.get(requesterUid);
                     if (latestRow?.request.invitationId === request.invitationId) {
@@ -2051,16 +2292,34 @@ function listenForCircleInvitations(session = circleSession.current) {
       if (!inbox || !valid()) return;
       inbox.replaceChildren();
       const groups = snapshot.val() || {};
-      const invitations = [];
+      const uniqueInvitations = new Map();
       for (const [clubId, records] of Object.entries(groups)) {
         if (!/^[A-Za-z0-9_-]{1,128}$/.test(clubId) || !records || typeof records !== "object") continue;
+        let canonicalId = clubId;
+        if (!isVersionedCircleId(clubId)) {
+          try {
+            canonicalId = await resolveCircleIdAlias(clubId);
+          } catch {
+            canonicalId = null;
+          }
+        }
+        if (!isVersionedCircleId(canonicalId)) continue;
         for (const [invitationId, invitation] of Object.entries(records)) {
           if (!/^[A-Za-z0-9_-]{8,64}$/.test(invitationId) ||
               invitation?.clubId !== clubId ||
               !["offered", "accepted", "consumed", "declined", "revoked"].includes(invitation.status)) continue;
-          invitations.push({ clubId, invitationId, invitation });
+          const key = `${canonicalId}/${invitationId}`;
+          const existing = uniqueInvitations.get(key);
+          if (!existing || clubId === canonicalId) {
+            uniqueInvitations.set(key, {
+              clubId: canonicalId,
+              invitationId,
+              invitation: { ...invitation, clubId: canonicalId },
+            });
+          }
         }
       }
+      const invitations = [...uniqueInvitations.values()];
       const pendingInvitations = invitations.filter(({ invitation }) =>
         ["offered", "accepted"].includes(invitation.status)
       ).length;
@@ -2094,7 +2353,7 @@ function listenForCircleInvitations(session = circleSession.current) {
         if (["accepted", "consumed"].includes(entry.invitation.status)) {
           try {
             const memberSnapshot = await get(ref(database,
-              `clubs/${entry.clubId}/access/members/${uid}`));
+              `circleMembershipsV2/${uid}/${entry.clubId}`));
             if (!valid() || generation !== renderGeneration) return;
             member = memberSnapshot.val();
           } catch (error) {
@@ -2102,7 +2361,8 @@ function listenForCircleInvitations(session = circleSession.current) {
           }
         }
 
-        const matchingMember = member?.role === "member" &&
+        const matchingMember = member?.status === "active" &&
+          member?.role === "member" &&
           member?.invitationId === entry.invitationId;
         if (entry.invitation.status === "offered") {
           details.textContent = `Circle code: ${entry.clubId}. Accept to join, or decline this invitation.`;
@@ -2143,10 +2403,15 @@ window.acceptCircleInvitation = async function (clubId, invitationId) {
   const user = auth.currentUser;
   if (!user || user.emailVerified !== true || currentUser?.uid !== user.uid) return;
   await runCircleOperation(async operation => {
+    clubId = await resolveCircleIdAlias(clubId, operation);
+    if (!clubId) {
+      showCircleAccessStatus("This invitation link does not resolve to a verified V2 Circle.");
+      return;
+    }
     const invitationPath =
       `circleInvitations/${operation.uid}/${clubId}/${invitationId}`;
     const requestPath = `clubs/${clubId}/access/requests/${operation.uid}`;
-    const memberPath = `clubs/${clubId}/access/members/${operation.uid}`;
+    const membershipPath = `circleMembershipsV2/${operation.uid}/${clubId}`;
     try {
       const invitationSnapshot = await circleStep(operation, () => get(ref(database, invitationPath)));
       let invitation = invitationSnapshot.val();
@@ -2155,14 +2420,25 @@ window.acceptCircleInvitation = async function (clubId, invitationId) {
         return;
       }
 
-      const memberSnapshot = await circleStep(operation, () => get(ref(database, memberPath)));
-      let member = memberSnapshot.val();
-      if (memberSnapshot.exists() &&
-          (member?.role !== "member" || member?.invitationId !== invitationId)) {
+      const membershipSnapshot = await circleStep(operation, () =>
+        get(ref(database, membershipPath)));
+      const membershipIndex = membershipSnapshot.val();
+      let member = await readOwnCanonicalMemberFields(clubId, operation.uid, operation);
+      if (membershipSnapshot.exists() &&
+          (membershipIndex?.status !== "active" ||
+           membershipIndex?.role !== "member" ||
+           membershipIndex?.invitationId !== invitationId ||
+           member.role !== membershipIndex.role ||
+           member.invitationId !== invitationId)) {
         showCircleAccessStatus("An existing membership was not changed by this invitation.");
         return;
       }
-      if (!memberSnapshot.exists() &&
+      if (!membershipSnapshot.exists() && member.exists &&
+          (member.role !== "member" || member.invitationId !== invitationId)) {
+        showCircleAccessStatus("An existing membership record could not be verified for this invitation.");
+        return;
+      }
+      if (!membershipSnapshot.exists() &&
           !["offered", "accepted"].includes(invitation.status)) {
         showCircleAccessStatus("This invitation is no longer available to accept.");
         return;
@@ -2175,26 +2451,29 @@ window.acceptCircleInvitation = async function (clubId, invitationId) {
         return;
       }
 
-      if (!memberSnapshot.exists() && invitation.status === "offered") {
+      if (!membershipSnapshot.exists() && invitation.status === "offered") {
         await writeCircleStepOrConfirm(operation, `${invitationPath}/status`, "accepted",
           value => value === "accepted");
         invitation = { ...invitation, status: "accepted" };
       }
 
-      if (!memberSnapshot.exists()) {
-        const membership = {
-          role: "member",
-          joinedAt: Date.now(),
-          invitationId
-        };
-        await writeCircleStepOrConfirm(operation, memberPath, membership,
-          value => value?.role === "member" && value.invitationId === invitationId);
+      if (!member.exists) {
+        const newMemberRecord = { role: "member", joinedAt: Date.now(), invitationId };
+        await writeCircleStepOrConfirm(
+          operation,
+          `readerCirclesV2/${clubId}/access/members/${operation.uid}`,
+          newMemberRecord,
+          value => value?.role === "member" &&
+            value?.invitationId === invitationId &&
+            value?.joinedAt === newMemberRecord.joinedAt,
+          () => readOwnCanonicalMemberFields(clubId, operation.uid, operation),
+        );
       }
 
-      const confirmedMember = await circleStep(operation, () => get(ref(database, memberPath)));
-      member = confirmedMember.val();
-      if (!confirmedMember.exists() || member?.role !== "member" ||
-          member?.invitationId !== invitationId) {
+      member = await readOwnCanonicalMemberFields(clubId, operation.uid, operation);
+      if (!member.exists || member.role !== "member" ||
+          member.invitationId !== invitationId ||
+          !Number.isFinite(member.joinedAt)) {
         showCircleAccessStatus(
           "Your invitation was accepted, but canonical membership is not confirmed yet. Retry from your inbox."
         );
@@ -2202,8 +2481,32 @@ window.acceptCircleInvitation = async function (clubId, invitationId) {
       }
 
       try {
-        await writeCircleStepOrConfirm(operation,
-          `users/${operation.uid}/clubs/${clubId}`, true, value => value === true);
+        await writeCircleStepOrConfirm(
+          operation,
+          membershipPath,
+          {
+            role: "member",
+            status: "active",
+            joinedAt: member.joinedAt,
+            invitationId,
+          },
+          value => value?.role === "member" &&
+            value?.status === "active" &&
+            value?.joinedAt === member.joinedAt &&
+            value?.invitationId === invitationId,
+        );
+        await writeCircleStepOrConfirm(
+          operation,
+          `clubs/${clubId}/access/roster/${operation.uid}`,
+          { role: "member", ...(Number.isFinite(member.joinedAt) ? { joinedAt: member.joinedAt } : {}) },
+          value => value?.role === "member" && value?.joinedAt === member.joinedAt,
+        );
+        await writeCircleStepOrConfirm(
+          operation,
+          `users/${operation.uid}/clubs/${clubId}`,
+          true,
+          value => value === true,
+        );
       } catch (error) {
         if (error === CIRCLE_SESSION_ENDED || !operation.valid()) return;
         showCircleAccessStatus(
@@ -2224,8 +2527,12 @@ window.acceptCircleInvitation = async function (clubId, invitationId) {
           return;
         }
       }
-      if (pendingCircleInviteNavigation?.clubId === clubId) {
-        clearConsumedCircleInviteNavigation();
+      if (pendingCircleInviteNavigation?.clubId) {
+        const pendingClubId = await resolveCircleIdAlias(
+          pendingCircleInviteNavigation.clubId,
+          operation,
+        );
+        if (pendingClubId === clubId) clearConsumedCircleInviteNavigation();
       }
       showCircleAccessStatus("You joined the circle. Open it from your circle list or invitation inbox.");
     } catch (error) {
@@ -2239,6 +2546,11 @@ window.declineCircleInvitation = async function (clubId, invitationId) {
   if (!/^[A-Za-z0-9_-]{1,128}$/.test(clubId || "") ||
       !/^[A-Za-z0-9_-]{8,64}$/.test(invitationId || "")) return;
   await runCircleOperation(async operation => {
+    clubId = await resolveCircleIdAlias(clubId, operation);
+    if (!clubId) {
+      showCircleAccessStatus("This invitation link does not resolve to a verified V2 Circle.");
+      return;
+    }
     const path = `circleInvitations/${operation.uid}/${clubId}/${invitationId}`;
     const snapshot = await circleStep(operation, () => get(ref(database, path)));
     if (snapshot.val()?.status === "declined") {
@@ -2392,7 +2704,7 @@ function listenToSocietyCircleExperience(clubId) {
   };
   renderSocietyCircleRoom();
 
-  listenCircle("society-room-members", clubId, "access/members", async (snapshot, valid) => {
+  listenCircle("society-room-members", clubId, "access/roster", async (snapshot, valid) => {
     const entries = Object.entries(snapshot.val() || {})
       .filter(([, member]) => ["owner", "member"].includes(member?.role));
     const profiles = await Promise.all(entries.map(async ([uid, member]) => {
@@ -3427,6 +3739,16 @@ window.openClub = async function (clubId) {
     showToast("This circle is not available to this account.", "error");
     return false;
   }
+  try {
+    clubId = await resolveCircleIdAlias(clubId);
+  } catch {
+    showToast("Circle membership could not be verified. Please retry.", "error");
+    return false;
+  }
+  if (!isVersionedCircleId(clubId)) {
+    showToast("This circle is not available to this account.", "error");
+    return false;
+  }
   const view = circleSession.open(clubId);
   if (!view) return false;
 
@@ -3437,31 +3759,26 @@ window.openClub = async function (clubId) {
         currentUser?.uid === uid && circleSession.isViewCurrent(view),
       refreshAuth: refreshVerifiedCircleUser,
       read: async () => {
-        // Opening is read-only. The self-membership check cannot create membership.
-        const membershipSnapshot =
-          await get(ref(database, `clubs/${clubId}/access/members/${user.uid}`));
-        if (!circleSession.isViewCurrent(view)) return { kind:"stale" };
-        const membership = membershipSnapshot.val();
-        membershipRole = membership?.role || null;
-        const membershipResult = classifyCircleMembershipRead({
-          exists:membershipSnapshot.exists(),
-          role:membershipRole
+        const summary = await readVerifiedCircleSummary({
+          circleId: clubId,
+          uid: user.uid,
+          isCurrent: () => circleSession.isViewCurrent(view),
+          readMembership: () => get(
+            ref(database, `circleMembershipsV2/${user.uid}/${clubId}`)
+          ),
+          readCanonicalRole: () => get(
+            ref(database, `clubs/${clubId}/access/members/${user.uid}/role`)
+          ),
+          readOwner: () => get(ref(database, `clubs/${clubId}/access/ownerUid`)),
+          readName: () => get(ref(database, `clubs/${clubId}/name`)),
         });
-        if (membershipResult !== "member") return { kind:membershipResult };
-
-        const [nameSnapshot, ownerSnapshot] = await Promise.all([
-          get(ref(database, `clubs/${clubId}/name`)),
-          get(ref(database, `clubs/${clubId}/access/ownerUid`))
-        ]);
-        if (!circleSession.isViewCurrent(view)) return { kind:"stale" };
-        if (!nameSnapshot.exists() || !ownerSnapshot.exists()) {
-          return { kind:"missing-metadata" };
-        }
+        if (summary.kind !== "verified") return summary;
+        membershipRole = summary.role;
         return {
-          kind:"ready",
-          clubName:nameSnapshot.val(),
-          ownerUid:ownerSnapshot.val(),
-          membershipRole
+          ...summary,
+          kind: "ready",
+          clubName: summary.name,
+          membershipRole: summary.role,
         };
       }
     });
@@ -3480,7 +3797,36 @@ window.openClub = async function (clubId) {
     window.currentClubId = clubId;
     window.currentClubName = clubName;
     currentClubOwner = ownerUid;
+    currentCircleMembership = {
+      role: membershipRole,
+      ...(Number.isFinite(header.joinedAt) ? { joinedAt: header.joinedAt } : {}),
+    };
     if (!circleSession.authorize(view)) return false;
+    const ownRosterEntry = {
+      role: membershipRole,
+      ...(Number.isFinite(header.joinedAt) ? { joinedAt: header.joinedAt } : {}),
+    };
+    try {
+      const rosterPath = `clubs/${clubId}/access/roster/${user.uid}`;
+      const rosterSnapshot = await get(ref(database, rosterPath));
+      if (!circleSession.isViewCurrent(view)) return false;
+      if (rosterSnapshot.exists()) {
+        const existingRoster = rosterSnapshot.val();
+        const matchesVerifiedMembership =
+          existingRoster?.role === ownRosterEntry.role &&
+          existingRoster?.joinedAt === ownRosterEntry.joinedAt &&
+          Object.keys(existingRoster || {}).every(key => ["role", "joinedAt"].includes(key));
+        if (!matchesVerifiedMembership) {
+          showToast("Your Circle roster entry conflicts with verified membership. The room remains available while it is reviewed.", "error");
+        }
+      } else {
+        await set(ref(database, rosterPath), ownRosterEntry);
+      }
+    } catch {
+      if (circleSession.isViewCurrent(view)) {
+        showToast("Your Circle roster entry could not be verified. The room remains available.", "error");
+      }
+    }
   } catch (error) {
     circleUnavailable(view, error);
     return false;
@@ -4746,8 +5092,55 @@ function closeCircleForLeave(state) {
   showScreen("nook");
 }
 
-// One canonical leave protocol. The two deletions commit atomically: there is
-// never a membership-deleted/index-not-deleted intermediate server state.
+async function removeCircleMemberAndIndex(state, navigationPaths, step) {
+  const canonicalMemberPath =
+    `readerCirclesV2/${state.clubId}/access/members/${state.uid}`;
+  const canonicalRosterPath =
+    `readerCirclesV2/${state.clubId}/access/roster/${state.uid}`;
+  const memberIndexPath =
+    `circleMembershipsV2/${state.uid}/${state.clubId}`;
+
+  try {
+    await step(() => set(ref(database, canonicalMemberPath), null));
+  } catch (error) {
+    if (error === CIRCLE_SESSION_ENDED || !circleSession.isCurrent(state.account)) {
+      throw error;
+    }
+    const remainingMember = await step(() =>
+      get(ref(database, `${canonicalMemberPath}/role`)));
+    if (remainingMember.exists()) throw error;
+  }
+
+  const cleanupPaths = new Set([
+    canonicalRosterPath,
+    memberIndexPath,
+    ...navigationPaths,
+  ]);
+  const patch = Object.fromEntries([...cleanupPaths].map(path => [path, null]));
+  for (let attempt = 0; attempt < 4; attempt++) {
+    try {
+      await step(() => update(ref(database), patch));
+      return true;
+    } catch (error) {
+      if (error === CIRCLE_SESSION_ENDED || !circleSession.isCurrent(state.account)) {
+        throw error;
+      }
+      const [roleSnapshot, ...remainingSnapshots] = await Promise.all([
+        step(() => get(ref(database, `${canonicalMemberPath}/role`))),
+        ...[...cleanupPaths].map(path => step(() => get(ref(database, path)))),
+      ]);
+      if (roleSnapshot.exists()) throw error;
+      if (remainingSnapshots.every(snapshot => !snapshot.exists())) return true;
+      if (attempt === 3) {
+        throw error;
+      }
+    }
+  }
+  return false;
+}
+
+// Revoke canonical access first. Separate discovery cleanup remains safe to
+// retry and cannot let a live Circle disappear from verified counts.
 async function leaveCircleMembership(clubId, retryState = null) {
   const account = circleSession.current;
   const view = circleSession.view;
@@ -4773,26 +5166,55 @@ async function leaveCircleMembership(clubId, retryState = null) {
     if (!isCircleLeaveCurrent(state)) throw CIRCLE_SESSION_ENDED;
     return result;
   };
-  const memberPath = `clubs/${state.clubId}/access/members/${state.uid}`;
-  const navigationPath = `users/${state.uid}/clubs/${state.clubId}`;
   showCircleLeaveStatus(state, "Checking whether this membership can safely leave.");
   try {
-    const memberSnapshot = await step(() => get(ref(database, memberPath)));
-    const member = memberSnapshot.val();
-    if (!memberSnapshot.exists()) {
-      const navigation = await step(() => get(ref(database, navigationPath)));
-      closeCircleForLeave(state);
-      showCircleLeaveStatus(state, navigation.exists()
-        ? "No canonical membership was found. No records were changed; the remaining list entry was not removed without verification."
-        : "Your canonical membership and circle-list entry are already absent. No further records were changed.");
+    const indexSnapshot = await step(() => get(ref(
+      database, `circleMembershipsV2/${state.uid}/${state.clubId}`
+    )));
+    const indexEntry = indexSnapshot.val();
+    if (!indexSnapshot.exists() || indexEntry?.status !== "active" ||
+        !["owner", "member"].includes(indexEntry?.role)) {
+      showCircleLeaveStatus(state,
+        "No active canonical membership was found. No records were changed; verification is required before cleanup.");
       return;
     }
-    if (member?.role === "owner") {
+    const canonicalMemberFields = await step(() =>
+      readOwnCanonicalMemberFields(state.clubId, state.uid));
+    const memberRole = canonicalMemberFields.role;
+    if (!canonicalMemberFields.exists && memberRole === null) {
+      if (!retryState || indexEntry.role !== "member") {
+        closeCircleForLeave(state);
+        showCircleLeaveStatus(state,
+          "This membership has already ended. No further records were changed; the Circle list will verify and clear any stale entry.");
+        return;
+      }
+      state.submitted = true;
+      showCircleLeaveStatus(state,
+        "Your membership has ended. Finishing cleanup of its personal Circle entries.");
+      const navigationPaths = await step(() =>
+        circleNavigationPathsForLeave(state.uid, state.clubId, step));
+      await removeCircleMemberAndIndex(state, navigationPaths, step);
+      closeCircleForLeave(state);
+      showCircleLeaveStatus(state, "You left the circle. Its books and shared records were preserved.");
+      showToast("You left the circle.");
+      return;
+    }
+    if (!canonicalMemberFields.exists || memberRole !== indexEntry.role ||
+        (canonicalMemberFields.invitationId ?? null) !==
+          (indexEntry.invitationId ?? null)) {
+      const navigation = await step(() =>
+        get(ref(database, `users/${state.uid}/clubs/${state.clubId}`)));
+      closeCircleForLeave(state);
+      showCircleLeaveStatus(state, navigation.exists()
+        ? "Canonical membership could not be verified. No records were changed; the remaining list entry was not removed."
+        : "Your canonical membership could not be verified. No further records were changed.");
+      return;
+    }
+    if (memberRole === "owner") {
       showCircleLeaveStatus(state, "The circle owner cannot leave. Ownership transfer is not available.");
       return;
     }
-    if (member?.role !== "member" ||
-        !/^[A-Za-z0-9_-]{8,64}$/.test(member.invitationId || "")) {
+    if (memberRole !== "member") {
       showCircleLeaveStatus(state, "This membership cannot be left under the current policy. No records were changed.");
       return;
     }
@@ -4803,24 +5225,30 @@ async function leaveCircleMembership(clubId, retryState = null) {
       showCircleLeaveStatus(state, "Leaving is unavailable because canonical ownership is not confirmed.");
       return;
     }
-    const ownerMember = await step(() =>
-      get(ref(database, `clubs/${state.clubId}/access/members/${ownerUid}`)));
-    const invitation = await step(() => get(ref(database,
-      `circleInvitations/${state.uid}/${state.clubId}/${member.invitationId}`)));
-    if (ownerMember.val()?.role !== "owner" || invitation.val()?.clubId !== state.clubId ||
-        invitation.val()?.issuedBy !== ownerUid || invitation.val()?.status !== "consumed") {
-      showCircleLeaveStatus(state,
-        "Leaving is unavailable until ownership and invitation finalization are confirmed. Complete joining from your invitation inbox first.");
-      return;
+    if (indexEntry.invitationId !== undefined) {
+      if (typeof indexEntry.invitationId !== "string" ||
+          !/^[A-Za-z0-9_-]{8,64}$/.test(indexEntry.invitationId)) {
+        showCircleLeaveStatus(state,
+          "This membership has a malformed invitation reference. No records were changed.");
+        return;
+      }
+      const invitation = await step(() => get(ref(database,
+        `circleInvitations/${state.uid}/${state.clubId}/${indexEntry.invitationId}`)));
+      if (invitation.val()?.clubId !== state.clubId ||
+          invitation.val()?.issuedBy !== ownerUid || invitation.val()?.status !== "consumed") {
+        showCircleLeaveStatus(state,
+          "Leaving is unavailable until the existing invitation is finalized. No records were changed.");
+        return;
+      }
     }
+    const navigationPaths = await circleNavigationPathsForLeave(
+      state.uid,
+      state.clubId,
+      step,
+    );
     state.submitted = true;
     showCircleLeaveStatus(state, "Leaving is pending. Waiting for server acknowledgement; no success is assumed.");
-    // Already-submitted SDK writes cannot be cancelled. Fixed original paths,
-    // rules and session guards prevent redirection or subsequent stale UI work.
-    await step(() => update(ref(database), {
-      [memberPath]: null,
-      [navigationPath]: null
-    }));
+    await removeCircleMemberAndIndex(state, navigationPaths, step);
     closeCircleForLeave(state);
     showCircleLeaveStatus(state, "You left the circle. Its books and shared records were preserved.");
     showToast("You left the circle.");
@@ -5142,15 +5570,62 @@ function listenToMembers(clubId) {
   const modalList = document.getElementById("membersModalList");
 
   const view = circleSession.view;
-  listenCircle("members", clubId, "access/members", async (snapshot, valid) => {
+  listenCircle("members", clubId, "access/roster", async (snapshot, valid) => {
     if (!valid()) return;
     const members = snapshot.val() || {};
-    if (!["owner", "member"].includes(members[view.session.uid]?.role)) {
-      circleUnavailable(view);
-      return;
+    const ownRosterEntry = members[view.session.uid];
+    const expectedMembership = currentCircleMembership;
+    const ownRosterMatchesCanonical = expectedMembership &&
+      ownRosterEntry?.role === expectedMembership.role &&
+      ownRosterEntry?.joinedAt === expectedMembership.joinedAt &&
+      Object.keys(ownRosterEntry || {}).every(key => ["role", "joinedAt"].includes(key));
+    if (!ownRosterMatchesCanonical) {
+      // The roster is a privacy-safe display projection, not an authorization
+      // source. A missing projection must not revoke a verified membership.
+      // Recheck only this Reader's canonical role before keeping the room open.
+      try {
+        const [roleSnapshot, joinedAtSnapshot, ownerSnapshot] = await Promise.all([
+          get(ref(database, `clubs/${clubId}/access/members/${view.session.uid}/role`)),
+          get(ref(database, `clubs/${clubId}/access/members/${view.session.uid}/joinedAt`)),
+          get(ref(database, `clubs/${clubId}/access/ownerUid`)),
+        ]);
+        if (!valid()) return;
+        const canonicalRole = roleSnapshot.val();
+        const canonicalJoinedAt = joinedAtSnapshot.val();
+        const canonicalOwnerUid = ownerSnapshot.val();
+        if (!["owner", "member"].includes(canonicalRole) ||
+            typeof canonicalOwnerUid !== "string" ||
+            (canonicalRole === "owner") !== (canonicalOwnerUid === view.session.uid)) {
+          circleUnavailable(view);
+          return;
+        }
+        currentClubOwner = canonicalOwnerUid;
+        currentCircleMembership = {
+          role: canonicalRole,
+          ...(Number.isFinite(canonicalJoinedAt) ? { joinedAt: canonicalJoinedAt } : {}),
+        };
+        if (canonicalRole !== "owner" || canonicalOwnerUid !== view.session.uid) {
+          document.getElementById("circleOwnerBadge")?.remove();
+        }
+        currentMemberAvatarsHTML = "";
+        if (memberCount) memberCount.textContent = "Member list unavailable";
+        if (preview) preview.innerHTML = "";
+        if (modalList) {
+          modalList.innerHTML =
+            `<p class="status">The member list is incomplete. Your Circle access remains verified.</p>`;
+        }
+        const featuredReaderRow = document.getElementById("featuredReaderRow");
+        if (featuredReaderRow) featuredReaderRow.innerHTML = "";
+        const featuredReaderCount = document.getElementById("featuredReaderCount");
+        if (featuredReaderCount) featuredReaderCount.textContent = "Member list unavailable";
+        return;
+      } catch (error) {
+        circleUnavailable(view, error);
+        return;
+      }
     }
     const ownerUid = currentClubOwner;
-    if (members[view.session.uid]?.role !== "owner" ||
+    if (ownRosterEntry?.role !== "owner" ||
       ownerUid !== view.session.uid) {
       document.getElementById("circleOwnerBadge")?.remove();
     }
@@ -5159,8 +5634,7 @@ function listenToMembers(clubId) {
     );
 
     if (memberCount) {
-      memberCount.textContent =
-        memberIds.length + " member" + (memberIds.length === 1 ? "" : "s");
+      memberCount.textContent = "Member count unavailable";
     }
 
     if (memberIds.length === 0) {
@@ -5178,7 +5652,6 @@ function listenToMembers(clubId) {
       return left < right ? -1 : left > right ? 1 : 0;
     });
     const visibleMemberIds = memberIds.slice(0, 4);
-    const hiddenMemberCount = memberIds.length - visibleMemberIds.length;
     const profiles = new Map();
 
     for (const uid of new Set([...visibleMemberIds, ...modalMemberIds])) {
@@ -5257,20 +5730,6 @@ function listenToMembers(clubId) {
       `;
     }
 
-    if (hiddenMemberCount > 0) {
-      previewHTML += `
-        <div onclick="openMembersModal()"
-          class="featured-reader-avatar"
-          style="
-            display:flex;
-            align-items:center;
-            justify-content:center;
-            font-weight:700;
-          ">
-          +${hiddenMemberCount}
-        </div>
-      `;
-    }
     currentMemberAvatarsHTML = previewHTML;
 
     if (preview) preview.innerHTML = previewHTML;
@@ -5286,8 +5745,7 @@ function listenToMembers(clubId) {
       document.getElementById("featuredReaderCount");
 
     if (featuredReaderCount) {
-      featuredReaderCount.innerHTML =
-        `<span class="member-count-icon">👥</span> ${memberIds.length} member${memberIds.length === 1 ? "" : "s"} reading`;
+      featuredReaderCount.textContent = "Member count unavailable";
     }
   });
 }
@@ -5476,7 +5934,7 @@ function recoverCircleRitualRead(error, {owner, key, valid}) {
     circleRitualListenerState === state && state.recovery === pending;
   Promise.resolve().then(async () => {
     const membership = await circleStep(operation, () => get(ref(
-      database, `clubs/${operation.clubId}/access/members/${operation.uid}`
+      database, `circleMembershipsV2/${operation.uid}/${operation.clubId}`
     )));
     if (!current()) return;
     const ownerSnapshot = await circleStep(operation, () => get(ref(
@@ -5485,7 +5943,8 @@ function recoverCircleRitualRead(error, {owner, key, valid}) {
     if (!current()) return;
     const role = membership.val()?.role;
     const ownerUid = ownerSnapshot.val();
-    if (!["owner", "member"].includes(role) ||
+    if (membership.val()?.status !== "active" ||
+        !["owner", "member"].includes(role) ||
         typeof ownerUid !== "string" || !ownerUid ||
         (role === "owner" && ownerUid !== operation.uid)) {
       circleUnavailable(owner);
@@ -7280,13 +7739,11 @@ function getDaysLeftText(dueDate) {
 }
 function listenToFeaturedVolumeProgress(clubId) {
   let data = {};
-  let members = {};
   const renderProgress = () => {
 
 const totalChapters = data.totalChapters || null;
 const checkins = data.checkins || {};
 
-const memberCount = Object.keys(members).length;
     const currentGoal = data.currentGoal || "Chapters 1–5";
     const dueDateLabel = data.dueDateLabel || "May 30";
     const dueDate = data.dueDate || null;
@@ -7328,14 +7785,17 @@ if (modalDueCountdown) {
     const visibleMemberCount =
   document.querySelectorAll(".featured-reader-avatar").length;
 
-const totalMembers = Math.max(memberCount, checkedInCount, 1);
-window.currentClubMemberCount = totalMembers;
-    
-    const percent = Math.min(
-      Math.round((checkedInCount / totalMembers) * 100),
-      100
-    );
-    const everyoneCheckedIn = checkedInCount >= totalMembers;
+// The safe roster is a UI projection, not an authoritative aggregate. Do not
+// infer a complete Circle total from it or unlock completion with a partial list.
+const totalMembers = null;
+const progressCountAvailable = false;
+window.currentClubMemberCount = null;
+
+    const percent = progressCountAvailable
+      ? Math.min(Math.round((checkedInCount / totalMembers) * 100), 100)
+      : null;
+    const everyoneCheckedIn = progressCountAvailable &&
+      checkedInCount === totalMembers;
 
     if (input && totalChapters) input.value = totalChapters;
 
@@ -7347,9 +7807,11 @@ if (clubProgressPercentText) {
 }
 
 if (chapterText) {
-  chapterText.textContent = everyoneCheckedIn
-    ? "All caught up! 📚"
-    : `${totalMembers - checkedInCount} reader${(totalMembers - checkedInCount) === 1 ? "" : "s"} still catching up`;
+  chapterText.textContent = !progressCountAvailable
+    ? "Reader count unavailable."
+    : everyoneCheckedIn
+      ? "All caught up! 📚"
+      : `${totalMembers - checkedInCount} reader${(totalMembers - checkedInCount) === 1 ? "" : "s"} still catching up`;
 }
 
     if (checkinsList) {
@@ -7375,16 +7837,18 @@ if (modalCheckinsPreview) {
     `).join("")
   : `<div class="checkin-loading">No one has completed this goal yet.</div>`;
 }
-    if (fill) fill.style.width = `${percent}%`;
+    if (fill) fill.style.width = `${percent ?? 0}%`;
 
     if (goalPercent) {
-      goalPercent.textContent = `${percent}%`;
+      goalPercent.textContent = percent === null ? "—" : `${percent}%`;
     }
 
     if (goalMessage) {
-  goalMessage.textContent = everyoneCheckedIn
-    ? "Everyone's in! 🎉"
-    : "Most are on track! ✨";
+  goalMessage.textContent = !progressCountAvailable
+    ? "Circle progress is unavailable until the member count is verified."
+    : everyoneCheckedIn
+      ? "Everyone's in! 🎉"
+      : "Most are on track! ✨";
 }
 const modalClubStatus =
   document.getElementById("modalClubStatus");
@@ -7394,19 +7858,23 @@ const modalClubStatusPercent =
 
 if (modalClubStatus) {
   modalClubStatus.textContent =
-    `${checkedInCount} of ${totalMembers} checked in`;
+    progressCountAvailable
+      ? `${checkedInCount} of ${totalMembers} checked in`
+      : "Member count unavailable";
 }
 
 if (modalClubStatusPercent) {
   modalClubStatusPercent.textContent =
-    `${percent}% complete`;
+    percent === null ? "—" : `${percent}% complete`;
 }
     const isOwner = auth.currentUser?.uid === currentClubOwner;
 
 if (finishedBtn) {
-  finishedBtn.disabled = !everyoneCheckedIn || !isOwner;
+  finishedBtn.disabled = !progressCountAvailable || !everyoneCheckedIn || !isOwner;
 
-  if (!isOwner) {
+  if (!progressCountAvailable) {
+    finishedBtn.textContent = "Member count unavailable";
+  } else if (!isOwner) {
     finishedBtn.textContent = "Owner Only 🔒";
   } else {
     finishedBtn.textContent = everyoneCheckedIn
@@ -7416,7 +7884,10 @@ if (finishedBtn) {
 }
 
 if (lockText) {
-  if (!isOwner) {
+  if (!progressCountAvailable) {
+    lockText.textContent =
+      "The member count could not be verified. Circle completion is unavailable.";
+  } else if (!isOwner) {
     lockText.textContent =
       `${checkedInCount}/${totalMembers} members checked in. Only the club owner can finish the book.`;
   } else {
@@ -7428,10 +7899,6 @@ if (lockText) {
   };
   listenCircle("featured-progress", clubId, "featuredVolume", snapshot => {
     data = snapshot.val() || {};
-    renderProgress();
-  });
-  listenCircle("progress-members", clubId, "access/members", snapshot => {
-    members = snapshot.val() || {};
     renderProgress();
   });
 }

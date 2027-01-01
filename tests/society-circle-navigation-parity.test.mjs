@@ -83,7 +83,8 @@ test("Society Lounge restores the approved hero, cards, invitations, and sticky 
             heroHeight: Math.round(hero.getBoundingClientRect().height),
             circleCardReady: Boolean(cardButton && cardButton.textContent.includes("The Fictional Readers")),
             loungeActionContained: loungeAction.getBoundingClientRect().right <= innerWidth + 1,
-            singularMember: document.querySelector("#societyLoungeCircleList").textContent.includes("1 reader"),
+            memberCountUnavailable: document.querySelector("#societyLoungeCircleList")
+              .textContent.includes("Reader count unavailable"),
             invitationVisible: getComputedStyle(section).display !== "none" && Boolean(invitationCard),
             duplicateInvitationHeadingHidden:
               !duplicateInvitationHeading || getComputedStyle(duplicateInvitationHeading).display === "none",
@@ -108,7 +109,7 @@ test("Society Lounge restores the approved hero, cards, invitations, and sticky 
         assert.ok(result.heroHeight >= 480 && result.heroHeight <= 520);
         assert.equal(result.circleCardReady, true);
         assert.equal(result.loungeActionContained, true);
-        assert.equal(result.singularMember, true);
+        assert.equal(result.memberCountUnavailable, true);
         assert.equal(result.invitationVisible, true);
         assert.equal(result.invitationStaysInLounge, true);
         assert.equal(result.duplicateInvitationHeadingHidden, true);

@@ -92,8 +92,7 @@ test("the approved Nook and main navigation remain unchanged beyond its Society 
   assert.match(integrationCss, /#nookScreen #nookCollectionShelf/);
   assert.doesNotMatch(integrationCss, /#mainNav/);
   const script = await current("script.js"), oldScript = baseline("script.js");
-  for (const marker of ["window.createClub =", "window.joinClubFromInput =",
-    "window.saveReaderProfileDraft =", "window.closeBookModal ="]) {
+  for (const marker of ["window.saveReaderProfileDraft =", "window.closeBookModal ="]) {
     const extract = source => {
       const start = source.indexOf(marker);
       assert.ok(start >= 0, `Missing existing handler ${marker}`);

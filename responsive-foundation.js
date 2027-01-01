@@ -1,5 +1,5 @@
 (() => {
-  const APP_ASSET_REVISION = "spine-20261227-living-nook-01";
+  const APP_ASSET_REVISION = "spine-20261230-v2-membership-01";
   const MODULE_ASSET_PATHS = [
     "approved-v4/approvedShelfLayout.mjs",
     "approved-v4/arrangement.mjs",
@@ -7,7 +7,9 @@
     "circle-fate-domain.mjs",
     "circle-fate-rtdb.mjs",
     "circle-fate-unified.mjs",
+    "circle-invite-navigation.mjs",
     "circle-listener-policy.mjs",
+    "circle-membership-discovery.mjs",
     "circle-of-fate-production.mjs",
     "circle-paths.mjs",
     "circle-session.mjs",
